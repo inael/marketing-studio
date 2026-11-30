@@ -110,7 +110,7 @@ export default async function ContasPage() {
                   {l.estado}
                 </span>
               </span>
-              <Link href={l.href} className="inline-flex min-h-9 items-center gap-1.5 justify-self-end rounded-md border border-line px-3 text-xs text-dim hover:text-ink">
+              <Link href={l.href} className="inline-flex min-h-9 w-32 items-center justify-center gap-1.5 justify-self-end rounded-md border border-line px-3 text-xs text-dim hover:text-ink">
                 {l.acao}
                 <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               </Link>
