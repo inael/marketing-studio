@@ -518,7 +518,7 @@ export function CreateForm({
               <button
                 type="button"
                 onClick={() => setStep(n)}
-                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                className={`flex w-28 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
                   step === n ? "border-line2 bg-panel2 text-ink" : "border-line text-dim hover:text-ink"
                 }`}
               >

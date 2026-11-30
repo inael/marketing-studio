@@ -69,7 +69,7 @@ export default async function BuscaPage({ searchParams }: { searchParams: Promis
             <div className="mb-3 text-[11px] font-bold uppercase tracking-[0.16em] text-faint">Buscar por marca</div>
             <div className="flex flex-wrap gap-2">
               {marcas.map((m) => (
-                <Link key={m.id} href={`/busca?q=${encodeURIComponent(m.nome)}`} className="inline-flex min-h-10 items-center gap-2 rounded-full border border-line bg-panel px-3.5 text-sm text-dim transition-colors hover:text-ink">
+                <Link key={m.id} href={`/busca?q=${encodeURIComponent(m.nome)}`} className="inline-flex min-h-10 w-40 items-center justify-center gap-2 rounded-full border border-line bg-panel px-3.5 text-sm text-dim transition-colors hover:text-ink">
                   <span aria-hidden className="h-2.5 w-2.5 rounded-full" style={{ background: m.cor_principal }} />
                   {m.nome}
                 </Link>

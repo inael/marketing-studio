@@ -175,35 +175,22 @@ export default async function CalendarioPage({
         >
           Todos os produtos
         </Link>
-        {brands.map((b) => (
+        {porMarca.map((x) => (
           <Link
-            key={b.id}
-            href={`/calendario?ym=${ym}&brand=${b.slug}`}
+            key={x.b.id}
+            href={`/calendario?ym=${ym}&brand=${x.b.slug}`}
             className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors ${
-              activeBrand?.id === b.id ? "border-line2 bg-panel2 text-ink" : "border-line text-dim hover:text-ink"
+              activeBrand?.id === x.b.id ? "border-line2 bg-panel2 text-ink" : "border-line text-dim hover:text-ink"
             }`}
           >
-            <span className="h-2 w-2 rounded-full" style={{ background: b.cor_principal }} />
-            {b.nome}
+            <span className="h-2 w-2 rounded-full" style={{ background: x.b.cor_principal }} />
+            {x.b.nome}
+            <span className="text-faint">{x.n}</span>
           </Link>
         ))}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <aside className="space-y-2 text-xs">
-        <div className="text-[11px] uppercase tracking-wide text-faint">Marcas no mês</div>
-        <ul className="space-y-1">
-          {porMarca.map((x) => (
-            <li key={x.b.id}>
-              <Link href={`/calendario?ym=${ym}&brand=${x.b.slug}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-dim transition-colors hover:bg-panel2 hover:text-ink">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: x.b.cor_principal }} />
-                <span className="min-w-0 flex-1 truncate">{x.b.nome}</span>
-                <span className="text-faint">{x.n}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </aside>
+      <div className="grid gap-6">
       <div className="min-w-0">
       <div className="overflow-hidden rounded-lg border border-line">
         <div className="grid grid-cols-7 border-b border-line bg-panel">

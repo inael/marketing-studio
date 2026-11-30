@@ -104,8 +104,8 @@ export default async function ContasPage() {
                 {l.rede}
               </span>
               <span className="truncate font-mono text-xs text-faint">{l.conta}</span>
-              <span>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
+              <span className="justify-self-start">
+                <span className={`inline-flex w-48 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
                   <span aria-hidden>{l.ok ? "●" : "○"}</span>
                   {l.estado}
                 </span>

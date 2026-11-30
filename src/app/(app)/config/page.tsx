@@ -100,11 +100,11 @@ export default async function ConfigPage({
       <ConfigTabs atual="integracoes" />
       {/* M25: as secoes comuns em lista, para ir direto */}
       <nav aria-label="Seções de configuração" className="mb-6 flex flex-wrap gap-2 text-xs">
-        <Link href="/marcas" className="min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Marcas · {brands.length}</Link>
-        <Link href="/time" className="min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Time</Link>
-        <a href="#ia-texto" className="min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Provedores de IA</a>
-        <a href="#cofre" className="min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Cofre</a>
-        <a href="/config/aparencia" className="min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Aparência</a>
+        <Link href="/marcas" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Marcas · {brands.length}</Link>
+        <Link href="/time" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Time</Link>
+        <a href="#ia-texto" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Provedores de IA</a>
+        <a href="#cofre" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Cofre</a>
+        <a href="/config/aparencia" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Aparência</a>
       </nav>
 
       {/* Panorama: o que já está no ar, num relance */}
