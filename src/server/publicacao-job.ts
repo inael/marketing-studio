@@ -58,11 +58,12 @@ export async function rodarJob(agora = new Date()) {
     const tentativas = (p.attempts ?? 0) + 1;
     const tipo = classificarErro(msg);
     if (tipo === "definitivo") {
-      await sql`update posts set status = ${"failed"}, attempts = ${tentativas}, last_error = ${msg}, error_kind = ${"definitivo"}, locked_until = null where id = ${p.id}`;
+      // erro: coluna que a tela de posts lê ("Ver erro"); last_error mantém o histórico técnico
+      await sql`update posts set status = ${"failed"}, attempts = ${tentativas}, last_error = ${msg}, erro = ${msg}, error_kind = ${"definitivo"}, locked_until = null where id = ${p.id}`;
       await notificar({ tipo: "acao", titulo: `Post não saiu: ${msg}`, detalhe: "falha definitiva; precisa de ação do time", href: "/posts" });
       resultados.push({ id: p.id, resultado: "falha definitiva" });
     } else if (tentativas >= MAX_TENTATIVAS) {
-      await sql`update posts set status = ${"failed"}, attempts = ${tentativas}, last_error = ${"tentativas esgotadas: " + msg}, error_kind = ${"transitorio"}, locked_until = null where id = ${p.id}`;
+      await sql`update posts set status = ${"failed"}, attempts = ${tentativas}, last_error = ${"tentativas esgotadas: " + msg}, erro = ${"tentativas esgotadas: " + msg}, error_kind = ${"transitorio"}, locked_until = null where id = ${p.id}`;
       await notificar({ tipo: "acao", titulo: `Post esgotou as tentativas: ${msg}`, detalhe: `${MAX_TENTATIVAS} tentativas sem sucesso`, href: "/posts" });
       resultados.push({ id: p.id, resultado: "tentativas esgotadas" });
     } else {
