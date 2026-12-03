@@ -43,6 +43,7 @@ const ICONES: Record<string, ReactNode> = {
   relatorios: I(<path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6" strokeWidth="1.6" strokeLinecap="round" />),
   consumo: I(<><rect x="6.5" y="6.5" width="11" height="11" rx="2" strokeWidth="1.6" /><path d="M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3" strokeWidth="1.6" strokeLinecap="round" /></>),
   config: I(<><circle cx="12" cy="12" r="3" strokeWidth="1.6" /><path d="M12 2.8v2.4M12 18.8v2.4M4.9 7l2.1 1.2M17 15.8l2.1 1.2M4.9 17l2.1-1.2M17 8.2l2.1-1.2" strokeWidth="1.6" strokeLinecap="round" /></>),
+  workflow: I(<><rect x="3.5" y="4" width="5" height="16" rx="1.5" strokeWidth="1.6" /><rect x="9.5" y="4" width="5" height="10" rx="1.5" strokeWidth="1.6" /><rect x="15.5" y="4" width="5" height="13" rx="1.5" strokeWidth="1.6" /></>),
 };
 
 // ícone de cada sub-tela (abas no topo de uma seção)
@@ -64,15 +65,22 @@ const ICONE_SUBTELA: Record<string, ReactNode> = {
 
 // Menu lateral em dois grupos: o dia a dia no alto, a gestão embaixo. Contadores e descrição em cada item.
 const GRUPOS: GrupoMenu[] = [
-  { titulo: "Dia a dia", itens: [
+  { titulo: "Principal", itens: [
     { href: "/dashboard", label: "Início", icone: "home", desc: "o que pede ação hoje" },
-    { href: "/aprovacao", label: "Aprovação", icone: "aprovar", desc: "posts aguardando você", contagem: "aprovacao", alerta: true },
-    { href: "/historico", label: "Histórico", icone: "historico", desc: "o que saiu e o que falhou", contagem: "falhas", alerta: true },
-    { href: "/criar", label: "Criar", icone: "criar", desc: "post novo, do zero" },
+    { href: "/workflow", label: "Workflow", icone: "workflow", desc: "do rascunho ao publicado" },
     { href: "/posts", label: "Posts", icone: "posts", desc: "gerar, aprovar e publicar" },
+    { href: "/aprovacao", label: "Aprovação", icone: "aprovar", desc: "posts aguardando você", contagem: "aprovacao", alerta: true },
     { href: "/calendario", label: "Calendário", icone: "calendario", desc: "o que tem hora marcada" },
-    { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
+    { href: "/historico", label: "Histórico", icone: "historico", desc: "o que saiu e o que falhou", contagem: "falhas", alerta: true },
     { href: "/notificacoes", label: "Notificações", icone: "notificacoes", desc: "avisos do sistema", contagem: "notificacoes" },
+  ] },
+  { titulo: "Criar conteúdo", itens: [
+    { href: "/criar", label: "Criar", icone: "criar", desc: "post novo, do zero" },
+    { href: "/sugestoes", label: "Sugestões", icone: "sugestoes", desc: "ideias da IA, vire rascunho" },
+    { href: "/serie", label: "Em série", icone: "serie", desc: "vários posts com intervalo" },
+    { href: "/lote", label: "Lote", icone: "lote", desc: "distribuir rascunhos no mês" },
+    { href: "/storyboard", label: "Storyboard", icone: "storyboard", desc: "roteiro de reel" },
+    { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
   ] },
   { titulo: "Gestão", itens: [
     { href: "/marcas", label: "Marcas", icone: "marcas", desc: "identidade e horários" },
@@ -217,7 +225,7 @@ export function AppShell({
   return (
     <div className="min-h-screen">
       <aside className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-panel transition-[width] duration-300 md:flex ${recolhido ? "w-16" : "w-72"}`}>
-        <div className={`flex items-center ${recolhido ? "flex-col gap-3 px-2 pb-6 pt-5" : "px-4 pb-6 pt-5"}`}>
+        <div className={`flex items-center ${recolhido ? "flex-col gap-2 px-2 pb-2 pt-4" : "px-4 pb-6 pt-5"}`}>
           <Link href="/dashboard" aria-label="Marketing Studio · início" className="min-w-0 flex-1">
             <MarcaLogo compacto={recolhido} />
           </Link>
@@ -234,7 +242,11 @@ export function AppShell({
           </button>
         </div>
 
-        <nav aria-label="Menu principal" className="flex flex-1 flex-col gap-7 overflow-y-auto px-3 pb-4 pt-1">
+        <nav
+          aria-label="Menu principal"
+          style={recolhido ? { scrollbarWidth: "none" } : undefined}
+          className={`flex min-h-0 flex-1 flex-col overflow-y-auto pb-2 pt-1 ${recolhido ? "gap-3 px-2" : "gap-7 px-3 pb-4"}`}
+        >
           {GRUPOS.map((g) => (
             <div key={g.titulo}>
               {recolhido ? (
@@ -252,10 +264,10 @@ export function AppShell({
                         href={it.href}
                         title={recolhido ? it.label : undefined}
                         aria-current={on ? "page" : undefined}
-                        className={`flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors ${recolhido ? "justify-center px-0" : ""} ${on ? "relative bg-warn/10 text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"}`}
+                        className={`relative flex items-center gap-2.5 rounded-md px-2.5 transition-colors ${recolhido ? "justify-center px-0 py-1.5" : "py-2"} ${on ? "bg-warn/10 text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"}`}
                       >
                         {on && <span aria-hidden className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-warn" />}
-                        <span className={on ? "text-warn" : "text-faint"}>{ICONES[it.icone]}</span>
+                        <span className={on ? "text-warn" : "text-faint"}>{ICONES[it.icone] ?? ICONE_SUBTELA[it.href]}</span>
                         <span className={`min-w-0 flex-1 ${recolhido ? "hidden" : ""}`}>
                           <span className="block truncate text-[13px] font-semibold leading-tight">{it.label}</span>
                           <span className="block truncate text-[11px] leading-tight text-faint">{it.desc}</span>
@@ -263,7 +275,11 @@ export function AppShell({
                         {n > 0 && (
                           <span
                             aria-label={`${n} ${it.contagem === "aprovacao" ? "aguardando aprovação" : it.contagem === "falhas" ? "com falha" : "não lidas"}`}
-                            className={`ml-auto rounded-full px-1.5 text-[10px] font-semibold leading-[18px] ${it.alerta ? "bg-warn/20 text-warn" : "bg-panel2 text-dim"}`}
+                            className={
+                              recolhido
+                                ? `absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full px-1 text-center text-[9px] font-semibold leading-4 ${it.alerta ? "bg-warn text-canvas" : "bg-panel2 text-dim"}`
+                                : `ml-auto rounded-full px-1.5 text-[10px] font-semibold leading-[18px] ${it.alerta ? "bg-warn/20 text-warn" : "bg-panel2 text-dim"}`
+                            }
                           >
                             {n}
                           </span>
@@ -278,11 +294,11 @@ export function AppShell({
         </nav>
 
         {/* marca, conta, tema e saída no rodapé do menu */}
-        <div className="flex flex-col gap-2 border-t border-line px-3 py-3">
+        <div className={`flex flex-col gap-2 border-t border-line ${recolhido ? "px-2 py-2" : "px-3 py-3"}`}>
           <div className={recolhido ? "hidden" : ""}>
             <BrandSwitcher marcas={marcas} atual={marcaSel?.slug ?? null} />
           </div>
-          <div className="flex items-center gap-2">
+          <div className={`flex gap-2 ${recolhido ? "flex-col items-center" : "items-center"}`}>
             {picture ? (
               <Avatar src={picture} nome={initials(who)} cor="#3a3a40" title={who} />
             ) : (
@@ -291,7 +307,6 @@ export function AppShell({
               </span>
             )}
             <span className={`min-w-0 flex-1 truncate text-xs text-dim ${recolhido ? "hidden" : ""}`}>{who}</span>
-            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setSaindo(true)}
@@ -337,28 +352,39 @@ export function AppShell({
           {/* D05: faixa de destaque na cor da marca escolhida */}
           {marcaSel && <div className="mb-4 h-1 rounded-full" style={{ background: marcaSel.cor }} aria-hidden />}
           <RetornoSessao />
-          <div className="mb-10 flex items-center gap-2">
-            <span className="text-sm font-semibold text-dim">Marketing studio</span>
-          </div>
-          {/* D03: sub-telas da secao como abas no topo; o trilho fica so com as secoes */}
-          {current && current.items.length > 1 && (
-            <nav aria-label="Abas da seção" className="mb-6 flex flex-nowrap gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1.5">
-              {current.items.map((it) => {
-                const on = pathname === it.href || pathname.startsWith(it.href + "/");
-                return (
-                  <Link
-                    key={it.href}
-                    href={it.href}
-                    aria-current={on ? "page" : undefined}
-                    className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${on ? "bg-panel2 text-ink shadow-sm" : "text-faint hover:bg-panel2/60 hover:text-dim"}`}
-                  >
-                    <span className={on ? "text-warn" : "text-faint"}>{ICONE_SUBTELA[it.href]}</span>
-                    {it.label}
-                  </Link>
-                );
-              })}
-            </nav>
-          )}
+          {/* barra do topo: busca, notificações e configurações (sem abas) */}
+          <header className="mb-8 flex items-center gap-3">
+            <form action="/busca" method="get" role="search" className="relative max-w-xl flex-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint">
+                <circle cx="11" cy="11" r="6.5" strokeWidth="1.8" />
+                <path d="m20 20-4.2-4.2" strokeWidth="1.8" strokeLinecap="round" />
+              </svg>
+              <input
+                type="search"
+                name="q"
+                aria-label="Buscar"
+                placeholder="Buscar posts, marcas e mídia…"
+                className="h-10 w-full rounded-lg border border-line bg-panel pl-9 pr-3 text-sm text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-line2"
+              />
+            </form>
+            <div className="ml-auto flex items-center gap-1">
+              <Link
+                href="/notificacoes"
+                aria-label={contagens.notificacoes > 0 ? `Notificações (${contagens.notificacoes} não lidas)` : "Notificações"}
+                title="Notificações"
+                className="relative grid h-10 w-10 place-items-center rounded-lg text-dim transition-colors hover:bg-panel2 hover:text-ink"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-[18px] w-[18px]">
+                  <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" strokeWidth="1.6" strokeLinejoin="round" />
+                  <path d="M10 20.5h4" strokeWidth="1.6" strokeLinecap="round" />
+                </svg>
+                {contagens.notificacoes > 0 && (
+                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warn" aria-hidden />
+                )}
+              </Link>
+              <ThemeToggle compact />
+            </div>
+          </header>
           {children}
         </div>
       </main>

@@ -19,6 +19,25 @@ function contraste(hex: string): number {
   return (1.05) / (l + 0.05);
 }
 
+// tons sugeridos para o brand voice: cada chip liga/desliga uma palavra no texto
+const TONS_SUGERIDOS = ["Útil", "Claro", "Próximo", "Direto", "Premium", "Divertido", "Inspirador", "Formal"];
+
+function palavrasDoTom(texto: string): string[] {
+  return texto
+    .split(/[,;]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+}
+
+function alternarTom(texto: string, palavra: string): string {
+  const atual = palavrasDoTom(texto);
+  const existe = atual.some((p) => p.toLowerCase() === palavra.toLowerCase());
+  const nova = existe
+    ? atual.filter((p) => p.toLowerCase() !== palavra.toLowerCase())
+    : [...atual, palavra];
+  return nova.join(", ");
+}
+
 export function BrandIdentity({ initial, slug }: { initial: Inicial; slug: string }) {
   const [v, setV] = useState<Inicial>(initial);
   const set = (k: keyof Inicial) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -79,15 +98,49 @@ export function BrandIdentity({ initial, slug }: { initial: Inicial; slug: strin
         </div>
 
         <div className="sm:col-span-2">
-          <label className={labelCls} htmlFor="site_url">Site</label>
-          <input id="site_url" name="site_url" value={v.site_url} onChange={set("site_url")} className={inputCls} />
+          <label className={labelCls} htmlFor="site_url">Site da marca</label>
+          <input
+            id="site_url"
+            name="site_url"
+            type="url"
+            placeholder="https://seusite.com.br"
+            value={v.site_url}
+            onChange={set("site_url")}
+            className={inputCls}
+          />
+          <p className="mt-1.5 text-[11px] text-faint">A IA usa o site para entender o que a marca oferece.</p>
         </div>
 
         <div className="sm:col-span-2">
-          <label className={labelCls} htmlFor="tom_voz">
-            Tom de voz <span className="text-faint">(guia a IA ao escrever a legenda)</span>
-          </label>
-          <textarea id="tom_voz" name="tom_voz" value={v.tom_voz} onChange={set("tom_voz")} rows={3} className={inputCls} />
+          <div className="mb-1.5 flex items-baseline justify-between gap-3">
+            <label className={labelCls} htmlFor="tom_voz">Brand voice</label>
+            <span className="text-[11px] text-faint">guia a IA ao escrever a legenda</span>
+          </div>
+          <div className="mb-2 flex flex-wrap gap-1.5" role="group" aria-label="Sugestões de tom de voz">
+            {TONS_SUGERIDOS.map((t) => {
+              const ativo = palavrasDoTom(v.tom_voz).includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={ativo}
+                  onClick={() => setV((s) => ({ ...s, tom_voz: alternarTom(s.tom_voz, t) }))}
+                  className={`rounded-full border px-3 py-1 text-xs transition-colors ${ativo ? "border-ink bg-ink text-canvas" : "border-line text-dim hover:border-line2 hover:text-ink"}`}
+                >
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+          <textarea
+            id="tom_voz"
+            name="tom_voz"
+            value={v.tom_voz}
+            onChange={set("tom_voz")}
+            rows={3}
+            placeholder="Ex.: útil, claro e próximo. Evita jargão e fala com o cliente como um amigo."
+            className={inputCls}
+          />
         </div>
       </div>
 
