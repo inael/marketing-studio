@@ -5,8 +5,11 @@ import { reagendarPost } from "@/app/(app)/calendario/actions";
 
 // D18: grade semanal com blocos arrastaveis. Soltar um bloco muda o horario do post;
 // a hora sob o cursor aparece ao lado dele e blocos no mesmo horario ficam lado a lado.
-export type SemanaDia = { iso: string; rotulo: string };
-export type SemanaItem = { id: string; dia: string; hora: number; hm: string; nome: string; cor: string; legenda: string };
+export type SemanaDia = { iso: string; rotulo: string; semana: string; numero: string; hoje: boolean };
+export type SemanaItem = { id: string; dia: string; hora: number; hm: string; nome: string; cor: string; legenda: string; tipo: string };
+
+const ROTULO_TIPO: Record<string, string> = { reel: "Reel", carousel: "Carrossel", image: "Imagem", story: "Story" };
+const NL = String.fromCharCode(10);
 
 const PASSO_MIN = 5;
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -128,8 +131,9 @@ export function SemanaGrid({
         <div className="grid min-w-[760px] grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]">
           <div className="border-b border-line bg-panel" />
           {dias.map((d) => (
-            <div key={d.iso} className="border-b border-l border-line bg-panel px-2 py-2 text-xs text-dim">
-              {d.rotulo}
+            <div key={d.iso} className={`border-b border-l border-line px-2 py-3 text-center ${d.hoje ? "bg-[#fb7185]/15" : "bg-panel"}`}>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-faint">{d.semana}</div>
+              <div className={`text-xl font-semibold ${d.hoje ? "text-[#fb7185]" : "text-ink"}`}>{d.numero}</div>
             </div>
           ))}
           {horas.map((h) => (
@@ -145,7 +149,7 @@ export function SemanaGrid({
                       setCursor({ hora: h, minuto: minutoDe(e), x: e.clientX, y: e.clientY });
                     }}
                     onDrop={(e) => soltar(e, d.iso, h)}
-                    className="min-h-12 border-b border-l border-line p-1"
+                    className={`min-h-16 border-b border-l border-line p-1.5 ${d.hoje ? "bg-[#fb7185]/5" : ""}`}
                   >
                     <div className="flex gap-1">
                       {lista.map((it) => (
@@ -162,15 +166,17 @@ export function SemanaGrid({
                             setCursor(null);
                           }}
                           title={`${it.nome} · ${it.hm} · ${it.legenda || "(sem legenda)"}`}
-                          className={`min-w-0 cursor-grab rounded bg-panel px-1.5 py-1 text-[11px] transition-opacity ${
+                          className={`min-w-0 cursor-grab rounded-md border border-line bg-panel p-2 text-[11px] shadow-sm transition-opacity ${
                             lista.length > 1 ? "flex-1" : "w-full"
                           } ${arrastando === it.id ? "opacity-40" : ""}`}
                           style={{ borderLeft: `3px solid ${it.cor}` }}
                         >
-                          <div className="font-mono text-faint">
-                            {it.hm} · {it.nome}
+                          <div className="flex items-center justify-between gap-1 text-[10px] text-faint">
+                            <span className="truncate font-medium uppercase tracking-wide">{it.nome} · {ROTULO_TIPO[it.tipo] ?? "Post"}</span>
+                            <span className="shrink-0 font-mono">{it.hm}</span>
                           </div>
-                          <div className="truncate text-dim">{it.legenda || "sem legenda"}</div>
+                          <div className="mt-1 truncate font-semibold text-ink">{(it.legenda || "sem legenda").split(NL)[0]}</div>
+                          <div className="line-clamp-2 text-dim">{(it.legenda || "").split(NL).slice(1).join(" ").trim()}</div>
                         </div>
                       ))}
                     </div>

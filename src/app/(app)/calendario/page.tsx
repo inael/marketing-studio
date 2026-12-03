@@ -81,9 +81,13 @@ export default async function CalendarioPage({
     const fmt = (d: Date) => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
     const horas = Array.from({ length: 15 }, (_, i) => 8 + i); // 08h..22h
     // D18: dados da grade (dia local e hora de cada post dentro da semana)
+    const hojeIso = iso(now);
     const diasView = dias.map((d) => ({
       iso: iso(d),
       rotulo: `${d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "")} ${fmt(d)}`,
+      semana: d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "").toUpperCase(),
+      numero: String(d.getDate()).padStart(2, "0"),
+      hoje: iso(d) === hojeIso,
     }));
     const isoDias = new Set(diasView.map((d) => d.iso));
     const itensView = posts
@@ -99,6 +103,7 @@ export default async function CalendarioPage({
           nome: b?.nome ?? "?",
           cor: b?.cor_principal ?? "#3a3a40",
           legenda: p.legenda ?? "",
+          tipo: p.tipo,
         };
       })
       .filter((x) => isoDias.has(x.dia));
