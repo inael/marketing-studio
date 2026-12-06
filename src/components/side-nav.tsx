@@ -347,13 +347,16 @@ export function AppShell({
       <Suspense fallback={null}>
         <AvisoDaUrl />
       </Suspense>
-      <main className={`min-w-0 overflow-x-hidden pb-20 transition-[padding] duration-300 md:pb-0 ${recolhido ? "md:pl-16" : "md:pl-72"}`}>
-        <div className="mx-auto w-full max-w-[1600px] min-w-0 px-6 py-8 md:px-12 md:py-12">
+      <main className={`min-w-0 overflow-x-clip pb-20 transition-[padding] duration-300 md:pb-0 ${recolhido ? "md:pl-16" : "md:pl-72"}`}>
+        <div className="mx-auto w-full max-w-[1600px] min-w-0 px-6 pb-8 pt-3 md:px-12 md:pb-12 md:pt-4">
           {/* D05: faixa de destaque na cor da marca escolhida */}
           {marcaSel && <div className="mb-4 h-1 rounded-full" style={{ background: marcaSel.cor }} aria-hidden />}
           <RetornoSessao />
-          {/* barra do topo: busca, notificações e configurações (sem abas) */}
-          <header className="mb-8 flex items-center gap-3">
+          {/* Barra do topo grudada: trocar de marca é a ação que muda o painel
+              inteiro, e no meio de uma lista longa ela ficava a uma rolagem de
+              distância. A faixa recobre o padding lateral (-mx) para o conteúdo
+              não escapar pelas bordas ao passar por baixo. */}
+          <header className="sticky top-0 z-40 -mx-6 mb-8 flex items-center gap-3 border-b border-line/60 bg-canvas/90 px-6 py-3 backdrop-blur md:-mx-12 md:px-12">
             <form action="/busca" method="get" role="search" className="relative max-w-xl flex-1">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint">
                 <circle cx="11" cy="11" r="6.5" strokeWidth="1.8" />

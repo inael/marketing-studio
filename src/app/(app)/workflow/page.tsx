@@ -289,7 +289,7 @@ export default async function WorkflowPage({
                       aria-label={col.label}
                       className="flex w-[19rem] shrink-0 flex-col rounded-xl border border-line bg-panel"
                     >
-                      <header className="sticky top-0 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
+                      <header className="sticky top-16 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: col.dot }} />
                           <span className="truncate text-sm font-semibold text-ink">{col.label}</span>
