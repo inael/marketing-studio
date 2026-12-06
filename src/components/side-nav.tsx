@@ -81,6 +81,7 @@ const GRUPOS: GrupoMenu[] = [
     { href: "/serie", label: "Em série", icone: "serie", desc: "vários posts com intervalo" },
     { href: "/lote", label: "Lote", icone: "lote", desc: "distribuir rascunhos no mês" },
     { href: "/storyboard", label: "Storyboard", icone: "storyboard", desc: "roteiro de reel" },
+    { href: "/influencers", label: "Influenciadores", icone: "time", desc: "personagens das peças de UGC" },
     { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
   ] },
   { titulo: "Gestão", itens: [

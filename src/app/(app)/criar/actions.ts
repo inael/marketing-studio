@@ -20,6 +20,8 @@ export type CreateInput = {
   scheduled_at: string | null;
   // B04: chave gerada ao abrir o formulario; reenvio com a mesma chave devolve o post existente
   idem?: string;
+  // personagem de UGC que aparece na peça; null quando a arte não tem gente
+  influencer_id?: string | null;
 };
 
 export async function createPostAction(
@@ -73,6 +75,7 @@ export async function createPostAction(
       media: input.media,
       scheduled_at,
       status,
+      influencer_id: input.influencer_id ?? null,
     });
 
     if (input.mode === "publicar") {

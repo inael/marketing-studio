@@ -17,6 +17,7 @@ import { exigirMarca, AcessoNegado, type Acao } from "@/server/permissoes";
 import { transicionar } from "@/server/post-estado";
 import { auditar } from "@/server/permissoes";
 import { hfGenerate } from "@/server/higgsfield";
+import { getInfluencer, promptComPersonagem } from "@/server/influencers";
 import { saveRemoteMedia } from "@/server/media";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
 import { getLogtoContext } from "@logto/next/server-actions";
@@ -132,13 +133,21 @@ export async function generatePostImage(
   const post = await getPost(id);
   if (!post) return { ok: false, error: "post não encontrado" };
 
-  const prompt = (promptOverride ?? post.imagem_prompt ?? "").trim();
-  if (!prompt) return { ok: false, error: "escreva um prompt pra imagem antes de gerar" };
-  if (prompt !== post.imagem_prompt) await setPostImagePrompt(id, prompt);
+  const cena = (promptOverride ?? post.imagem_prompt ?? "").trim();
+  if (!cena) return { ok: false, error: "escreva um prompt pra imagem antes de gerar" };
+  if (cena !== post.imagem_prompt) await setPostImagePrompt(id, cena);
+
+  // Com personagem escolhido, a ficha de aparência dele entra antes da cena.
+  // O prompt guardado no post continua sendo só a cena: é o que a pessoa
+  // escreveu e vai reler, e a identidade do personagem é dele, não do post.
+  const vertical = post.tipo === "reel" || post.tipo === "story";
+  const influencerId = (post as typeof post & { influencer_id?: string | null }).influencer_id ?? null;
+  const inf = influencerId ? await getInfluencer(influencerId) : null;
+  const prompt = inf ? promptComPersonagem(inf, cena, vertical) : cena;
 
   const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
     prompt,
-    aspect_ratio: post.tipo === "reel" ? "9:16" : "1:1",
+    aspect_ratio: vertical ? "9:16" : "1:1",
     resolution: "1080p",
   });
   if (r.error || !r.imageUrl) return { ok: false, error: r.error ?? "a IA não devolveu imagem" };

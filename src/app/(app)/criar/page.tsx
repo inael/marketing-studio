@@ -3,6 +3,7 @@ import { listPosts } from "@/server/posts";
 import { listMedia } from "@/server/media";
 import { listTimeslots } from "@/server/timeslots";
 import { CreateForm } from "@/components/create-form";
+import { listInfluencers } from "@/server/influencers";
 import { PageHeader, Empty } from "@/components/ui";
 import Link from "next/link";
 import { btnPrimary } from "@/components/ui";
@@ -12,6 +13,8 @@ export const dynamic = "force-dynamic";
 export default async function CriarPage({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {
   const { assunto } = await searchParams;
   const brandsRaw = await listBrands();
+  // a tabela pode nao existir num banco sem a migration 0016: a tela segue sem personagens
+  const influencers = await listInfluencers().catch(() => []);
   const brands = brandsRaw.map((b) => ({
     id: b.id,
     slug: b.slug,
@@ -108,6 +111,9 @@ export default async function CriarPage({ searchParams }: { searchParams: Promis
           janelas={janelas}
           biblioteca={midia.map((m) => ({ id: m.id, url: m.url, brand_id: m.brand_id, tipo: m.tipo }))}
           hashtagsSugeridas={hashtagsSugeridas}
+          influencers={influencers
+            .filter((i) => i.ativo)
+            .map((i) => ({ id: i.id, nome: i.nome, brand_id: i.brand_id, foto_url: i.foto_url }))}
         />
       )}
     </>

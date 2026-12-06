@@ -23,6 +23,7 @@ export type Post = {
   created_at: string;
   updated_at: string;
   erro: string | null;
+  influencer_id?: string | null;
   // B11/B16/B10: colunas novas (opcionais: antes da migracao podem nao existir)
   attempts?: number;
   next_attempt_at?: string | null;
@@ -86,6 +87,7 @@ export async function createPost(i: {
   fonte_label?: string | null;
   imagem_prompt?: string | null;
   idempotency_key?: string | null;
+  influencer_id?: string | null;
 }): Promise<Post> {
   const row = {
     brand_id: i.brand_id,
@@ -102,6 +104,9 @@ export async function createPost(i: {
     fonte_url: i.fonte_url ?? null,
     fonte_label: i.fonte_label ?? null,
     imagem_prompt: i.imagem_prompt ?? null,
+    // só entra na linha quando há personagem: banco sem a migration 0016 ainda
+    // consegue criar post, apenas sem o recurso
+    ...(i.influencer_id ? { influencer_id: i.influencer_id } : {}),
     ...(i.idempotency_key ? { idempotency_key: i.idempotency_key } : {}),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

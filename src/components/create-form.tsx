@@ -113,6 +113,7 @@ export function CreateForm({
   biblioteca = [],
   hashtagsSugeridas = {},
   assuntoInicial,
+  influencers = [],
 }: {
   brands: BrandLite[];
   agenda?: AgendaItem[];
@@ -120,12 +121,16 @@ export function CreateForm({
   biblioteca?: BibItem[];
   hashtagsSugeridas?: Record<string, string[]>;
   assuntoInicial?: string;
+  influencers?: { id: string; nome: string; brand_id: string | null; foto_url: string | null }[];
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
   const [tipo, setTipo] = useState<CreateInput["tipo"]>("image");
   const [formato, setFormato] = useState("sem_personagem");
+  const [influencerId, setInfluencerId] = useState("");
+  // os da marca escolhida mais os que valem para todas
+  const disponiveis = influencers.filter((p) => !p.brand_id || p.brand_id === brandId);
   const [legenda, setLegenda] = useState("");
   // M40: a legenda que esta sendo escrita fica guardada no aparelho, para nao se perder sem conexao
   useEffect(() => {
@@ -411,6 +416,7 @@ export function CreateForm({
       tipo,
       formato,
       legenda,
+      influencer_id: formato === "com_personagem" ? influencerId || null : null,
       hashtags: tags,
       media,
       mode,
@@ -607,6 +613,40 @@ export function CreateForm({
                 </button>
               ))}
             </div>
+
+            {/* Com personagem, a ficha de aparência do influenciador entra no
+                prompt da imagem. É o que faz a mesma pessoa aparecer em todas
+                as peças em vez de um rosto novo por post. */}
+            {formato === "com_personagem" && (
+              <div className="mt-3">
+                {disponiveis.length === 0 ? (
+                  <p className="text-xs text-warn">
+                    Nenhum influenciador cadastrado para esta marca.{" "}
+                    <a href="/influencers" className="underline hover:text-ink">
+                      Criar um
+                    </a>
+                    .
+                  </p>
+                ) : (
+                  <>
+                    <label className={labelCls} htmlFor="influencer">Quem aparece</label>
+                    <select
+                      id="influencer"
+                      value={influencerId}
+                      onChange={(e) => setInfluencerId(e.target.value)}
+                      className={inputCls}
+                    >
+                      <option value="">pessoa genérica (sem ficha)</option>
+                      {disponiveis.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+              </div>
+            )}
           </div>
         <div>
           <label className={labelCls}>Mídia {tipo === "carousel" && <span className="text-faint">(2+ imagens)</span>}</label>
