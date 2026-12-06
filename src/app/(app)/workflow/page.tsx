@@ -13,6 +13,7 @@ import {
   ROTULO_TRILHA,
   TRILHAS,
   type ColunaWorkflow,
+  type Departamento,
   type Etapa,
   type Trilha,
   ETAPAS,
@@ -44,13 +45,18 @@ function trilhaValida(v: string | undefined): Trilha | null {
   return (TRILHAS as readonly string[]).includes(v ?? "") ? (v as Trilha) : null;
 }
 
+function depValido(v: string | undefined): Departamento | null {
+  return DEPARTAMENTOS.some((d) => d.key === v) ? (v as Departamento) : null;
+}
+
 export default async function WorkflowPage({
   searchParams,
 }: {
-  searchParams: Promise<{ marca?: string; trilha?: string }>;
+  searchParams: Promise<{ marca?: string; trilha?: string; dep?: string }>;
 }) {
-  const { marca, trilha: trilhaParam } = await searchParams;
+  const { marca, trilha: trilhaParam, dep: depParam } = await searchParams;
   const trilhaSel = trilhaValida(trilhaParam);
+  const depSel = depValido(depParam);
   const agora = new Date();
   const [posts, marcas, ciclo, avulsos] = await Promise.all([
     listPosts(),
@@ -67,10 +73,11 @@ export default async function WorkflowPage({
   const marcaSel = ativas.find((m) => m.slug === marca) ?? null;
   const porId = new Map(marcas.map((m) => [m.id, m]));
 
-  const url = (slug: string | null, t: Trilha | null) => {
+  const url = (slug: string | null, t: Trilha | null, d: Departamento | null = depSel) => {
     const q = new URLSearchParams();
     if (slug) q.set("marca", slug);
     if (t) q.set("trilha", t);
+    if (d) q.set("dep", d);
     const s = q.toString();
     return s ? `/workflow?${s}` : "/workflow";
   };
@@ -221,66 +228,109 @@ export default async function WorkflowPage({
         />
       )}
 
-      {DEPARTAMENTOS.map((dep) => {
-        const colunasDoDep = COLUNAS.filter((c) => DEPARTAMENTO_DA_COLUNA[c.key] === dep.key);
-        const total = colunasDoDep.reduce((n, c) => n + (porColuna.get(c.key)?.length ?? 0), 0);
+      {/* Abas por departamento: cada aba abre o quadro daquele time. "Todos"
+          mostra o fluxo inteiro, da entrada ao publicado, numa faixa só. */}
+      <nav aria-label="Departamentos" className="flex flex-wrap items-stretch gap-1 border-b border-line">
+        {[{ key: null, label: "Todos", descricao: "o fluxo inteiro, da entrada ao ar" }, ...DEPARTAMENTOS].map((d) => {
+          const key = d.key as Departamento | null;
+          const cols = COLUNAS.filter((c) => !key || DEPARTAMENTO_DA_COLUNA[c.key] === key);
+          const n = cols.reduce((soma, c) => soma + (porColuna.get(c.key)?.length ?? 0), 0);
+          const ativo = depSel === key;
+          return (
+            <Link
+              key={d.label}
+              href={url(marcaSel?.slug ?? null, trilhaSel, key)}
+              aria-current={ativo ? "page" : undefined}
+              title={d.descricao}
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm transition-colors ${
+                ativo ? "border-ink font-semibold text-ink" : "border-transparent text-dim hover:text-ink"
+              }`}
+            >
+              {d.label}
+              <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${ativo ? "bg-ink text-canvas" : "bg-panel2 text-dim"}`}>
+                {n}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      {(depSel ? DEPARTAMENTOS.filter((d) => d.key === depSel) : [null]).map((dep) => {
+        const colunasVisiveis = COLUNAS.filter((c) => !dep || DEPARTAMENTO_DA_COLUNA[c.key] === dep.key);
         // o departamento fecha quando a última etapa dele fecha: é o horário em
         // que nada mais pode estar parado ali, se o dia for sair no prazo
-        const etapasDoDep = ETAPAS.filter((e) => DEPARTAMENTO_DA_COLUNA[colunaDe("draft", e)] === dep.key);
-        const fechaDep = etapasDoDep.length && limiteEtapa
-          ? etapasDoDep.map((e) => limiteEtapa[e]).reduce((a, b) => (a > b ? a : b))
-          : null;
-        return (
-          <section key={dep.key} aria-label={dep.label} className="space-y-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink">{dep.label}</h2>
-              <span className="rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">
-                {total} {total === 1 ? "demanda" : "demandas"}
-              </span>
-              <span className="text-xs text-faint">{dep.descricao}</span>
-              {ciclo.ativo && fechaDep && (
-                <span className="ml-auto inline-flex items-baseline gap-1.5 text-xs">
-                  <span className="text-faint">fecha {horaLocal(fechaDep, ciclo.timezone)}</span>
-                  <Regressivo
-                    alvoISO={fechaDep.toISOString()}
-                    rotuloFixo=""
-                    prefixo="em "
-                    className={`font-semibold tabular-nums ${
-                      agora > fechaDep ? "text-bad" : "text-ink"
-                    }`}
-                  />
-                </span>
-              )}
-            </div>
-            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
-              {colunasDoDep.map((col) => {
-                const lista = porColuna.get(col.key) ?? [];
-                return (
-            <section key={col.key} aria-label={col.label} className="flex min-w-0 flex-col rounded-xl border border-line bg-panel">
-              <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: col.dot }} />
-                  <span className="truncate text-sm font-semibold text-ink">{col.label}</span>
-                  <span className="rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">{lista.length}</span>
-                </div>
-              </header>
+        const etapasDoDep = dep
+          ? ETAPAS.filter((e) => DEPARTAMENTO_DA_COLUNA[colunaDe("draft", e)] === dep.key)
+          : [];
+        const fechaDep =
+          etapasDoDep.length && limiteEtapa
+            ? etapasDoDep.map((e) => limiteEtapa[e]).reduce((a, b) => (a > b ? a : b))
+            : null;
 
-              <ul className="flex flex-1 flex-col gap-3 p-3">
-                {lista.length === 0 && (
-                  <li className="rounded-lg border border-dashed border-line px-3 py-8 text-center text-xs text-faint">
-                    nenhuma demanda aqui
-                  </li>
+        return (
+          <section key={dep?.key ?? "todos"} aria-label={dep?.label ?? "Fluxo inteiro"} className="space-y-3">
+            {dep && (
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="text-xs text-faint">{dep.descricao}</span>
+                {ciclo.ativo && fechaDep && (
+                  <span className="ml-auto inline-flex items-baseline gap-1.5 text-xs">
+                    <span className="text-faint">fecha {horaLocal(fechaDep, ciclo.timezone)}</span>
+                    <Regressivo
+                      alvoISO={fechaDep.toISOString()}
+                      rotuloFixo=""
+                      prefixo="em "
+                      className={`font-semibold tabular-nums ${agora > fechaDep ? "text-bad" : "text-ink"}`}
+                    />
+                  </span>
                 )}
-                {lista.slice(0, 30).map((card) => (
-                  <WorkflowCard key={card.id} card={card} />
-                ))}
-                      {lista.length > 30 && (
-                        <li className="px-1 pt-1 text-center text-xs text-faint">+ {lista.length - 30} mais</li>
-                      )}
-                    </ul>
-                  </section>
-                );
-              })}
+              </div>
+            )}
+
+            {/* Kanban na horizontal: colunas de largura fixa lado a lado e
+                rolagem no eixo x. Empilhar em grid fazia a coluna encolher até
+                o card não caber, e o fluxo deixava de se ler da esquerda para a
+                direita, que é como a operação pensa o trabalho. */}
+            <div className="-mx-1 overflow-x-auto px-1 pb-3">
+              <div className="flex items-start gap-3">
+                {colunasVisiveis.map((col) => {
+                  const lista = porColuna.get(col.key) ?? [];
+                  const atrasadosNaColuna = lista.filter((c) => c.prazo?.estado === "estourado").length;
+                  return (
+                    <section
+                      key={col.key}
+                      aria-label={col.label}
+                      className="flex w-[19rem] shrink-0 flex-col rounded-xl border border-line bg-panel"
+                    >
+                      <header className="sticky top-0 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: col.dot }} />
+                          <span className="truncate text-sm font-semibold text-ink">{col.label}</span>
+                          <span className="ml-auto rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">
+                            {lista.length}
+                          </span>
+                        </div>
+                        {atrasadosNaColuna > 0 && (
+                          <div className="mt-1 text-[11px] text-bad">{atrasadosNaColuna} fora do prazo</div>
+                        )}
+                      </header>
+
+                      <ul className="flex max-h-[70vh] flex-1 flex-col gap-3 overflow-y-auto p-3">
+                        {lista.length === 0 && (
+                          <li className="rounded-lg border border-dashed border-line px-3 py-8 text-center text-xs text-faint">
+                            nenhuma demanda aqui
+                          </li>
+                        )}
+                        {lista.slice(0, 30).map((card) => (
+                          <WorkflowCard key={card.id} card={card} />
+                        ))}
+                        {lista.length > 30 && (
+                          <li className="px-1 pt-1 text-center text-xs text-faint">+ {lista.length - 30} mais</li>
+                        )}
+                      </ul>
+                    </section>
+                  );
+                })}
+              </div>
             </div>
           </section>
         );

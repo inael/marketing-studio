@@ -1,8 +1,13 @@
 import Link from "next/link";
 import { listPersonas, type Persona } from "@/server/personas";
-import { listPosts } from "@/server/posts";
+import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
 import { PageHeader } from "@/components/ui";
+import { Escritorio, type Sala } from "@/components/escritorio";
+import { colunaDe, DEPARTAMENTOS, DEPARTAMENTO_DA_COLUNA, type Departamento, type Etapa } from "@/server/workflow";
+import { getCiclo } from "@/server/settings";
+import { prazoNaJanela, resolverCiclo } from "@/server/ciclo";
+import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
 
 // D49: papeis e acoes permitidas (ordem: analista, gestor, administrador)
 const PAPEIS = ["Analista", "Gestor", "Administrador"];
@@ -70,6 +75,7 @@ function Node({ p, marcas, carga, postsMes }: { p: Persona; marcas: string[]; ca
 export default async function TimePage({ searchParams }: { searchParams: Promise<{ marca?: string }> }) {
   const { marca } = await searchParams;
   const [personas, posts, brands] = await Promise.all([listPersonas(), listPosts(), listAllBrands()]);
+  const agora = new Date();
   // M23: carga da semana: posts agendados nos proximos 7 dias por analista
   const ate = Date.now() + 7 * 86400000;
   const cargaDe = new Map<string, number>();
@@ -103,12 +109,53 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
     postsMesDe.set(p.analista, (postsMesDe.get(p.analista) ?? 0) + 1);
   }
 
+  // ----- Escritório: o que está em cada departamento agora -----
+  // O prazo vem do ciclo do dia, o mesmo relógio do quadro: sem isso a sala
+  // mostraria "3 demandas" sem dizer se estão no horário ou já estouraram.
+  const [ciclo, avulsos] = await Promise.all([getCiclo(), ciclosAvulsosRecentes(agora)]);
+  const janela = resolverCiclo(ciclo, avulsos, agora)?.janela ?? null;
+
+  const demandasDoDep = new Map<Departamento, number>();
+  const atrasadasDoDep = new Map<Departamento, number>();
+  for (const p of posts as (Post & { etapa?: string; trilha?: string })[]) {
+    if (p.deleted_at) continue;
+    if (marcaSel && p.brand_id !== marcaSel.id) continue;
+    const dep = DEPARTAMENTO_DA_COLUNA[colunaDe(p.status, p.etapa)];
+    demandasDoDep.set(dep, (demandasDoDep.get(dep) ?? 0) + 1);
+    if (p.status === "draft" && janela) {
+      const prazo = prazoNaJanela((p.etapa ?? "entrada") as Etapa, ciclo, janela, agora);
+      if (prazo?.estado === "estourado") atrasadasDoDep.set(dep, (atrasadasDoDep.get(dep) ?? 0) + 1);
+    }
+  }
+
+  // Quem senta em qual sala: o gestor supervisiona e aprova; os analistas
+  // produzem (pauta e criação). Publicação é automática, não tem cadeira.
+  const salaDaPessoa = (p: Persona): Departamento[] =>
+    p.papel === "gestor" ? ["supervisao"] : ["pauta", "criacao"];
+
+  const salas: Sala[] = DEPARTAMENTOS.map((d) => ({
+    dep: d.key,
+    demandas: demandasDoDep.get(d.key) ?? 0,
+    atrasadas: atrasadasDoDep.get(d.key) ?? 0,
+    pessoas: [...gestores, ...analistas]
+      .filter((p) => p.ativo && salaDaPessoa(p).includes(d.key))
+      .map((p) => ({
+        id: p.id,
+        nome: p.nome,
+        papel: p.papel,
+        foto: p.foto_url ?? null,
+        ocupada: cargaDe.get(p.nome) ?? 0,
+      })),
+  }));
+
   return (
     <>
       <PageHeader
         title="Time"
         subtitle="Seu time de mídias sociais: os analistas sugerem, o gestor decide. Clique numa pessoa pra editar (foto, persona, modelo, skills)."
       />
+
+      <Escritorio salas={salas} />
 
       {/* D38: fluxo de criacao e revisao, do analista ate a publicacao */}
       <ol className="mb-10 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center" aria-label="Fluxo de criação e revisão">

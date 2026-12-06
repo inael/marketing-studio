@@ -14,7 +14,16 @@ export type MarcaOpcao = { slug: string; nome: string; cor: string; avatar?: str
  * (no celular, a mesma gaveta ocupa a tela toda). Cada marca mostra o logo
  * (ou a inicial na cor da marca quando não há logo).
  */
-export function BrandSwitcher({ marcas, atual }: { marcas: MarcaOpcao[]; atual: string | null }) {
+export function BrandSwitcher({
+  marcas,
+  atual,
+  variante = "menu",
+}: {
+  marcas: MarcaOpcao[];
+  atual: string | null;
+  /** "cabecalho" é o gatilho curto da barra do topo; "menu" ocupa a largura toda */
+  variante?: "menu" | "cabecalho";
+}) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [pendente, startTransition] = useTransition();
@@ -51,7 +60,14 @@ export function BrandSwitcher({ marcas, atual }: { marcas: MarcaOpcao[]; atual: 
         aria-haspopup="dialog"
         aria-expanded={aberto}
         disabled={pendente}
-        className="flex w-full items-center gap-2.5 rounded-md border border-line bg-panel px-2.5 py-2 text-left text-sm text-ink transition-colors hover:border-line2 disabled:opacity-60"
+        title={sel ? `Filtrando por ${sel.nome}` : "Mostrando todas as marcas"}
+        className={
+          variante === "cabecalho"
+            ? // no topo o gatilho não pode esticar: fica do tamanho do nome, com
+              // largura máxima para marca de nome comprido não empurrar o resto.
+              "flex h-10 max-w-[13rem] items-center gap-2 rounded-lg border border-line bg-panel px-2.5 text-sm text-ink transition-colors hover:border-line2 disabled:opacity-60"
+            : "flex w-full items-center gap-2.5 rounded-md border border-line bg-panel px-2.5 py-2 text-left text-sm text-ink transition-colors hover:border-line2 disabled:opacity-60"
+        }
       >
         {sel ? (
           <Avatar src={sel.avatar} nome={sel.nome} cor={sel.cor} size={24} />
@@ -60,8 +76,10 @@ export function BrandSwitcher({ marcas, atual }: { marcas: MarcaOpcao[]; atual: 
             ∗
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate">{sel ? sel.nome : "Todas as marcas"}</span>
-        <span aria-hidden className="text-faint">▸</span>
+        <span className={`min-w-0 flex-1 truncate ${variante === "cabecalho" ? "hidden sm:block" : ""}`}>
+          {sel ? sel.nome : "Todas as marcas"}
+        </span>
+        <span aria-hidden className="text-faint">▾</span>
       </button>
 
       {aberto && (

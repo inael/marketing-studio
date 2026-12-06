@@ -11,6 +11,7 @@ import { addSource, removeSource, type SourceKind } from "@/server/sources";
 import { getOauthSession, deleteOauthSession } from "@/server/oauth";
 import { cacheAvatar } from "@/server/media";
 import { atualizarFotosDasMarcas } from "@/server/avatars";
+import { usernameInstagram } from "@/lib/instagram";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -69,12 +70,27 @@ export async function addSourceAction(brandId: string, slug: string, formData: F
   await requireAuth();
   const kind = String(formData.get("kind") ?? "") as SourceKind;
   let value = str(formData, "value");
-  if (kind === "competitor") value = value.replace(/^@+/, "").replace(/\s+/g, "");
+  if (kind === "competitor") value = usernameInstagram(value) ?? "";
   if ((kind === "rss" || kind === "competitor") && value) {
     await addSource(brandId, kind, value);
   }
   revalidatePath(`/marcas/${slug}`);
   redirect(`/marcas/${slug}`);
+}
+
+/** Adiciona concorrente já conferido na busca. Diferente do form: não redireciona,
+ *  devolve o resultado para a tela mostrar o erro sem perder o que foi digitado. */
+export async function addCompetitor(
+  brandId: string,
+  slug: string,
+  bruto: string
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAuth();
+  const username = usernameInstagram(bruto);
+  if (!username) return { ok: false, error: "perfil inválido" };
+  await addSource(brandId, "competitor", username);
+  revalidatePath(`/marcas/${slug}`);
+  return { ok: true };
 }
 
 export async function removeSourceAction(id: string, slug: string) {

@@ -9,6 +9,7 @@ import { PageHeader, btnPrimary, btnGhost, inputCls, labelCls } from "@/componen
 import { BrandIdentity } from "@/components/brand-identity";
 import { Connections } from "@/components/connections";
 import { BrandLogo } from "@/components/brand-logo";
+import { ConcorrenteBusca } from "@/components/concorrente-busca";
 
 export const dynamic = "force-dynamic";
 
@@ -387,13 +388,7 @@ export default async function EditBrandPage({
               </span>
             ))}
           </div>
-          <form action={addSourceAction.bind(null, b.id, b.slug)} className="mt-2 flex gap-2">
-            <input type="hidden" name="kind" value="competitor" />
-            <input name="value" placeholder="@perfil_publico" className={inputCls} required />
-            <button type="submit" className={btnGhost}>
-              Adicionar
-            </button>
-          </form>
+          <ConcorrenteBusca brandId={b.id} slug={b.slug} />
         </div>
       </section>
     </>

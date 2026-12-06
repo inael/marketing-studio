@@ -72,7 +72,8 @@ const GRUPOS: GrupoMenu[] = [
     { href: "/aprovacao", label: "Aprovação", icone: "aprovar", desc: "posts aguardando você", contagem: "aprovacao", alerta: true },
     { href: "/calendario", label: "Calendário", icone: "calendario", desc: "o que tem hora marcada" },
     { href: "/historico", label: "Histórico", icone: "historico", desc: "o que saiu e o que falhou", contagem: "falhas", alerta: true },
-    { href: "/notificacoes", label: "Notificações", icone: "notificacoes", desc: "avisos do sistema", contagem: "notificacoes" },
+    // Notificações não está aqui de propósito: vive no sino do cabeçalho, com a
+    // contagem. A tela /notificacoes continua existindo e segue na paleta (⌘K).
   ] },
   { titulo: "Criar conteúdo", itens: [
     { href: "/criar", label: "Criar", icone: "criar", desc: "post novo, do zero" },
@@ -295,9 +296,6 @@ export function AppShell({
 
         {/* marca, conta, tema e saída no rodapé do menu */}
         <div className={`flex flex-col gap-2 border-t border-line ${recolhido ? "px-2 py-2" : "px-3 py-3"}`}>
-          <div className={recolhido ? "hidden" : ""}>
-            <BrandSwitcher marcas={marcas} atual={marcaSel?.slug ?? null} />
-          </div>
           <div className={`flex gap-2 ${recolhido ? "flex-col items-center" : "items-center"}`}>
             {picture ? (
               <Avatar src={picture} nome={initials(who)} cor="#3a3a40" title={who} />
@@ -367,7 +365,10 @@ export function AppShell({
                 className="h-10 w-full rounded-lg border border-line bg-panel pl-9 pr-3 text-sm text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-line2"
               />
             </form>
-            <div className="ml-auto flex items-center gap-1">
+            <div className="ml-auto flex items-center gap-2">
+              {/* filtro de marca no topo: é o controle que muda o painel inteiro,
+                  então fica à vista, e não no pé do menu lateral. */}
+              <BrandSwitcher marcas={marcas} atual={marcaSel?.slug ?? null} variante="cabecalho" />
               <Link
                 href="/notificacoes"
                 aria-label={contagens.notificacoes > 0 ? `Notificações (${contagens.notificacoes} não lidas)` : "Notificações"}
@@ -378,8 +379,12 @@ export function AppShell({
                   <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" strokeWidth="1.6" strokeLinejoin="round" />
                   <path d="M10 20.5h4" strokeWidth="1.6" strokeLinecap="round" />
                 </svg>
+                {/* o número, e não só um ponto: o item saiu do menu lateral, então
+                    este sino virou o único lugar que diz quantas estão esperando. */}
                 {contagens.notificacoes > 0 && (
-                  <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-warn" aria-hidden />
+                  <span className="absolute -right-0.5 -top-0.5 grid min-w-[18px] place-items-center rounded-full bg-warn px-1 text-[10px] font-bold leading-[18px] text-canvas">
+                    {contagens.notificacoes > 99 ? "99+" : contagens.notificacoes}
+                  </span>
                 )}
               </Link>
               <ThemeToggle compact />
