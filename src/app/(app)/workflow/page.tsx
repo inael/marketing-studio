@@ -3,7 +3,20 @@ import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
 import { BrandDot } from "@/components/ui";
 import { WorkflowCard, type CardWorkflow } from "@/components/workflow-card";
-import { acoesDaEtapa, colunaDe, quemFaz, ROTULO_TRILHA, TRILHAS, type ColunaWorkflow, type Etapa, type Trilha } from "@/server/workflow";
+import {
+  acoesDaEtapa,
+  colunaDe,
+  DEPARTAMENTO_DA_COLUNA,
+  DEPARTAMENTOS,
+  esperaHumano,
+  prazoDe,
+  quemFaz,
+  ROTULO_TRILHA,
+  TRILHAS,
+  type ColunaWorkflow,
+  type Etapa,
+  type Trilha,
+} from "@/server/workflow";
 
 export const dynamic = "force-dynamic";
 
@@ -53,12 +66,20 @@ export default async function WorkflowPage({
 
   const porColuna = new Map<ColunaWorkflow, CardWorkflow[]>(COLUNAS.map((c) => [c.key, []]));
   const ordenados = [...visiveis].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
-  for (const p of ordenados as (Post & { etapa?: string; etapa_motivo?: string | null; trilha?: string })[]) {
+  for (const p of ordenados as (Post & {
+    etapa?: string;
+    etapa_motivo?: string | null;
+    trilha?: string;
+    etapa_desde?: string | null;
+  })[]) {
     const coluna = colunaDe(p.status, p.etapa);
     const marcaDoPost = porId.get(p.brand_id);
     const emRascunho = p.status === "draft";
     const etapa = (p.etapa ?? "entrada") as Etapa;
     const trilha = (trilhaValida(p.trilha) ?? "organico") as Trilha;
+    // o relógio só corre enquanto a demanda está em produção: depois de
+    // aprovada quem manda é o agendamento, não o prazo da etapa
+    const prazo = emRascunho ? prazoDe(etapa, p.etapa_desde ?? p.created_at) : null;
     const card: CardWorkflow = {
       id: p.id,
       titulo: (p.legenda || "(sem legenda)").split("\n")[0],
@@ -72,9 +93,24 @@ export default async function WorkflowPage({
       erro: p.erro ?? null,
       falhou: p.status === "failed",
       acoes: emRascunho ? acoesDaEtapa(etapa) : [],
+      prazo,
+      esperaHumano: emRascunho && esperaHumano(etapa),
     };
     porColuna.get(coluna)?.push(card);
   }
+
+  // dentro da coluna, o mais apertado primeiro: quem está atrasado aparece no
+  // topo, e não enterrado embaixo de quem acabou de chegar
+  for (const lista of porColuna.values()) {
+    lista.sort((a, b) => {
+      const ta = a.prazo ? new Date(a.prazo.limiteISO).getTime() : Infinity;
+      const tb = b.prazo ? new Date(b.prazo.limiteISO).getTime() : Infinity;
+      return ta - tb;
+    });
+  }
+
+  const atrasados = [...porColuna.values()].flat().filter((c) => c.prazo?.estado === "estourado").length;
+  const aguardandoGerente = [...porColuna.values()].flat().filter((c) => c.esperaHumano).length;
 
   const btnGhostW =
     "inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3.5 text-sm text-dim transition-colors hover:border-line2 hover:text-ink";
@@ -152,10 +188,37 @@ export default async function WorkflowPage({
         </nav>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {COLUNAS.map((col) => {
-          const lista = porColuna.get(col.key) ?? [];
-          return (
+      {(atrasados > 0 || aguardandoGerente > 0) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {aguardandoGerente > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-1.5 font-medium text-warn">
+              {aguardandoGerente} {aguardandoGerente === 1 ? "demanda espera" : "demandas esperam"} sua aprovação
+            </span>
+          )}
+          {atrasados > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-bad/40 bg-bad/10 px-3 py-1.5 font-medium text-bad">
+              {atrasados} fora do prazo
+            </span>
+          )}
+        </div>
+      )}
+
+      {DEPARTAMENTOS.map((dep) => {
+        const colunasDoDep = COLUNAS.filter((c) => DEPARTAMENTO_DA_COLUNA[c.key] === dep.key);
+        const total = colunasDoDep.reduce((n, c) => n + (porColuna.get(c.key)?.length ?? 0), 0);
+        return (
+          <section key={dep.key} aria-label={dep.label} className="space-y-3">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink">{dep.label}</h2>
+              <span className="rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">
+                {total} {total === 1 ? "demanda" : "demandas"}
+              </span>
+              <span className="text-xs text-faint">{dep.descricao}</span>
+            </div>
+            <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
+              {colunasDoDep.map((col) => {
+                const lista = porColuna.get(col.key) ?? [];
+                return (
             <section key={col.key} aria-label={col.label} className="flex min-w-0 flex-col rounded-xl border border-line bg-panel">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div className="flex min-w-0 items-center gap-2.5">
@@ -174,14 +237,17 @@ export default async function WorkflowPage({
                 {lista.slice(0, 30).map((card) => (
                   <WorkflowCard key={card.id} card={card} />
                 ))}
-                {lista.length > 30 && (
-                  <li className="px-1 pt-1 text-center text-xs text-faint">+ {lista.length - 30} mais</li>
-                )}
-              </ul>
-            </section>
-          );
-        })}
-      </div>
+                      {lista.length > 30 && (
+                        <li className="px-1 pt-1 text-center text-xs text-faint">+ {lista.length - 30} mais</li>
+                      )}
+                    </ul>
+                  </section>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

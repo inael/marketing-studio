@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { moverEtapaAction } from "@/app/(app)/workflow/actions";
 import { fmtDate } from "@/lib/ui";
-import type { AcaoEtapa } from "@/server/workflow";
+import type { AcaoEtapa, EstadoPrazo } from "@/server/workflow";
 
 export type CardWorkflow = {
   id: string;
@@ -18,7 +18,79 @@ export type CardWorkflow = {
   erro: string | null;
   falhou: boolean;
   acoes: AcaoEtapa[];
+  prazo: { limiteISO: string; estado: EstadoPrazo; totalH: number } | null;
+  esperaHumano: boolean;
 };
+
+/** "2h 05" / "18 min" / "3 d" — compacto, porque cabe num card estreito */
+function humano(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const d = Math.floor(s / 86400);
+  if (d >= 1) return `${d} d ${Math.floor((s % 86400) / 3600)}h`;
+  const h = Math.floor(s / 3600);
+  const min = Math.floor((s % 3600) / 60);
+  if (h >= 1) return `${h}h ${String(min).padStart(2, "0")}`;
+  if (min >= 1) return `${min} min`;
+  return `${s}s`;
+}
+
+/**
+ * Contagem regressiva do prazo da etapa.
+ *
+ * O servidor manda só o instante limite; quem conta é o navegador, senão o
+ * número nasce velho e a hidratação diverge. Por isso o primeiro render (que
+ * tem de casar com o HTML do servidor) mostra a hora limite, e a contagem viva
+ * entra depois que o componente monta.
+ */
+function Prazo({ prazo, esperaHumano }: { prazo: NonNullable<CardWorkflow["prazo"]>; esperaHumano: boolean }) {
+  const [restante, setRestante] = useState<number | null>(null);
+
+  useEffect(() => {
+    const limite = new Date(prazo.limiteISO).getTime();
+    const tick = () => setRestante(limite - Date.now());
+    tick();
+    const id = setInterval(tick, 30_000);
+    return () => clearInterval(id);
+  }, [prazo.limiteISO]);
+
+  // o estado vem do servidor, mas o relógio do cliente manda assim que monta:
+  // um card aberto há meia hora não pode seguir dizendo "no prazo"
+  const estado: EstadoPrazo =
+    restante === null
+      ? prazo.estado
+      : restante <= 0
+        ? "estourado"
+        : restante <= prazo.totalH * 3600_000 * 0.25
+          ? "atencao"
+          : "no_prazo";
+
+  const cor =
+    estado === "estourado"
+      ? "border-bad/40 bg-bad/10 text-bad"
+      : estado === "atencao"
+        ? "border-warn/40 bg-warn/10 text-warn"
+        : "border-line bg-panel2 text-dim";
+
+  const texto =
+    restante === null
+      ? `prazo ${fmtDate(prazo.limiteISO)}`
+      : restante <= 0
+        ? `atrasado ${humano(-restante)}`
+        : `faltam ${humano(restante)}`;
+
+  return (
+    <span
+      title={`Prazo da etapa: ${prazo.totalH}h. Limite ${fmtDate(prazo.limiteISO)}.`}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium ${cor}`}
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" />
+      </svg>
+      {esperaHumano && estado !== "no_prazo" ? `aprovação: ${texto}` : texto}
+    </span>
+  );
+}
 
 const ROTULO_AVANCAR: Record<string, string> = {
   entrada: "Enviar para adaptação",
@@ -79,6 +151,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
         {ESTADO_CURTO[card.etapa] && (
           <span className="rounded-md bg-warn/15 px-2 py-1 text-[11px] text-warn">{ESTADO_CURTO[card.etapa]}</span>
         )}
+        {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} />}
       </div>
 
       {card.arte && (

@@ -123,7 +123,8 @@ export async function moverEtapa(postId: string, acao: AcaoEtapa, motivo?: strin
   if (!p || p.deleted_at) return { ok: false, error: "post não encontrado" };
   if (p.status !== "draft") return { ok: false, error: "esse post já saiu do rascunho; use a tela de Posts" };
 
-  const [linha] = await sql<{ etapa: string; trilha: string }[]>`select etapa, trilha from posts where id = ${postId}`;
+  const [linha] = await sql<{ etapa: string; trilha: string; etapa_desde: string | null }[]>`
+    select etapa, trilha, etapa_desde from posts where id = ${postId}`;
   const de = linha?.etapa;
   const trilha = linha?.trilha;
   if (!ehEtapa(de) || !ehTrilha(trilha)) return { ok: false, error: "etapa ou trilha inválida" };
@@ -147,7 +148,8 @@ export async function moverEtapa(postId: string, acao: AcaoEtapa, motivo?: strin
 
   // grava só se a etapa ainda for a lida (corrida entre dois cliques)
   const grav = await sql<{ id: string }[]>`
-    update posts set etapa = ${r.para}, etapa_motivo = ${r.exigeMotivo ? textoMotivo : null}, updated_at = now()
+    update posts set etapa = ${r.para}, etapa_motivo = ${r.exigeMotivo ? textoMotivo : null},
+      etapa_desde = now(), updated_at = now()
     where id = ${postId} and etapa = ${de} and status = 'draft'
     returning id`;
   if (grav.length === 0) return { ok: false, error: "a etapa mudou antes; atualize a tela" };
@@ -156,7 +158,8 @@ export async function moverEtapa(postId: string, acao: AcaoEtapa, motivo?: strin
   if (r.para === "pronta") {
     const t = await transicionar(postId, "approved", null, "aprovado no workflow");
     if (!t.ok) {
-      await sql`update posts set etapa = ${de}, etapa_motivo = null where id = ${postId}`;
+      await sql`update posts set etapa = ${de}, etapa_motivo = null,
+        etapa_desde = ${linha?.etapa_desde ?? null} where id = ${postId}`;
       return { ok: false, error: t.motivo };
     }
   }
@@ -206,4 +209,89 @@ export function colunaDe(status: string, etapa: string | null | undefined): Colu
     default:
       return "entrada";
   }
+}
+
+// ---------------------------------------------------------------------------
+// Departamentos: as colunas do quadro agrupadas como a operação é organizada.
+// O desenho da operação tem Marketing (pauta, criação) e a supervisão do
+// gerente no meio do caminho. Publicação é o que já saiu do fluxo de produção.
+// ---------------------------------------------------------------------------
+export type Departamento = "pauta" | "criacao" | "supervisao" | "publicacao";
+
+export const DEPARTAMENTOS: { key: Departamento; label: string; descricao: string }[] = [
+  { key: "pauta", label: "Pauta", descricao: "acha o assunto e adapta ao público do produto" },
+  { key: "criacao", label: "Criação", descricao: "escreve a copy e produz a arte" },
+  { key: "supervisao", label: "Supervisão", descricao: "revisa a marca e aprova, ou devolve com motivo" },
+  { key: "publicacao", label: "Publicação", descricao: "pronto, agendado e no ar" },
+];
+
+export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
+  entrada: "pauta",
+  adaptacao: "pauta",
+  redacao: "criacao",
+  design: "criacao",
+  revisao: "supervisao",
+  aprovacao: "supervisao",
+  pronta: "publicacao",
+  agendado: "publicacao",
+  publicado: "publicacao",
+  falhou: "publicacao",
+};
+
+// ---------------------------------------------------------------------------
+// Prazo por etapa, em horas. É o relógio que o quadro mostra: quanto tempo a
+// demanda ainda tem naquela etapa antes de virar atraso.
+//
+// Os números são um ponto de partida, não uma medição: ninguém rodou a operação
+// tempo suficiente para ter média real. As etapas de agente (adaptação, revisão)
+// são curtas porque são automáticas; as de gente (aprovação) são mais longas
+// porque dependem de alguém abrir a tela. Ajuste conforme a operação andar.
+// ---------------------------------------------------------------------------
+export const PRAZO_ETAPA_H: Record<Etapa, number> = {
+  entrada: 24,
+  adaptacao: 6,
+  redacao: 12,
+  revisao_copy: 4,
+  aprovacao_copy: 8,
+  design: 12,
+  revisao_arte: 4,
+  aprovacao_arte: 8,
+  pronta: 24,
+};
+
+export type EstadoPrazo = "no_prazo" | "atencao" | "estourado";
+
+export type Prazo = {
+  limiteISO: string;
+  estado: EstadoPrazo;
+  /** horas de prazo total da etapa, para a tela explicar o número */
+  totalH: number;
+};
+
+/**
+ * Quando esta demanda estoura o prazo da etapa, e como ela está agora.
+ *
+ * Devolve o INSTANTE LIMITE em ISO, não o tempo restante: quem renderiza a
+ * contagem é o cliente, com o relógio dele. Mandar "faltam 3h" calculado no
+ * servidor dessincroniza na hora e ainda quebra a hidratação.
+ *
+ * `atencao` começa no último quarto do prazo — perto o bastante para agir,
+ * longe o bastante para não virar ruído.
+ */
+export function prazoDe(etapa: Etapa, etapaDesde: string | null | undefined, agora = new Date()): Prazo | null {
+  const totalH = PRAZO_ETAPA_H[etapa];
+  if (!totalH || !etapaDesde) return null;
+  const inicio = new Date(etapaDesde).getTime();
+  if (Number.isNaN(inicio)) return null;
+
+  const limite = inicio + totalH * 3600_000;
+  const restante = limite - agora.getTime();
+  const estado: EstadoPrazo = restante <= 0 ? "estourado" : restante <= totalH * 3600_000 * 0.25 ? "atencao" : "no_prazo";
+
+  return { limiteISO: new Date(limite).toISOString(), estado, totalH };
+}
+
+/** só as etapas em que alguém de carne e osso precisa decidir */
+export function esperaHumano(etapa: Etapa): boolean {
+  return etapa === "aprovacao_copy" || etapa === "aprovacao_arte";
 }
