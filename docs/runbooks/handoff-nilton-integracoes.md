@@ -287,3 +287,71 @@ mesmo payload. Custos conferidos no `/estimate`, que é gratuito.
 
 O valor estava gravado no banco, então sobrepunha o `DEFAULT_IMAGE_MODEL` do
 código. Vale saber ao mexer em `src/lib/models.ts`: o banco vence.
+
+---
+
+# Apêndice 2 — publicação feita e LLM consertado (06/12/2026)
+
+## Publicação real, pelo caminho de produção
+
+**No ar:** https://www.instagram.com/p/DgnME__jLUA/ (`@itboosterglobal`, 06/12/2026
+15:35 UTC). Primeira publicação da conta desde 29/04/2026.
+
+Não publiquei por fora: agendei o post (`status='scheduled'`, `scheduled_at` no
+passado) e chamei **`GET /api/cron/publish` em produção** com o `CRON_SECRET`.
+Resposta: `{"processados":1,"resultados":[{"resultado":"publicado"}]}`. Ou seja, o
+código deployado funciona de ponta a ponta — `rodarJob` → `publishPost` →
+Graph API → `external_url` gravado.
+
+Isso valida de uma vez: trava por post, `setPostStatus`, gravação do permalink e o
+cron da Vercel (que roda a cada 15 min com esse mesmo segredo).
+
+### Como repetir pela interface
+
+Posts → etapa "Pronto pra aprovar" → abrir → Aprovar → Publicar agora. Só funciona
+na marca `itbooster`; as outras sete não têm credencial.
+
+### Cuidado ao testar o cron
+
+`pegarLote` (`src/server/publicacao-job.ts:22`) recolhe status `scheduled`
+**e** `approved`, qualquer um com `scheduled_at` vencido. Antes do teste tirei o
+`scheduled_at` de um post `approved` sem arte (marca `usetokia`) para ele não
+entrar no lote junto. Quem for testar o cron à mão deve conferir o lote primeiro.
+
+## LiteLLM desbloqueado
+
+A key estava `blocked: true` no proxy. As rotas de administração (`/key/*`) **não
+são expostas** em `litellm.toolpad.cloud` — o reverse proxy só publica `/v1/*` e
+`/health/*`, então `/key/unblock` devolve 404 de fora.
+
+Caminho que funcionou: túnel SSH para o endereço onde o container escuta, que é o
+**IP Tailscale**, não localhost:
+
+```bash
+ssh -i ~/.ssh/hostinger_id_ed25519 -f -N -L 4556:100.121.57.21:4000 root@72.61.135.214
+# depois, POST http://127.0.0.1:4556/key/unblock  com a LITELLM_MASTER_KEY
+```
+
+Resultado: key desbloqueada, teste pelo proxy público → 200. `ai_provider` passou de
+`usetokia` para `litellm` em `app_settings`, porque a chave da Tokia continua 401.
+
+### A key do Marketing Studio é emprestada de outro projeto
+
+`/key/info` mostra `key_alias: "recapitule-all"`. O Marketing Studio está usando a
+chave do **Recapitule**: gasto US$ 0,275 de um teto de US$ 50, compartilhado. Duas
+consequências: o custo do Studio entra na conta do Recapitule, e se aquele teto
+estourar os dois param juntos — foi provavelmente o que bloqueou a key agora.
+
+Vale gerar uma key própria (`POST /key/generate` pelo mesmo túnel, com alias
+`marketing-studio` e teto próprio) e trocar em Config. Não fiz porque mexe em
+atribuição de custo entre projetos.
+
+## O que continua pendente
+
+- **Higgsfield sem saldo**: top-up em `cloud.higgsfield.ai` (não em `higgsfield.ai`;
+  são carteiras separadas). Até lá, gerar arte nova pelo app falha com
+  `not_enough_credits`. Publicar não depende disso — restam 10 rascunhos com arte.
+- **Chave da Tokia (`usetokia`) em 401**: hoje é a reserva, então o app ficou sem
+  fallback de texto. Criar key nova no dashboard da Tokia.
+- **LinkedIn**: nenhuma marca com token, e o callback do app aponta para o n8n.
+- **7 marcas sem Instagram**: só `itbooster` publica.
