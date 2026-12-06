@@ -102,13 +102,21 @@ function Prazo({ prazo, esperaHumano, hora }: { prazo: PrazoCiclo; esperaHumano:
   );
 }
 
-const ROTULO_AVANCAR: Record<string, string> = {
-  entrada: "Enviar para adaptação",
-  adaptacao: "Enviar para redação",
-  redacao: "Enviar para revisão de marca",
-  revisao_copy: "Revisão ok: enviar para aprovação",
-  design: "Enviar para revisão da arte",
-  revisao_arte: "Revisão ok: enviar para aprovação",
+/**
+ * Para onde o botão leva, e em que departamento isso fica.
+ *
+ * "Enviar para redação" sozinho confundia: a Redação não está na aba Pauta,
+ * está em Criação, e o card sumia da tela sem explicação. Agora o rótulo diz
+ * o destino e o departamento, e o verbo deixa claro que é avanço de trabalho,
+ * não decisão de aprovação (essa tem botão próprio, Aprovar / Devolver).
+ */
+const DESTINO_AVANCAR: Record<string, { etapa: string; dep: string }> = {
+  entrada: { etapa: "Adaptação", dep: "Pauta" },
+  adaptacao: { etapa: "Redação", dep: "Criação" },
+  redacao: { etapa: "Revisão de marca", dep: "Supervisão" },
+  revisao_copy: { etapa: "Aprovação", dep: "Supervisão" },
+  design: { etapa: "Revisão da arte", dep: "Supervisão" },
+  revisao_arte: { etapa: "Aprovação", dep: "Supervisão" },
 };
 
 const ESTADO_CURTO: Record<string, string> = {
@@ -232,23 +240,49 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
               type="button"
               disabled={pendente}
               onClick={() => executar("avancar")}
-              className={`${btn} w-full border border-line text-dim hover:border-line2 hover:text-ink`}
+              title={
+                DESTINO_AVANCAR[card.etapa]
+                  ? `Marca esta etapa como feita e manda o card para ${DESTINO_AVANCAR[card.etapa].etapa}, no departamento ${DESTINO_AVANCAR[card.etapa].dep}.`
+                  : "Avança o card para a próxima etapa"
+              }
+              className={`${btn} w-full gap-1.5 border border-line text-dim hover:border-line2 hover:text-ink`}
             >
-              {ROTULO_AVANCAR[card.etapa] ?? "Avançar"}
+              <span>Concluir</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+              <span className="truncate">
+                {DESTINO_AVANCAR[card.etapa]?.etapa ?? "próxima etapa"}
+                {DESTINO_AVANCAR[card.etapa] && (
+                  <span className="text-faint"> ({DESTINO_AVANCAR[card.etapa].dep})</span>
+                )}
+              </span>
             </button>
           )}
 
           {(temAprovar || temDevolver) && !devolvendo && (
             <div className="grid grid-cols-2 gap-2">
               {temAprovar ? (
-                <button type="button" disabled={pendente} onClick={() => executar("aprovar")} className={`${btn} bg-ink text-canvas`}>
+                <button
+                  type="button"
+                  disabled={pendente}
+                  onClick={() => executar("aprovar")}
+                  title={`Aprova e segue para ${card.etapa === "aprovacao_copy" ? "Design" : "Pronta"}. Fica registrado no card quem aprovou.`}
+                  className={`${btn} bg-ink text-canvas`}
+                >
                   Aprovar
                 </button>
               ) : (
                 <span />
               )}
               {temDevolver && (
-                <button type="button" disabled={pendente} onClick={() => setDevolvendo(true)} className={`${btn} border border-line text-dim hover:text-ink`}>
+                <button
+                  type="button"
+                  disabled={pendente}
+                  onClick={() => setDevolvendo(true)}
+                  title={`Volta o card para ${card.etapa.startsWith("aprovacao_copy") || card.etapa === "revisao_copy" ? "Redação" : "Design"}, com o motivo, para quem fez corrigir.`}
+                  className={`${btn} border border-line text-dim hover:text-ink`}
+                >
                   Devolver
                 </button>
               )}

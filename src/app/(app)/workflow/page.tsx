@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
@@ -28,17 +29,21 @@ export const dynamic = "force-dynamic";
 
 // Workflow da operação: entrada -> adaptação -> redação -> revisão de marca -> aprovação do supervisor -> design
 // -> revisão da arte -> aprovação da arte -> pronta -> agendado -> publicado.
-const COLUNAS: { key: ColunaWorkflow; label: string; dot: string }[] = [
-  { key: "entrada", label: "Entrada", dot: "#6a6a72" },
-  { key: "adaptacao", label: "Adaptação", dot: "#6a6a72" },
-  { key: "redacao", label: "Redação", dot: "#6a6a72" },
-  { key: "revisao", label: "Revisão de marca", dot: "#a78bfa" },
-  { key: "aprovacao", label: "Aprovação do supervisor", dot: "#fbbf24" },
-  { key: "design", label: "Design", dot: "#6a6a72" },
-  { key: "pronta", label: "Pronta", dot: "#34d399" },
-  { key: "agendado", label: "Agendado", dot: "#fbbf24" },
-  { key: "publicado", label: "Publicado", dot: "#60a5fa" },
-  { key: "falhou", label: "Falhou", dot: "#fb7185" },
+// `passo` numera a ordem do fluxo. Revisão e Aprovação aparecem duas vezes
+// (uma para a copy, outra para a arte), por isso trazem dois números: é o
+// mesmo balcão, visitado em dois momentos. Sem isso ninguém adivinha que
+// "Enviar para redação", na Adaptação, joga o card para a aba seguinte.
+const COLUNAS: { key: ColunaWorkflow; label: string; dot: string; passo: string; desc: string }[] = [
+  { key: "entrada", label: "Entrada", dot: "#6a6a72", passo: "1", desc: "o assunto chegou e ainda não foi trabalhado" },
+  { key: "adaptacao", label: "Adaptação", dot: "#6a6a72", passo: "2", desc: "o ângulo é ajustado ao público da marca" },
+  { key: "redacao", label: "Redação", dot: "#6a6a72", passo: "3", desc: "a legenda é escrita" },
+  { key: "revisao", label: "Revisão de marca", dot: "#a78bfa", passo: "4 e 7", desc: "confere tom de voz e marca, na copy e depois na arte" },
+  { key: "aprovacao", label: "Aprovação do supervisor", dot: "#fbbf24", passo: "5 e 8", desc: "alguém decide: aprova ou devolve com motivo" },
+  { key: "design", label: "Design", dot: "#6a6a72", passo: "6", desc: "a arte é produzida" },
+  { key: "pronta", label: "Pronta", dot: "#34d399", passo: "9", desc: "aprovada, esperando horário" },
+  { key: "agendado", label: "Agendado", dot: "#fbbf24", passo: "", desc: "tem data e hora marcadas" },
+  { key: "publicado", label: "Publicado", dot: "#60a5fa", passo: "", desc: "no ar" },
+  { key: "falhou", label: "Falhou", dot: "#fb7185", passo: "", desc: "a publicação deu erro" },
 ];
 
 function trilhaValida(v: string | undefined): Trilha | null {
@@ -249,6 +254,16 @@ export default async function WorkflowPage({
         })}
       </nav>
 
+      {/* Como ler o quadro. Duas acoes diferentes se pareciam no card e ninguem
+          sabia qual era qual: concluir é trabalho feito, aprovar é decisão. */}
+      <p className="text-xs leading-relaxed text-faint">
+        O card anda da esquerda para a direita, na ordem numerada.{" "}
+        <span className="text-dim">Concluir</span> diz que a etapa foi feita e empurra para a próxima, que pode
+        estar em outro departamento. <span className="text-dim">Aprovar</span> e{" "}
+        <span className="text-dim">Devolver</span> só aparecem nas duas etapas de decisão: aprovar segue adiante
+        e carimba quem aprovou; devolver volta o card a quem fez, com o motivo escrito.
+      </p>
+
       {(depSel ? DEPARTAMENTOS.filter((d) => d.key === depSel) : [null]).map((dep) => {
         const colunasVisiveis = COLUNAS.filter((c) => !dep || DEPARTAMENTO_DA_COLUNA[c.key] === dep.key);
         // o departamento fecha quando a última etapa dele fecha: é o horário em
@@ -286,23 +301,40 @@ export default async function WorkflowPage({
                 direita, que é como a operação pensa o trabalho. */}
             <div className="-mx-1 overflow-x-auto px-1 pb-3">
               <div className="flex items-start gap-3">
-                {colunasVisiveis.map((col) => {
+                {colunasVisiveis.map((col, iCol) => {
                   const lista = porColuna.get(col.key) ?? [];
                   const atrasadosNaColuna = lista.filter((c) => c.prazo?.estado === "estourado").length;
                   return (
+                    <Fragment key={col.key}>
+                      {iCol > 0 && (
+                        <span aria-hidden className="mt-14 shrink-0 self-start text-line2">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                          </svg>
+                        </span>
+                      )}
                     <section
-                      key={col.key}
                       aria-label={col.label}
                       className="flex w-[19rem] shrink-0 flex-col rounded-xl border border-line bg-panel"
                     >
                       <header className="sticky top-16 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex min-w-0 items-center gap-2">
+                          {col.passo && (
+                            <span
+                              aria-hidden
+                              title={`Passo ${col.passo} do fluxo`}
+                              className="grid h-5 shrink-0 place-items-center rounded-md bg-panel2 px-1.5 text-[11px] font-bold tabular-nums text-dim"
+                            >
+                              {col.passo}
+                            </span>
+                          )}
                           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: col.dot }} />
                           <span className="truncate text-sm font-semibold text-ink">{col.label}</span>
                           <span className="ml-auto rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">
                             {lista.length}
                           </span>
                         </div>
+                        <p className="mt-1 text-[11px] leading-snug text-faint">{col.desc}</p>
                         {atrasadosNaColuna > 0 && (
                           <div className="mt-1 text-[11px] text-bad">{atrasadosNaColuna} fora do prazo</div>
                         )}
@@ -322,6 +354,7 @@ export default async function WorkflowPage({
                         )}
                       </ul>
                     </section>
+                    </Fragment>
                   );
                 })}
               </div>

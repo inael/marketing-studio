@@ -219,10 +219,28 @@ export function colunaDe(status: string, etapa: string | null | undefined): Colu
 export type Departamento = "pauta" | "criacao" | "supervisao" | "publicacao";
 
 export const DEPARTAMENTOS: { key: Departamento; label: string; descricao: string }[] = [
-  { key: "pauta", label: "Pauta", descricao: "acha o assunto e adapta ao público do produto" },
-  { key: "criacao", label: "Criação", descricao: "escreve a copy e produz a arte" },
-  { key: "supervisao", label: "Supervisão", descricao: "revisa a marca e aprova, ou devolve com motivo" },
-  { key: "publicacao", label: "Publicação", descricao: "pronto, agendado e no ar" },
+  {
+    key: "pauta",
+    label: "Pauta",
+    descricao:
+      "Passos 1 e 2. Decide SOBRE O QUE publicar: o assunto chega em Entrada e, na Adaptação, ganha o ângulo da marca. Daqui o card sai para a Redação, que fica em Criação.",
+  },
+  {
+    key: "criacao",
+    label: "Criação",
+    descricao: "Passos 3 e 6. Produz a peça: a legenda na Redação e a imagem no Design.",
+  },
+  {
+    key: "supervisao",
+    label: "Supervisão",
+    descricao:
+      "Passos 4, 5, 7 e 8. Confere e decide, duas vezes: primeiro a copy, depois a arte. Aprovar segue adiante; devolver manda de volta a quem fez, com o motivo.",
+  },
+  {
+    key: "publicacao",
+    label: "Publicação",
+    descricao: "Passo 9 em diante. Pronta, agendada, no ar, ou falhou.",
+  },
 ];
 
 export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
