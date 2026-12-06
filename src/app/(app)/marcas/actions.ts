@@ -29,6 +29,7 @@ export async function saveBrand(id: string, formData: FormData) {
     nome: str(formData, "nome"),
     cor_principal: str(formData, "cor_principal"),
     site_url: str(formData, "site_url"),
+    cidade: str(formData, "cidade") || null,
     fonte: str(formData, "fonte"),
     tom_voz: str(formData, "tom_voz"),
     ig_user_id: str(formData, "ig_user_id") || null,

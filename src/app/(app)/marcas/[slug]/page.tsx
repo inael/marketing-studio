@@ -10,6 +10,8 @@ import { BrandIdentity } from "@/components/brand-identity";
 import { Connections } from "@/components/connections";
 import { BrandLogo } from "@/components/brand-logo";
 import { ConcorrenteBusca } from "@/components/concorrente-busca";
+import { AnaliseMercadoPainel } from "@/components/analise-mercado";
+import { ultimaAnalise } from "@/server/mercado";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,8 @@ export default async function EditBrandPage({
   const sources = await listSources(b.id);
   const rss = sources.filter((s) => s.kind === "rss");
   const competitors = sources.filter((s) => s.kind === "competitor");
+  // a tabela pode não existir num banco antigo; a tela não precisa cair por isso
+  const analise = await ultimaAnalise(b.id).catch(() => null);
   const igEnv = Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]);
   const igConnected = Boolean(b.ig_user_id) || igEnv;
   const linkedinConnected = Boolean(b.linkedin_org_id);
@@ -117,6 +121,7 @@ export default async function EditBrandPage({
             cor_principal: b.cor_principal,
             fonte: b.fonte ?? "",
             site_url: b.site_url ?? "",
+            cidade: (b as { cidade?: string | null }).cidade ?? "",
             tom_voz: b.tom_voz ?? "",
           }}
         />
@@ -390,6 +395,23 @@ export default async function EditBrandPage({
           </div>
           <ConcorrenteBusca brandId={b.id} slug={b.slug} />
         </div>
+
+        <AnaliseMercadoPainel
+          brandId={b.id}
+          slug={b.slug}
+          temSite={Boolean(b.site_url?.trim())}
+          jaCadastrados={competitors.map((s) => s.value)}
+          inicial={
+            analise
+              ? {
+                  assinadoPor: analise.assinado_por,
+                  cargo: analise.cargo,
+                  quando: analise.created_at,
+                  dados: analise.dados,
+                }
+              : null
+          }
+        />
       </section>
     </>
   );

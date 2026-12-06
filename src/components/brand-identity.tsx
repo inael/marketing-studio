@@ -5,7 +5,7 @@ import { inputCls, labelCls } from "@/components/ui";
 
 // D23: campos de identidade da marca com previa ao vivo e checagem de contraste.
 // Os campos mantem os mesmos "name" do formulario, entao o envio continua igual.
-type Inicial = { nome: string; cor_principal: string; fonte: string; site_url: string; tom_voz: string };
+type Inicial = { nome: string; cor_principal: string; fonte: string; site_url: string; cidade: string; tom_voz: string };
 
 // luminancia relativa (WCAG) e razao de contraste contra texto branco
 function lum(hex: string): number {
@@ -109,6 +109,22 @@ export function BrandIdentity({ initial, slug }: { initial: Inicial; slug: strin
             className={inputCls}
           />
           <p className="mt-1.5 text-[11px] text-faint">A IA usa o site para entender o que a marca oferece.</p>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className={labelCls} htmlFor="cidade">Cidade</label>
+          <input
+            id="cidade"
+            name="cidade"
+            placeholder="Brasília, DF"
+            value={v.cidade}
+            onChange={set("cidade")}
+            className={inputCls}
+          />
+          <p className="mt-1.5 text-[11px] text-faint">
+            Sem ela, o mapa de concorrência só consegue listar os nacionais: o analista não tem como saber
+            contra quem a marca briga na praça dela.
+          </p>
         </div>
 
         <div className="sm:col-span-2">

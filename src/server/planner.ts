@@ -3,7 +3,8 @@ import { getBrandById, type Brand } from "./brands";
 import { listSources } from "./sources";
 import { listAnalysts, type Persona } from "./personas";
 import { fetchRss, competitorTopPosts, twitterSignals, twitterTrends, googleTrends, type CompetitorPost, type RssItem } from "./signals";
-import { logUsage, usageFrom } from "./usage";
+import { logUsage } from "./usage";
+import { chatJson } from "./llm";
 
 // Núcleo de geração de sugestões, compartilhado entre a rota /api/ai/suggest
 // (uso manual, por fonte) e os crons de automação (uso hands-off, ambas).
@@ -53,48 +54,10 @@ export function resolveIg(brand: Brand): { igUserId: string; token: string } | n
   return null;
 }
 
-function extractJson(text: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    const a = text.indexOf("{");
-    const b = text.lastIndexOf("}");
-    if (a >= 0 && b > a) {
-      try {
-        return JSON.parse(text.slice(a, b + 1));
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  }
-}
+// extractJson foi para ./llm como extrairJson, junto com o chatJson.
 
-type ChatOut = { parsed: unknown; usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number } };
-const ZERO = { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 };
-
-async function chatJson(cfg: AiConfig, model: string, sys: string, user: string): Promise<ChatOut> {
-  try {
-    const r = await fetch(`${cfg.baseUrl.replace(/\/$/, "")}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
-      body: JSON.stringify({
-        model,
-        messages: [
-          { role: "system", content: sys },
-          { role: "user", content: user },
-        ],
-        temperature: 0.85,
-        max_tokens: 900,
-      }),
-    });
-    if (!r.ok) return { parsed: null, usage: ZERO };
-    const data = await r.json();
-    return { parsed: extractJson(String(data?.choices?.[0]?.message?.content ?? "")), usage: usageFrom(data) };
-  } catch {
-    return { parsed: null, usage: ZERO };
-  }
-}
+// chatJson mora em ./llm desde que a analise de mercado passou a precisar da
+// mesma chamada com outro limite de tokens. Mesmo comportamento de antes.
 
 const norm = (h: unknown): string[] =>
   Array.isArray(h)

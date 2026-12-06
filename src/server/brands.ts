@@ -16,6 +16,7 @@ export type Brand = {
   linkedin_org_id: string | null;
   linkedin_token: string | null;
   site_url: string;
+  cidade: string | null;
   ativo: boolean;
 };
 
@@ -59,6 +60,7 @@ export type BrandPatch = Partial<
     | "linkedin_org_id"
     | "linkedin_token"
     | "site_url"
+    | "cidade"
     | "ativo"
   >
 >;
