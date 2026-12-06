@@ -355,3 +355,26 @@ atribuição de custo entre projetos.
   fallback de texto. Criar key nova no dashboard da Tokia.
 - **LinkedIn**: nenhuma marca com token, e o callback do app aponta para o n8n.
 - **7 marcas sem Instagram**: só `itbooster` publica.
+
+## Key própria do LiteLLM (06/12/2026)
+
+O Studio deixou de usar a chave emprestada do Recapitule. Criada pelo mesmo túnel
+SSH, com `POST /key/generate`:
+
+- alias `marketing-studio`, teto **US$ 25 / 30 dias** (ajustável com `/key/update`)
+- gravada em `app_settings.litellm_api_key` e no vault como
+  `MARKETING_STUDIO_LITELLM_KEY`
+- a chave `recapitule-all` **não** foi revogada: segue intacta para aquele projeto
+
+O proxy oferece 650 modelos; o `gpt-4o-mini` configurado existe na lista.
+
+### Geração de texto validada de ponta a ponta
+
+Reproduzi a chamada exata de `chatJson` (`src/server/planner.ts:76`) com a config
+que está no banco: 2.237 ms, 114+148 tokens, `extractJson` parseou, e os seis
+campos do contrato (`titulo`, `angulo`, `legenda`, `formato`, `imagem_prompt`,
+`hashtags`) voltaram preenchidos. Gerar sugestão e legenda volta a funcionar.
+
+Detalhe de qualidade, não bloqueante: o modelo devolveu `hashtags:
+["#Automação","@itbooster"]` — enfiou uma menção no array de hashtags. Se isso se
+repetir, vale apertar o prompt ou filtrar o que não começa com `#` antes de gravar.
