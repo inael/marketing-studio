@@ -18,7 +18,9 @@ import {
   ETAPAS,
 } from "@/server/workflow";
 import { getCiclo } from "@/server/settings";
-import { horaLocal, marcos, prazoNoCiclo } from "@/server/ciclo";
+import { horaLocal, marcosDaJanela, prazoNaJanela } from "@/server/ciclo";
+import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
+import { resolverCiclo } from "@/server/ciclo";
 import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
 
 export const dynamic = "force-dynamic";
@@ -49,9 +51,18 @@ export default async function WorkflowPage({
 }) {
   const { marca, trilha: trilhaParam } = await searchParams;
   const trilhaSel = trilhaValida(trilhaParam);
-  const [posts, marcas, ciclo] = await Promise.all([listPosts(), listAllBrands(), getCiclo()]);
   const agora = new Date();
-  const { janela, limite: limiteEtapa } = marcos(ciclo, agora);
+  const [posts, marcas, ciclo, avulsos] = await Promise.all([
+    listPosts(),
+    listAllBrands(),
+    getCiclo(),
+    ciclosAvulsosRecentes(agora),
+  ]);
+  // o relógio que vale agora: avulso em andamento ganha do horário agendado
+  const resolucao = resolverCiclo(ciclo, avulsos, agora);
+  const janela = resolucao?.janela ?? null;
+  const limiteEtapa = janela ? marcosDaJanela(ciclo, janela) : null;
+  const avulsoEmCurso = avulsos.find((c) => agora >= c.inicio && agora <= c.fim) ?? null;
   const ativas = marcas.filter((m) => m.ativo);
   const marcaSel = ativas.find((m) => m.slug === marca) ?? null;
   const porId = new Map(marcas.map((m) => [m.id, m]));
@@ -84,7 +95,7 @@ export default async function WorkflowPage({
     const trilha = (trilhaValida(p.trilha) ?? "organico") as Trilha;
     // o relógio é o do ciclo do dia, igual para todos. Só corre enquanto a
     // demanda está em produção: depois de aprovada quem manda é o agendamento
-    const prazo = emRascunho ? prazoNoCiclo(etapa, ciclo, agora) : null;
+    const prazo = emRascunho && janela ? prazoNaJanela(etapa, ciclo, janela, agora) : null;
     const card: CardWorkflow = {
       id: p.id,
       titulo: (p.legenda || "(sem legenda)").split("\n")[0],
@@ -194,12 +205,17 @@ export default async function WorkflowPage({
         </nav>
       </div>
 
-      {ciclo.ativo && (
+      {ciclo.ativo && janela && resolucao && (
         <RelogioCiclo
           inicioISO={janela.inicio.toISOString()}
           fimISO={janela.fim.toISOString()}
           horaInicio={horaLocal(janela.inicio, ciclo.timezone)}
           horaFim={horaLocal(janela.fim, ciclo.timezone)}
+          estado={resolucao.estado}
+          origem={janela.origem}
+          proximaHora={resolucao.proxima ? horaLocal(resolucao.proxima.inicio, ciclo.timezone) : null}
+          postsAlvo={janela.postsAlvo ?? ciclo.postsPorCiclo}
+          temAvulso={Boolean(avulsoEmCurso)}
           atrasados={atrasados}
           aguardandoGerente={aguardandoGerente}
         />
@@ -211,7 +227,7 @@ export default async function WorkflowPage({
         // o departamento fecha quando a última etapa dele fecha: é o horário em
         // que nada mais pode estar parado ali, se o dia for sair no prazo
         const etapasDoDep = ETAPAS.filter((e) => DEPARTAMENTO_DA_COLUNA[colunaDe("draft", e)] === dep.key);
-        const fechaDep = etapasDoDep.length
+        const fechaDep = etapasDoDep.length && limiteEtapa
           ? etapasDoDep.map((e) => limiteEtapa[e]).reduce((a, b) => (a > b ? a : b))
           : null;
         return (

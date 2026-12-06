@@ -15,11 +15,13 @@ import { ETAPAS, type Etapa } from "./etapas";
 
 export type CicloConfig = {
   ativo: boolean;
-  /** "08:00" — hora local de abertura */
-  inicio: string;
+  /** horários locais de abertura, em ordem: ["08:00", "14:00"] */
+  horarios: string[];
   /** minutos do ciclo inteiro, da abertura ao "tudo publicado" */
   duracaoMin: number;
   timezone: string;
+  /** quantos posts cada ciclo quer colocar no ar, por marca */
+  postsPorCiclo: number;
   /** fatia nominal de cada etapa, em minutos; reescalada se não somar a duração */
   minutosPorEtapa: Record<Etapa, number>;
 };
@@ -41,9 +43,10 @@ export const MINUTOS_PADRAO: Record<Etapa, number> = {
 
 export const CICLO_PADRAO: CicloConfig = {
   ativo: true,
-  inicio: "08:00",
+  horarios: ["08:00"],
   duracaoMin: 60,
   timezone: "America/Sao_Paulo",
+  postsPorCiclo: 3,
   minutosPorEtapa: MINUTOS_PADRAO,
 };
 
@@ -53,9 +56,23 @@ export function horaValida(v: string): boolean {
   return HORA_RE.test(v);
 }
 
+/** "08:00, 14:00" ou "08:00
+14:00" -> ["08:00","14:00"], sem repetidos e em ordem */
+export function parseHorarios(bruto: string | undefined | null): string[] {
+  const achados = (bruto ?? "")
+    .split(/[\s,;]+/)
+    .map((v) => v.trim())
+    .filter((v) => horaValida(v));
+  return [...new Set(achados)].sort();
+}
+
 /** lê o ciclo de app_settings, caindo no padrão a cada campo ausente ou inválido */
 export function cicloDeSettings(s: Record<string, string>): CicloConfig {
-  const inicio = horaValida(s.ciclo_inicio ?? "") ? s.ciclo_inicio : CICLO_PADRAO.inicio;
+  // aceita o campo antigo (ciclo_inicio, um horário só) para não perder a
+  // configuração de quem já salvou antes dos múltiplos horários existirem
+  const lista = parseHorarios(s.ciclo_horarios ?? s.ciclo_inicio);
+  const horarios = lista.length ? lista : CICLO_PADRAO.horarios;
+  const posts = Number(s.ciclo_posts_por_ciclo);
   const dur = Number(s.ciclo_duracao_min);
   const minutos = { ...MINUTOS_PADRAO };
   for (const e of ETAPAS) {
@@ -64,9 +81,10 @@ export function cicloDeSettings(s: Record<string, string>): CicloConfig {
   }
   return {
     ativo: (s.ciclo_ativo ?? "on") !== "off",
-    inicio,
+    horarios,
     duracaoMin: Number.isFinite(dur) && dur >= 5 && dur <= 24 * 60 ? dur : CICLO_PADRAO.duracaoMin,
     timezone: s.ciclo_timezone || CICLO_PADRAO.timezone,
+    postsPorCiclo: Number.isFinite(posts) && posts >= 1 && posts <= 20 ? Math.round(posts) : CICLO_PADRAO.postsPorCiclo,
     minutosPorEtapa: minutos,
   };
 }
@@ -105,39 +123,114 @@ function instanteLocal(ref: Date, hhmm: string, timezone: string): Date {
   return new Date(palpite - (comoUtc - palpite));
 }
 
-export type Janela = { inicio: Date; fim: Date; /** o ciclo de hoje já fechou */ encerrado: boolean };
+export type OrigemCiclo = "agendado" | "manual";
 
-/** a janela do dia corrente no fuso do ciclo */
-export function janelaDoDia(cfg: CicloConfig, agora = new Date()): Janela {
-  const inicio = instanteLocal(agora, cfg.inicio, cfg.timezone);
-  const fim = new Date(inicio.getTime() + cfg.duracaoMin * 60_000);
-  return { inicio, fim, encerrado: agora.getTime() > fim.getTime() };
+export type Janela = {
+  inicio: Date;
+  fim: Date;
+  origem: OrigemCiclo;
+  /** o rótulo do horário agendado ("08:00"); vazio nos avulsos */
+  rotulo: string;
+  /** quantos posts este ciclo quer, se ele pedir algo diferente do padrão */
+  postsAlvo?: number | null;
+};
+
+/** um ciclo avulso já gravado, como vem da tabela `ciclos` */
+export type CicloManual = { inicio: Date; fim: Date; postsAlvo?: number | null };
+
+/** todas as janelas agendadas do dia corrente, em ordem */
+export function janelasDoDia(cfg: CicloConfig, agora = new Date()): Janela[] {
+  return cfg.horarios.map((h) => {
+    const inicio = instanteLocal(agora, h, cfg.timezone);
+    return {
+      inicio,
+      fim: new Date(inicio.getTime() + cfg.duracaoMin * 60_000),
+      origem: "agendado" as const,
+      rotulo: h,
+    };
+  });
+}
+
+export type EstadoCiclo = "ativo" | "antes" | "encerrado";
+
+export type Resolucao = {
+  /** a janela que manda agora: a ativa, ou a próxima, ou a última do dia */
+  janela: Janela;
+  estado: EstadoCiclo;
+  /** a próxima janela depois da atual, quando houver mais alguma hoje */
+  proxima: Janela | null;
+};
+
+/**
+ * Qual ciclo vale neste instante.
+ *
+ * A regra de desempate é simples e é a que menos surpreende: um ciclo avulso
+ * que esteja correndo ganha de um agendado, porque alguém apertou o botão de
+ * propósito, agora. Fora disso vale a janela agendada que contém o instante;
+ * se nenhuma contém, aponta para a próxima do dia; se o dia acabou, devolve a
+ * última como encerrada.
+ */
+export function resolverCiclo(cfg: CicloConfig, manuais: CicloManual[], agora = new Date()): Resolucao | null {
+  const agendadas = janelasDoDia(cfg, agora).sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+  const avulsas: Janela[] = manuais.map((m) => ({
+    inicio: m.inicio,
+    fim: m.fim,
+    origem: "manual" as const,
+    rotulo: "",
+    postsAlvo: m.postsAlvo ?? null,
+  }));
+
+  const t = agora.getTime();
+  const contem = (j: Janela) => t >= j.inicio.getTime() && t <= j.fim.getTime();
+
+  // avulso correndo tem prioridade; entre vários, o que começou por último
+  const avulsoAtivo = avulsas.filter(contem).sort((a, b) => b.inicio.getTime() - a.inicio.getTime())[0];
+  if (avulsoAtivo) {
+    const depois = agendadas.find((j) => j.inicio.getTime() > t) ?? null;
+    return { janela: avulsoAtivo, estado: "ativo", proxima: depois };
+  }
+
+  const ativa = agendadas.find(contem);
+  if (ativa) {
+    const depois = agendadas.find((j) => j.inicio.getTime() > ativa.fim.getTime()) ?? null;
+    return { janela: ativa, estado: "ativo", proxima: depois };
+  }
+
+  const futura = agendadas.find((j) => j.inicio.getTime() > t);
+  if (futura) {
+    const depois = agendadas.find((j) => j.inicio.getTime() > futura.inicio.getTime()) ?? null;
+    return { janela: futura, estado: "antes", proxima: depois };
+  }
+
+  const ultima = agendadas[agendadas.length - 1];
+  if (!ultima) return null; // sem horário nenhum configurado
+  return { janela: ultima, estado: "encerrado", proxima: null };
 }
 
 /**
- * O horário limite de cada etapa dentro da janela, acumulando as fatias.
+ * O horário limite de cada etapa dentro de uma janela, acumulando as fatias.
  *
  * As fatias são reescaladas para caber na duração: assim dá para mudar o ciclo
  * de 60 para 90 minutos sem reconfigurar as nove etapas uma a uma.
  */
-export function marcos(cfg: CicloConfig, agora = new Date()): { janela: Janela; limite: Record<Etapa, Date> } {
-  const janela = janelaDoDia(cfg, agora);
+export function marcosDaJanela(cfg: CicloConfig, janela: Janela): Record<Etapa, Date> {
   const soma = ETAPAS.reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
-  const escala = soma > 0 ? cfg.duracaoMin / soma : 1;
+  const total = janela.fim.getTime() - janela.inicio.getTime();
+  const escala = soma > 0 ? total / (soma * 60_000) : 1;
 
   const limite = {} as Record<Etapa, Date>;
   let acc = 0;
   for (const e of ETAPAS) {
-    acc += (cfg.minutosPorEtapa[e] ?? 0) * escala;
-    limite[e] = new Date(janela.inicio.getTime() + acc * 60_000);
+    acc += (cfg.minutosPorEtapa[e] ?? 0) * 60_000 * escala;
+    limite[e] = new Date(janela.inicio.getTime() + acc);
   }
-  return { janela, limite };
+  return limite;
 }
 
 export type EstadoPrazo = "no_prazo" | "atencao" | "estourado";
 
 export type PrazoCiclo = {
-  /** horário em que esta etapa tem de estar concluída, hoje */
+  /** horário em que esta etapa tem de estar concluída, neste ciclo */
   limiteISO: string;
   /** fechamento do ciclo: quando tudo tem de estar publicado */
   fimISO: string;
@@ -147,20 +240,26 @@ export type PrazoCiclo = {
 };
 
 /**
- * Onde esta etapa está em relação ao relógio do dia.
+ * Onde esta etapa está em relação ao relógio do ciclo que está valendo.
  *
  * `atencao` entra no último quarto da fatia da etapa. Antes da abertura tudo
- * está no prazo: ninguém está atrasado às 7h da manhã.
+ * está no prazo: ninguém está atrasado antes de o ciclo começar.
  */
-export function prazoNoCiclo(etapa: Etapa, cfg: CicloConfig, agora = new Date()): PrazoCiclo | null {
+export function prazoNaJanela(
+  etapa: Etapa,
+  cfg: CicloConfig,
+  janela: Janela,
+  agora = new Date()
+): PrazoCiclo | null {
   if (!cfg.ativo) return null;
-  const { janela, limite } = marcos(cfg, agora);
+  const limite = marcosDaJanela(cfg, janela);
   const fim = limite[etapa];
   if (!fim) return null;
 
   const soma = ETAPAS.reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
-  const escala = soma > 0 ? cfg.duracaoMin / soma : 1;
-  const fatiaMin = (cfg.minutosPorEtapa[etapa] ?? 0) * escala;
+  const total = janela.fim.getTime() - janela.inicio.getTime();
+  const escala = soma > 0 ? total / (soma * 60_000) : 1;
+  const fatiaMs = (cfg.minutosPorEtapa[etapa] ?? 0) * 60_000 * escala;
 
   const restante = fim.getTime() - agora.getTime();
   const estado: EstadoPrazo =
@@ -168,11 +267,11 @@ export function prazoNoCiclo(etapa: Etapa, cfg: CicloConfig, agora = new Date())
       ? "no_prazo"
       : restante <= 0
         ? "estourado"
-        : restante <= fatiaMin * 60_000 * 0.25
+        : restante <= fatiaMs * 0.25
           ? "atencao"
           : "no_prazo";
 
-  return { limiteISO: fim.toISOString(), fimISO: janela.fim.toISOString(), estado, fatiaMin };
+  return { limiteISO: fim.toISOString(), fimISO: janela.fim.toISOString(), estado, fatiaMin: fatiaMs / 60_000 };
 }
 
 /** "08:42" no fuso do ciclo, para rótulo de tela */

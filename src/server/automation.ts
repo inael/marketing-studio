@@ -1,4 +1,5 @@
 import { listBrands } from "./brands";
+import { cicloDeSettings } from "./ciclo";
 import { getAiConfig, getSettings } from "./settings";
 import { generateSuggestions, type Idea } from "./planner";
 import { createPost, listTodayAutoDrafts, setPostStatus, type Post } from "./posts";
@@ -21,12 +22,17 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
 
   const brands = await listBrands();
   const out: unknown[] = [];
+  const alvo = cicloDeSettings(settings).postsPorCiclo;
 
   for (const brand of brands) {
     try {
       const { noticias, concorrentes } = await generateSuggestions(brand, cfg);
-      // 2 de notícias + 1 de concorrentes = até 3 rascunhos/marca
-      const picks: Idea[] = [...noticias.slice(0, 2), ...concorrentes.slice(0, 1)];
+      // A meta por ciclo vem da config (antes era fixa em 3). Mantém a proporção
+      // de 2 notícias para 1 concorrente, que equilibra pauta quente e disputa
+      // direta; com meta 1 sobra a notícia, que é a que costuma render mais.
+      const deConcorrentes = Math.floor(alvo / 3);
+      const deNoticias = alvo - deConcorrentes;
+      const picks: Idea[] = [...noticias.slice(0, deNoticias), ...concorrentes.slice(0, deConcorrentes)];
       let n = 0;
       for (const idea of picks) {
         if (!idea.legenda) continue;
@@ -62,6 +68,7 @@ export async function managerAutopilot(): Promise<{ ok: boolean; skipped?: strin
 
   const brands = await listBrands();
   const out: unknown[] = [];
+  const alvo = cicloDeSettings(settings).postsPorCiclo;
 
   for (const brand of brands) {
     try {
@@ -71,11 +78,14 @@ export async function managerAutopilot(): Promise<{ ok: boolean; skipped?: strin
         out.push({ brand: brand.slug, acao: drafts.length ? "rascunhos sem mídia, pulado" : "nada pendente" });
         continue;
       }
-      // gestor escolhe o primeiro (top da fila) e publica
-      const chosen = publishable[0];
-      await setPostStatus(chosen.id, "approved");
-      const r = await publishPost(chosen.id);
-      out.push({ brand: brand.slug, post: chosen.id, ...(r.ok ? { publicado: true } : { erro: r.error }) });
+      // gestor publica até a meta do ciclo, do topo da fila para baixo.
+      // Antes era sempre um só; agora respeita "posts por ciclo" da Config.
+      const escolhidos = publishable.slice(0, alvo);
+      for (const chosen of escolhidos) {
+        await setPostStatus(chosen.id, "approved");
+        const r = await publishPost(chosen.id);
+        out.push({ brand: brand.slug, post: chosen.id, ...(r.ok ? { publicado: true } : { erro: r.error }) });
+      }
     } catch (e) {
       out.push({ brand: brand.slug, error: e instanceof Error ? e.message : "erro" });
     }

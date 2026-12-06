@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { encerrarCicloAvulso, iniciarCicloAgora } from "@/app/(app)/workflow/actions";
 
 /** "4 min 20" / "12 min" / "1h 05" — curto, porque fica num cabeçalho */
 function curto(ms: number): string {
@@ -56,14 +57,19 @@ export function Regressivo({
 }
 
 /**
- * Barra do ciclo do dia: abre às 08:00, fecha às 09:00, e no meio mostra quanto
- * falta para o fechamento. É o relógio que vale para a operação inteira.
+ * Barra do ciclo: que janela está valendo, quanto falta para fechar e o botão
+ * de abrir um ciclo avulso fora dos horários agendados.
  */
 export function RelogioCiclo({
   inicioISO,
   fimISO,
   horaInicio,
   horaFim,
+  estado,
+  origem,
+  proximaHora,
+  postsAlvo,
+  temAvulso,
   atrasados,
   aguardandoGerente,
 }: {
@@ -71,10 +77,17 @@ export function RelogioCiclo({
   fimISO: string;
   horaInicio: string;
   horaFim: string;
+  estado: "ativo" | "antes" | "encerrado";
+  origem: "agendado" | "manual";
+  proximaHora: string | null;
+  postsAlvo: number;
+  temAvulso: boolean;
   atrasados: number;
   aguardandoGerente: number;
 }) {
   const [agora, setAgora] = useState<number | null>(null);
+  const [pendente, startTransition] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     const bater = () => setAgora(Date.now());
@@ -89,43 +102,66 @@ export function RelogioCiclo({
   const decorrido = agora === null ? 0 : Math.min(total, Math.max(0, agora - ini));
   const pct = Math.round((decorrido / total) * 100);
 
-  const antes = agora !== null && agora < ini;
-  const depois = agora !== null && agora > fim;
-
-  const faixa = depois
-    ? "border-line bg-panel2"
+  const rodando = estado === "ativo";
+  const faixa = !rodando
+    ? "border-line bg-panel"
     : atrasados > 0
       ? "border-bad/40 bg-bad/10"
       : "border-line bg-panel";
 
+  function abrir() {
+    setErro(null);
+    startTransition(async () => {
+      const r = await iniciarCicloAgora();
+      if (!r.ok) setErro(r.error);
+    });
+  }
+
+  function encerrar() {
+    setErro(null);
+    startTransition(async () => {
+      const r = await encerrarCicloAvulso();
+      if (!r.ok) setErro(r.error ?? "não deu");
+    });
+  }
+
+  const btn =
+    "inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors disabled:opacity-50";
+
   return (
     <div className={`rounded-xl border px-4 py-3 ${faixa}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
           <span className="text-sm font-semibold text-ink">
-            Ciclo de hoje · {horaInicio} às {horaFim}
+            {origem === "manual" ? "Ciclo avulso" : "Ciclo"} · {horaInicio} às {horaFim}
           </span>
+
           {agora === null ? (
             <span className="text-xs text-faint">carregando o relógio…</span>
-          ) : antes ? (
-            <Regressivo
-              alvoISO={inicioISO}
-              rotuloFixo={`abre às ${horaInicio}`}
-              prefixo="abre em "
-              className="text-xs text-dim"
-            />
-          ) : depois ? (
-            <span className="text-xs text-faint">encerrado</span>
+          ) : estado === "antes" ? (
+            <Regressivo alvoISO={inicioISO} rotuloFixo={`abre às ${horaInicio}`} prefixo="abre em " className="text-xs text-dim" />
+          ) : estado === "encerrado" ? (
+            <span className="text-xs text-faint">
+              encerrado{proximaHora ? ` · próximo às ${proximaHora}` : " · nada mais hoje"}
+            </span>
           ) : (
             <Regressivo
               alvoISO={fimISO}
               rotuloFixo={`fecha às ${horaFim}`}
               prefixo="fecha em "
               sufixoAtraso="além do fechamento"
-              className="text-xs font-semibold text-ink tabular-nums"
+              className="text-xs font-semibold tabular-nums text-ink"
             />
           )}
+
+          <span className="text-xs text-faint">
+            · meta de {postsAlvo} {postsAlvo === 1 ? "post" : "posts"} por marca
+          </span>
+          {origem === "agendado" && proximaHora && estado === "ativo" && (
+            <span className="text-xs text-faint">· próximo às {proximaHora}</span>
+          )}
         </div>
+
         <div className="flex flex-wrap items-center gap-2 text-[11px]">
           {aguardandoGerente > 0 && (
             <span className="rounded-md border border-warn/40 bg-warn/10 px-2 py-1 font-medium text-warn">
@@ -137,22 +173,36 @@ export function RelogioCiclo({
               {atrasados} fora do prazo
             </span>
           )}
+          {temAvulso ? (
+            <button type="button" onClick={encerrar} disabled={pendente} className={`${btn} border border-line text-dim hover:border-line2 hover:text-ink`}>
+              Encerrar ciclo avulso
+            </button>
+          ) : (
+            <button type="button" onClick={abrir} disabled={pendente} className={`${btn} bg-ink text-canvas hover:opacity-90`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M5 3.5 19 12 5 20.5V3.5z" />
+              </svg>
+              {pendente ? "Abrindo…" : "Iniciar ciclo agora"}
+            </button>
+          )}
         </div>
       </div>
+
+      {erro && <p role="alert" className="mt-2 text-[11px] text-bad">{erro}</p>}
 
       <div
         role="progressbar"
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Andamento do ciclo de hoje"
+        aria-label="Andamento do ciclo"
         className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-panel2"
       >
         <div
           className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
-            depois ? "bg-line2" : atrasados > 0 ? "bg-bad" : "bg-ink"
+            !rodando ? "bg-line2" : atrasados > 0 ? "bg-bad" : "bg-ink"
           }`}
-          style={{ width: `${pct}%` }}
+          style={{ width: `${rodando ? pct : estado === "encerrado" ? 100 : 0}%` }}
         />
       </div>
     </div>

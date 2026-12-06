@@ -7,7 +7,7 @@ import { logtoConfig } from "@/lib/logto";
 import { setSettings } from "@/server/settings";
 import { auditar } from "@/server/permissoes";
 import { ETAPAS } from "@/server/etapas";
-import { horaValida } from "@/server/ciclo";
+import { parseHorarios } from "@/server/ciclo";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -47,8 +47,10 @@ export async function saveConfig(formData: FormData) {
   // Valores fora do razoável são descartados aqui, não gravados torto: o quadro
   // inteiro é desenhado em cima desses números.
   patch.ciclo_ativo = formData.get("ciclo_ativo") === "on" ? "on" : "off";
-  const ini = str(formData, "ciclo_inicio");
-  if (horaValida(ini)) patch.ciclo_inicio = ini;
+  const horarios = parseHorarios(str(formData, "ciclo_horarios"));
+  if (horarios.length) patch.ciclo_horarios = horarios.join(",");
+  const ppc = Number(str(formData, "ciclo_posts_por_ciclo"));
+  if (Number.isFinite(ppc) && ppc >= 1 && ppc <= 20) patch.ciclo_posts_por_ciclo = String(Math.round(ppc));
   const dur = Number(str(formData, "ciclo_duracao_min"));
   if (Number.isFinite(dur) && dur >= 5 && dur <= 24 * 60) patch.ciclo_duracao_min = String(Math.round(dur));
   const tz = str(formData, "ciclo_timezone");

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getSettings } from "@/server/settings";
-import { cicloDeSettings, horaLocal, marcos } from "@/server/ciclo";
+import { cicloDeSettings, horaLocal, janelasDoDia, marcosDaJanela } from "@/server/ciclo";
 import { ETAPAS, ROTULO_ETAPA } from "@/server/etapas";
 import { ConfigTabs } from "@/components/config-tabs";
 import { listPosts } from "@/server/posts";
@@ -64,7 +64,9 @@ export default async function ConfigPage({
   const provider = s.ai_provider || "usetokia";
 
   const ciclo = cicloDeSettings(s);
-  const { janela: janelaCfg, limite: marcosCfg } = marcos(ciclo);
+  // mostra os horários resultantes usando o primeiro turno como exemplo
+  const janelaCfg = janelasDoDia(ciclo)[0] ?? null;
+  const marcosCfg = janelaCfg ? marcosDaJanela(ciclo, janelaCfg) : null;
   const somaEtapas = ETAPAS.reduce((n, e) => n + (ciclo.minutosPorEtapa[e] ?? 0), 0);
 
   const tokiaState = stateOf([Boolean(s.usetokia_base_url), Boolean(s.usetokia_api_key)]);
@@ -351,7 +353,11 @@ export default async function ConfigPage({
             icone={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
             hint="A janela em que o dia inteiro nasce e vai pro ar. O quadro de Workflow mostra essa contagem regressiva em cada departamento."
             state={ciclo.ativo ? "ok" : "off"}
-            badgeLabel={ciclo.ativo ? `${horaLocal(janelaCfg.inicio, ciclo.timezone)} às ${horaLocal(janelaCfg.fim, ciclo.timezone)}` : "desligado"}
+            badgeLabel={
+              ciclo.ativo
+                ? `${ciclo.horarios.length}x por dia · ${ciclo.duracaoMin} min`
+                : "desligado"
+            }
           />
 
           <label className="flex cursor-pointer items-start gap-3 rounded-md border border-line bg-panel2 p-4 has-[:checked]:border-line2">
@@ -365,14 +371,30 @@ export default async function ConfigPage({
             </span>
           </label>
 
+          <div>
+            <label className={labelCls} htmlFor="ciclo_horarios">Horários de abertura</label>
+            <input
+              id="ciclo_horarios"
+              name="ciclo_horarios"
+              defaultValue={ciclo.horarios.join(", ")}
+              placeholder="08:00, 14:00, 19:00"
+              className={inputCls}
+            />
+            <p className="mt-1.5 text-xs text-dim">
+              Um ou vários, separados por vírgula. Cada um abre um ciclo completo do mesmo tamanho.
+              Hoje: <strong className="text-ink">{ciclo.horarios.join(" · ")}</strong>. Fora desses
+              horários dá para abrir um ciclo avulso pelo botão no quadro de Workflow.
+            </p>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className={labelCls} htmlFor="ciclo_inicio">Começa às</label>
-              <input id="ciclo_inicio" name="ciclo_inicio" type="time" defaultValue={ciclo.inicio} className={inputCls} />
-            </div>
             <div>
               <label className={labelCls} htmlFor="ciclo_duracao_min">Duração (minutos)</label>
               <input id="ciclo_duracao_min" name="ciclo_duracao_min" type="number" min={5} max={1440} step={5} defaultValue={ciclo.duracaoMin} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="ciclo_posts_por_ciclo">Posts por ciclo, por marca</label>
+              <input id="ciclo_posts_por_ciclo" name="ciclo_posts_por_ciclo" type="number" min={1} max={20} defaultValue={ciclo.postsPorCiclo} className={inputCls} />
             </div>
             <div>
               <label className={labelCls} htmlFor="ciclo_timezone">Fuso</label>
@@ -385,7 +407,7 @@ export default async function ConfigPage({
             <p className="mt-1 text-xs text-dim">
               Os minutos são reescalados para caber na duração acima, então dá para esticar o ciclo
               de 60 para 90 minutos sem remexer nas nove etapas. A coluna da direita mostra o
-              horário que cada uma passa a ter.
+              horário resultante no primeiro turno do dia; os outros turnos seguem a mesma divisão.
             </p>
             <ul className="mt-3 space-y-2">
               {ETAPAS.map((e) => (
@@ -404,7 +426,7 @@ export default async function ConfigPage({
                     className="w-20 rounded-md border border-line bg-panel px-2 py-1.5 text-right text-sm text-ink focus:outline-none focus:ring-2 focus:ring-line2"
                   />
                   <span className="w-14 text-right font-mono text-xs text-faint">
-                    {horaLocal(marcosCfg[e], ciclo.timezone)}
+                    {marcosCfg ? horaLocal(marcosCfg[e], ciclo.timezone) : "--:--"}
                   </span>
                 </li>
               ))}

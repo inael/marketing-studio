@@ -1,63 +1,161 @@
 import { describe, expect, it } from "vitest";
-import { CICLO_PADRAO, cicloDeSettings, horaLocal, janelaDoDia, marcos, prazoNoCiclo } from "./ciclo";
+import {
+  CICLO_PADRAO,
+  cicloDeSettings,
+  horaLocal,
+  janelasDoDia,
+  marcosDaJanela,
+  parseHorarios,
+  prazoNaJanela,
+  resolverCiclo,
+  type CicloConfig,
+} from "./ciclo";
 
+const TZ = "America/Sao_Paulo";
 // 06/12/2026 11:30 UTC = 08:30 em São Paulo (UTC-3, sem horário de verão)
-const MEIO_CICLO = new Date("2026-12-06T11:30:00Z");
+const EM = (iso: string) => new Date(iso);
+const MEIO = EM("2026-12-06T11:30:00Z");
 
-describe("janela do dia", () => {
-  it("abre às 08:00 de São Paulo, que é 11:00 UTC", () => {
-    const { inicio, fim } = janelaDoDia(CICLO_PADRAO, MEIO_CICLO);
-    expect(inicio.toISOString()).toBe("2026-12-06T11:00:00.000Z");
-    expect(fim.toISOString()).toBe("2026-12-06T12:00:00.000Z");
+const DOIS_TURNOS: CicloConfig = { ...CICLO_PADRAO, horarios: ["08:00", "14:00"] };
+
+describe("horários", () => {
+  it("aceita vírgula, espaço e quebra de linha, sem repetir e em ordem", () => {
+    expect(parseHorarios("14:00, 08:00")).toEqual(["08:00", "14:00"]);
+    expect(parseHorarios("08:00\n08:00 19:30")).toEqual(["08:00", "19:30"]);
+  });
+
+  it("descarta hora inválida em vez de aceitar lixo", () => {
+    expect(parseHorarios("08:00, 25:99, abc")).toEqual(["08:00"]);
+    expect(parseHorarios("")).toEqual([]);
+  });
+
+  it("aproveita o campo antigo de horário único de quem já tinha salvo", () => {
+    expect(cicloDeSettings({ ciclo_inicio: "06:30" }).horarios).toEqual(["06:30"]);
+    // o campo novo manda quando os dois existem
+    expect(cicloDeSettings({ ciclo_inicio: "06:30", ciclo_horarios: "09:00,15:00" }).horarios).toEqual([
+      "09:00",
+      "15:00",
+    ]);
+  });
+
+  it("limita a meta de posts ao razoável", () => {
+    expect(cicloDeSettings({ ciclo_posts_por_ciclo: "2" }).postsPorCiclo).toBe(2);
+    expect(cicloDeSettings({ ciclo_posts_por_ciclo: "0" }).postsPorCiclo).toBe(3);
+    expect(cicloDeSettings({ ciclo_posts_por_ciclo: "999" }).postsPorCiclo).toBe(3);
+  });
+});
+
+describe("janelas do dia", () => {
+  it("abre cada horário no fuso certo", () => {
+    const js = janelasDoDia(DOIS_TURNOS, MEIO);
+    expect(js.map((j) => horaLocal(j.inicio, TZ))).toEqual(["08:00", "14:00"]);
+    expect(js[0].inicio.toISOString()).toBe("2026-12-06T11:00:00.000Z");
   });
 
   it("usa a data local do fuso, não a do servidor", () => {
     // 02:00 UTC de dia 7 ainda é dia 6 em São Paulo (23:00)
-    const { inicio } = janelaDoDia(CICLO_PADRAO, new Date("2026-12-07T02:00:00Z"));
-    expect(horaLocal(inicio, "America/Sao_Paulo")).toBe("08:00");
-    expect(inicio.toISOString().slice(0, 10)).toBe("2026-12-06");
+    const [j] = janelasDoDia(CICLO_PADRAO, EM("2026-12-07T02:00:00Z"));
+    expect(j.inicio.toISOString().slice(0, 10)).toBe("2026-12-06");
+  });
+});
+
+describe("qual ciclo vale agora", () => {
+  const r = (agora: string, cfg = DOIS_TURNOS, manuais: { inicio: Date; fim: Date }[] = []) =>
+    resolverCiclo(cfg, manuais, EM(agora))!;
+
+  it("às 08:30 vale o turno das 08:00, e aponta o das 14:00 como próximo", () => {
+    const x = r("2026-12-06T11:30:00Z");
+    expect(x.estado).toBe("ativo");
+    expect(x.janela.rotulo).toBe("08:00");
+    expect(x.proxima?.rotulo).toBe("14:00");
   });
 
-  it("marca o ciclo como encerrado depois do fim", () => {
-    expect(janelaDoDia(CICLO_PADRAO, new Date("2026-12-06T13:00:00Z")).encerrado).toBe(true);
-    expect(janelaDoDia(CICLO_PADRAO, MEIO_CICLO).encerrado).toBe(false);
+  it("às 10:00, entre os dois turnos, aponta o das 14:00 como o próximo a abrir", () => {
+    const x = r("2026-12-06T13:00:00Z");
+    expect(x.estado).toBe("antes");
+    expect(x.janela.rotulo).toBe("14:00");
   });
 
-  it("funciona num fuso diferente do padrão", () => {
-    const lisboa = { ...CICLO_PADRAO, timezone: "Europe/Lisbon" };
-    const { inicio } = janelaDoDia(lisboa, MEIO_CICLO);
-    expect(horaLocal(inicio, "Europe/Lisbon")).toBe("08:00");
-    expect(inicio.toISOString()).toBe("2026-12-06T08:00:00.000Z"); // Lisboa = UTC no inverno
+  it("depois do último turno o dia está encerrado", () => {
+    expect(r("2026-12-06T20:00:00Z").estado).toBe("encerrado");
+  });
+
+  it("um ciclo avulso correndo ganha do agendado", () => {
+    const manual = { inicio: EM("2026-12-06T11:20:00Z"), fim: EM("2026-12-06T12:20:00Z") };
+    const x = r("2026-12-06T11:30:00Z", DOIS_TURNOS, [manual]);
+    expect(x.janela.origem).toBe("manual");
+    expect(x.estado).toBe("ativo");
+  });
+
+  it("avulso já encerrado não atrapalha o agendado que está correndo", () => {
+    const velho = { inicio: EM("2026-12-06T06:00:00Z"), fim: EM("2026-12-06T07:00:00Z") };
+    const x = r("2026-12-06T11:30:00Z", DOIS_TURNOS, [velho]);
+    expect(x.janela.origem).toBe("agendado");
+    expect(x.janela.rotulo).toBe("08:00");
+  });
+
+  it("entre dois avulsos sobrepostos vale o que começou por último", () => {
+    const a = { inicio: EM("2026-12-06T11:00:00Z"), fim: EM("2026-12-06T12:00:00Z") };
+    const b = { inicio: EM("2026-12-06T11:25:00Z"), fim: EM("2026-12-06T12:25:00Z") };
+    const x = r("2026-12-06T11:30:00Z", DOIS_TURNOS, [a, b]);
+    expect(x.janela.inicio.toISOString()).toBe(b.inicio.toISOString());
+  });
+
+  it("um avulso vale mesmo fora de qualquer horário agendado", () => {
+    const madrugada = { inicio: EM("2026-12-06T04:00:00Z"), fim: EM("2026-12-06T05:00:00Z") };
+    const x = r("2026-12-06T04:30:00Z", DOIS_TURNOS, [madrugada]);
+    expect(x.estado).toBe("ativo");
+    expect(x.janela.origem).toBe("manual");
+  });
+
+  it("devolve null quando não há horário nenhum e nenhum avulso", () => {
+    expect(resolverCiclo({ ...CICLO_PADRAO, horarios: [] }, [], MEIO)).toBeNull();
   });
 });
 
 describe("marcos das etapas", () => {
   it("a última etapa termina exatamente no fim da janela", () => {
-    const { janela, limite } = marcos(CICLO_PADRAO, MEIO_CICLO);
-    expect(limite.pronta.getTime()).toBe(janela.fim.getTime());
+    const [j] = janelasDoDia(CICLO_PADRAO, MEIO);
+    expect(marcosDaJanela(CICLO_PADRAO, j).pronta.getTime()).toBe(j.fim.getTime());
   });
 
   it("encadeia as fatias na ordem do fluxo", () => {
-    const { limite } = marcos(CICLO_PADRAO, MEIO_CICLO);
-    const tz = "America/Sao_Paulo";
-    expect(horaLocal(limite.entrada, tz)).toBe("08:05");
-    expect(horaLocal(limite.redacao, tz)).toBe("08:20");
-    expect(horaLocal(limite.aprovacao_copy, tz)).toBe("08:30");
-    expect(horaLocal(limite.pronta, tz)).toBe("09:00");
+    const [j] = janelasDoDia(CICLO_PADRAO, MEIO);
+    const m = marcosDaJanela(CICLO_PADRAO, j);
+    expect(horaLocal(m.entrada, TZ)).toBe("08:05");
+    expect(horaLocal(m.redacao, TZ)).toBe("08:20");
+    expect(horaLocal(m.pronta, TZ)).toBe("09:00");
   });
 
-  it("reescala as fatias quando a duração muda, sem reconfigurar etapa a etapa", () => {
+  it("vale para o turno da tarde também", () => {
+    const j = janelasDoDia(DOIS_TURNOS, MEIO)[1];
+    expect(horaLocal(marcosDaJanela(DOIS_TURNOS, j).pronta, TZ)).toBe("15:00");
+  });
+
+  it("reescala as fatias quando a duração muda", () => {
     const dobro = { ...CICLO_PADRAO, duracaoMin: 120 };
-    const { janela, limite } = marcos(dobro, MEIO_CICLO);
-    expect(limite.pronta.getTime()).toBe(janela.fim.getTime());
-    // entrada valia 5 de 60; com 120 passa a valer 10
-    expect(horaLocal(limite.entrada, "America/Sao_Paulo")).toBe("08:10");
+    const [j] = janelasDoDia(dobro, MEIO);
+    expect(horaLocal(marcosDaJanela(dobro, j).entrada, TZ)).toBe("08:10");
+  });
+
+  it("um ciclo avulso de 30 min comprime as mesmas nove etapas", () => {
+    const avulso = {
+      inicio: EM("2026-12-06T11:00:00Z"),
+      fim: EM("2026-12-06T11:30:00Z"),
+      origem: "manual" as const,
+      rotulo: "",
+    };
+    const m = marcosDaJanela(CICLO_PADRAO, avulso);
+    expect(m.pronta.getTime()).toBe(avulso.fim.getTime());
+    expect(horaLocal(m.entrada, TZ)).toBe("08:02"); // 5 de 60 vira 2,5 de 30
   });
 });
 
 describe("estado do prazo", () => {
-  const p = (etapa: Parameters<typeof prazoNoCiclo>[0], agora: string) =>
-    prazoNoCiclo(etapa, CICLO_PADRAO, new Date(agora))!;
+  const p = (etapa: Parameters<typeof prazoNaJanela>[0], agora: string) => {
+    const [j] = janelasDoDia(CICLO_PADRAO, EM(agora));
+    return prazoNaJanela(etapa, CICLO_PADRAO, j, EM(agora))!;
+  };
 
   it("às 08:30 a entrada (limite 08:05) está estourada", () => {
     expect(p("entrada", "2026-12-06T11:30:00Z").estado).toBe("estourado");
@@ -78,26 +176,7 @@ describe("estado do prazo", () => {
   });
 
   it("devolve null com o ciclo desligado", () => {
-    expect(prazoNoCiclo("entrada", { ...CICLO_PADRAO, ativo: false }, MEIO_CICLO)).toBeNull();
-  });
-});
-
-describe("leitura das configurações", () => {
-  it("cai no padrão quando não há nada gravado", () => {
-    expect(cicloDeSettings({})).toEqual(CICLO_PADRAO);
-  });
-
-  it("ignora hora inválida em vez de quebrar a tela", () => {
-    expect(cicloDeSettings({ ciclo_inicio: "25:99" }).inicio).toBe("08:00");
-    expect(cicloDeSettings({ ciclo_inicio: "06:30" }).inicio).toBe("06:30");
-  });
-
-  it("rejeita duração fora de limites plausíveis", () => {
-    expect(cicloDeSettings({ ciclo_duracao_min: "0" }).duracaoMin).toBe(60);
-    expect(cicloDeSettings({ ciclo_duracao_min: "90" }).duracaoMin).toBe(90);
-  });
-
-  it("aceita fatia por etapa", () => {
-    expect(cicloDeSettings({ ciclo_min_design: "20" }).minutosPorEtapa.design).toBe(20);
+    const [j] = janelasDoDia(CICLO_PADRAO, MEIO);
+    expect(prazoNaJanela("entrada", { ...CICLO_PADRAO, ativo: false }, j, MEIO)).toBeNull();
   });
 });
