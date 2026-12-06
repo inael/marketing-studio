@@ -58,20 +58,27 @@ export async function saveRemoteMedia(
  * de um tempo. Aqui a imagem é copiada pro nosso bucket e o que vai pro banco é
  * uma URL permanente. Não entra na Biblioteca (não é mídia de post).
  *
- * Devolve null em qualquer falha, pra quem chamou poder cair na URL original.
+ * Devolve `{ url }` no sucesso e `{ erro }` na falha. O motivo importa: quando
+ * a cópia falha em silêncio, quem chamou acaba salvando a URL do CDN como se
+ * fosse boa e o avatar quebra sozinho semanas depois, sem deixar rastro. Foi o
+ * que aconteceu com as oito marcas: todas ficaram com a mesma URL assinada,
+ * vencida em 19/08/2026, e a lista de marcas exibia ícone de imagem quebrada.
  */
-export async function cacheAvatar(remoteUrl: string, brandId: string): Promise<string | null> {
+export async function cacheAvatar(
+  remoteUrl: string,
+  brandId: string
+): Promise<{ url: string; erro?: undefined } | { url?: undefined; erro: string }> {
   try {
     const res = await fetch(remoteUrl);
-    if (!res.ok) return null;
+    if (!res.ok) return { erro: `o CDN da Meta respondeu ${res.status}` };
     const buf = Buffer.from(await res.arrayBuffer());
     const ct = res.headers.get("content-type") || "image/jpeg";
-    if (!ct.startsWith("image/")) return null;
+    if (!ct.startsWith("image/")) return { erro: `o CDN devolveu ${ct}, não imagem` };
     const ext = ct.includes("png") ? "png" : ct.includes("webp") ? "webp" : "jpg";
     // chave nova a cada atualização: evita servir a foto antiga por cache de CDN
     const key = `avatars/${brandId}-${Date.now()}.${ext}`;
-    return await uploadPublic(buf, key, ct);
-  } catch {
-    return null;
+    return { url: await uploadPublic(buf, key, ct) };
+  } catch (e) {
+    return { erro: e instanceof Error ? e.message : "falha ao copiar pro R2" };
   }
 }

@@ -55,9 +55,13 @@ export async function POST(req: NextRequest) {
     // então a cópia vai pro R2 e o banco passa a apontar pra ela.
     let picture: string | null = data.profile_picture_url ?? null;
     if (picture) {
+      // só a cópia permanente vai pro banco; a assinada serve no máximo pra
+      // mostrar nesta resposta, porque daqui a algumas semanas ela dá 403.
       const fixa = await cacheAvatar(picture, brand.id);
-      picture = fixa ?? picture;
-      await updateBrand(brand.id, { ig_picture: picture });
+      if (fixa.url) {
+        picture = fixa.url;
+        await updateBrand(brand.id, { ig_picture: picture });
+      }
     }
     return NextResponse.json({ username: data.username, picture });
   } catch (e) {

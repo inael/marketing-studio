@@ -2,7 +2,7 @@ import Link from "next/link";
 import { listAllBrands, avatarOf } from "@/server/brands";
 import { listTimeslots } from "@/server/timeslots";
 import { PageHeader, btnGhost } from "@/components/ui";
-import { readableOn } from "@/lib/ui";
+import { Avatar } from "@/components/avatar";
 import { refreshBrandPhotos } from "./actions";
 import { postsAnalytics } from "@/server/posts";
 
@@ -76,17 +76,10 @@ export default async function MarcasPage({
           <div key={b.id} className="group relative overflow-hidden rounded-lg border border-line bg-panel p-5 transition-colors hover:border-line2">
             <span className="absolute inset-y-0 left-0 w-1" style={{ background: b.cor_principal }} />
             <Link href={`/marcas/${b.slug}`} className="flex items-center gap-3">
-              {avatarOf(b) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarOf(b)!} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold"
-                  style={{ background: b.cor_principal, color: readableOn(b.cor_principal) }}
-                >
-                  {b.nome[0]?.toUpperCase() ?? "?"}
-                </span>
-              )}
+              {/* Avatar, e não <img> cru: quando a foto do IG expira, ele cai
+                  na inicial na cor da marca em vez do ícone de imagem quebrada,
+                  que era justamente o que aparecia nos oito cartões. */}
+              <Avatar src={avatarOf(b)} nome={b.nome} cor={b.cor_principal} size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate font-medium text-ink">{b.nome}</span>

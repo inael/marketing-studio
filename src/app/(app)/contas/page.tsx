@@ -22,8 +22,12 @@ export default async function ContasPage() {
         conta: b.ig_user_id ? `@${b.slug}` : "-",
         estado: igConectada ? (diasIg !== null && diasIg <= 7 ? `Token: ${diasIg} dia(s)` : "Conectada") : "Não conectada",
         ok: igConectada && (diasIg === null || diasIg > 7),
-        href: `/marcas/${b.slug}/conectar`,
+        // o botão abre o diálogo do Facebook direto, no navegador: antes levava
+        // para uma página intermediária, e de lá ainda faltava um clique.
+        oauth: `/api/connections/instagram/start?brand=${b.slug}`,
         acao: igConectada ? "Reconectar" : "Conectar",
+        href: `/marcas/${b.slug}/conectar`,
+        verRotulo: "passo a passo",
       },
       {
         key: `${b.slug}-li`,
@@ -33,8 +37,10 @@ export default async function ContasPage() {
         conta: liConectada ? b.linkedin_org_id ?? "" : "-",
         estado: liConectada ? "Conectada" : "Aguarda aprovação",
         ok: liConectada,
+        oauth: `/api/connections/linkedin/start?brand=${b.slug}`,
+        acao: liConectada ? "Reconectar" : "Conectar",
         href: `/marcas/${b.slug}`,
-        acao: liConectada ? "Ver" : "Ver marca",
+        verRotulo: "ver marca",
       },
     ];
   });
@@ -110,10 +116,29 @@ export default async function ContasPage() {
                   {l.estado}
                 </span>
               </span>
-              <Link href={l.href} className="inline-flex min-h-9 w-32 items-center justify-center gap-1.5 justify-self-end rounded-md border border-line px-3 text-xs text-dim hover:text-ink">
-                {l.acao}
-                <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </Link>
+              <span className="flex items-center gap-2 justify-self-end">
+                <Link href={l.href} className="text-[11px] text-faint hover:text-dim">
+                  {l.verRotulo}
+                </Link>
+                {/* <a> cru, não <Link>: a rota responde com redirect para o
+                    diálogo do Facebook/LinkedIn, que é externo ao app. */}
+                <a
+                  href={l.oauth}
+                  title={
+                    l.rede === "LinkedIn" && !l.ok
+                      ? "Abre o LinkedIn para autorizar. A publicação só funciona depois que a Community Management API for aprovada."
+                      : `Abre o ${l.rede} no navegador para autorizar a conta`
+                  }
+                  className={`inline-flex min-h-9 w-32 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-opacity hover:opacity-90 ${
+                    l.ok ? "border border-line text-dim hover:text-ink" : "bg-ink text-canvas"
+                  }`}
+                >
+                  {l.acao}
+                  <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+                  </svg>
+                </a>
+              </span>
             </li>
           ))}
         </ul>

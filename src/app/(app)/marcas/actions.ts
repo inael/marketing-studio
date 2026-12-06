@@ -4,13 +4,13 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getLogtoContext } from "@logto/next/server-actions";
 import { logtoConfig } from "@/lib/logto";
-import { updateBrand, listAllBrands, type BrandPatch } from "@/server/brands";
+import { updateBrand, type BrandPatch } from "@/server/brands";
 import { addTimeslot, removeTimeslot, listTimeslots } from "@/server/timeslots";
 import { exigirMarca, auditar } from "@/server/permissoes";
 import { addSource, removeSource, type SourceKind } from "@/server/sources";
 import { getOauthSession, deleteOauthSession } from "@/server/oauth";
-import { resolveIg } from "@/server/planner";
 import { cacheAvatar } from "@/server/media";
+import { atualizarFotosDasMarcas } from "@/server/avatars";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -92,32 +92,12 @@ export async function setBrandLogo(brandId: string, slug: string, url: string): 
   return { ok: true };
 }
 
-const GRAPH = "https://graph.facebook.com/v21.0";
-
-/** Busca a foto de perfil (e username) da conta IG de cada marca e salva.
- *  Roda no servidor de produção, onde os tokens de env estão disponíveis. */
+/** Puxa a foto de perfil das contas IG conectadas e fixa no R2.
+ *  Roda no servidor de produção, onde os tokens de env estão disponíveis.
+ *  A lógica vive em `server/avatars` porque o cron diário usa a mesma. */
 export async function refreshBrandPhotos() {
   await requireAuth();
-  const brands = await listAllBrands();
-  await Promise.all(
-    brands.map(async (b) => {
-      const acc = resolveIg(b);
-      if (!acc) return;
-      try {
-        const r = await fetch(
-          `${GRAPH}/${acc.igUserId}?fields=profile_picture_url,username&access_token=${acc.token}`
-        );
-        const d = await r.json();
-        if (d?.profile_picture_url) {
-          // a URL do CDN da Meta expira: guarda uma cópia nossa e cai nela
-          const fixa = await cacheAvatar(d.profile_picture_url, b.id);
-          await updateBrand(b.id, { ig_picture: fixa ?? d.profile_picture_url });
-        }
-      } catch {
-        /* ignora marca que falhar; as outras seguem */
-      }
-    })
-  );
+  await atualizarFotosDasMarcas();
   revalidatePath("/marcas");
   redirect("/marcas");
 }
@@ -134,12 +114,13 @@ export async function finalizeInstagram(
     | { igId: string; pageToken: string; picture?: string | null }
     | undefined;
   if (acc) {
-    // a foto vem como URL assinada do CDN da Meta (expira): fixa no nosso R2
+    // a foto vem como URL assinada do CDN da Meta e expira em semanas. Só vale
+    // guardar a cópia no R2: salvar a assinada deixa o avatar quebrado depois.
     const fixa = acc.picture ? await cacheAvatar(acc.picture, brandId) : null;
     await updateBrand(brandId, {
       ig_user_id: acc.igId,
       ig_token: acc.pageToken,
-      ig_picture: fixa ?? acc.picture ?? null,
+      ig_picture: fixa?.url ?? null,
     });
     await deleteOauthSession(sessionId);
   }
