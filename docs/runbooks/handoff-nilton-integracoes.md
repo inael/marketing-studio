@@ -406,3 +406,47 @@ funciona sem mudanca nenhuma no codigo.
 Continua valendo o que o Apendice A ja dizia: **publicar** pela Pagina
 depende da Community Management API aprovada. Autorizar e publicar sao duas
 barreiras diferentes; esta aqui e so a primeira.
+
+---
+
+## Apendice F - Instagram: dominio nao registrado no app Meta (06/12/2026)
+
+Clicar em "Conectar" no Instagram cai numa pagina do Facebook dizendo:
+
+> Nao e possivel carregar o URL. O dominio dessa URL nao esta incluido nos
+> dominios do app.
+
+Mesmo caso do LinkedIn (Apendice E): configuracao no portal, nao codigo. A
+rota `/api/connections/instagram/start` manda para o dialogo do Facebook com
+
+```
+redirect_uri = https://midiaplay.net/api/connections/instagram/callback
+```
+
+e o app usado e o do `META_OAUTH_APP_ID`.
+
+### Atencao: existem DOIS apps chamados "IT Booster Master"
+
+| App ID | Onde aparece | Situacao |
+|---|---|---|
+| `839701598761781` | `META_OAUTH_APP_ID` (o botao Conectar usa este) | dominio midiaplay.net NAO registrado |
+| `27036330539386045` | emitiu o `META_ITBOOSTER_ACCESS_TOKEN` que publica hoje | tem `instagram_content_publish` funcionando, token sem validade |
+
+Confirmado em 06/12/2026 via `GET /app` e `debug_token`.
+
+**Recomendacao:** fazer o OAuth pelo app **`27036330539386045`**, o que
+comprovadamente publica. Conectar pelo `839701598761781` pode dar certo no
+login e falhar depois na publicacao, se esse app nao tiver Advanced Access em
+`instagram_content_publish` - e ai o erro aparece so na hora de postar, que e
+o pior momento pra descobrir.
+
+**Passos** (developers.facebook.com > o app > Configuracoes > Basico):
+1. Em **Dominios do app**, adicionar `midiaplay.net`.
+2. Em **Login do Facebook > Configuracoes > URIs de redirecionamento do OAuth
+   validos**, adicionar
+   `https://midiaplay.net/api/connections/instagram/callback`.
+3. Se for o app `27036330539386045`, trocar no Vercel (Production)
+   `META_OAUTH_APP_ID` e `META_OAUTH_APP_SECRET` para os dele e redeployar.
+4. Conferir que `instagram_basic`, `instagram_content_publish`,
+   `pages_show_list`, `pages_read_engagement` e `business_management` estao com
+   Advanced Access (as cinco que a rota pede em SCOPES).
