@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 
 export type ResumoPendencias = {
@@ -47,7 +48,7 @@ export function AvisoPendencias({ resumo }: { resumo: ResumoPendencias }) {
     return () => document.removeEventListener("keydown", esc);
   }, [aberto]);
 
-  if (!aberto) return null;
+  if (!aberto || typeof document === "undefined") return null;
 
   function depois() {
     try {
@@ -58,8 +59,11 @@ export function AvisoPendencias({ resumo }: { resumo: ResumoPendencias }) {
 
   const pct = Math.round((resumo.feitos / Math.max(1, resumo.total)) * 100);
 
-  return (
-    <div className="fixed inset-0 z-[60] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Primeiros passos">
+  // Portal no <body>: dentro do conteúdo, este overlay fixo era recortado pelo
+  // overflow-x-clip do <main> (clip corta descendente fixed) e aparecia cortado
+  // do lado do menu.
+  return createPortal(
+    <div className="fixed inset-0 z-[70] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Primeiros passos">
       <button type="button" aria-label="Fechar" onClick={() => setAberto(false)} className="absolute inset-0 bg-black/60" />
       <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
         <header className="border-b border-line px-6 py-5">
@@ -110,6 +114,7 @@ export function AvisoPendencias({ resumo }: { resumo: ResumoPendencias }) {
           </Link>
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

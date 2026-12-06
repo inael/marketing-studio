@@ -356,7 +356,7 @@ export function AppShell({
               inteiro, e no meio de uma lista longa ela ficava a uma rolagem de
               distância. A faixa recobre o padding lateral (-mx) para o conteúdo
               não escapar pelas bordas ao passar por baixo. */}
-          <header className="sticky top-0 z-40 -mx-6 mb-8 flex items-center gap-3 border-b border-line/60 bg-canvas/90 px-6 py-3 backdrop-blur md:-mx-12 md:px-12">
+          <header className="sticky top-0 z-40 -mx-6 mb-8 flex items-center gap-3 border-b border-line/60 bg-canvas px-6 py-3 md:-mx-12 md:px-12">
             <form action="/busca" method="get" role="search" className="relative max-w-xl flex-1">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint">
                 <circle cx="11" cy="11" r="6.5" strokeWidth="1.8" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { setMarcaAtiva } from "@/server/marca-ativa";
 import { Avatar } from "@/components/avatar";
@@ -26,6 +27,12 @@ export function BrandSwitcher({
 }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
+  // o portal só existe no navegador; no servidor não há document
+  const [montado, setMontado] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMontado(true);
+  }, []);
   const [pendente, startTransition] = useTransition();
   const sel = marcas.find((m) => m.slug === atual) ?? null;
 
@@ -82,8 +89,12 @@ export function BrandSwitcher({
         <span aria-hidden className="text-faint">▾</span>
       </button>
 
-      {aberto && (
-        <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Escolher marca">
+      {/* A gaveta sai num portal no <body>. Renderizada onde o gatilho está,
+          ela herdava o contexto de empilhamento da barra do topo e o
+          `position: fixed` passava a se ancorar na barra, não na janela: o
+          painel aparecia espremido dentro dela. */}
+      {aberto && montado && typeof document !== "undefined" && createPortal(
+        <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="Escolher marca">
           <button
             type="button"
             aria-label="Fechar"
@@ -159,10 +170,11 @@ export function BrandSwitcher({
               })}
             </ul>
             <div className="border-t border-line px-6 py-4 text-xs text-faint">
-              Você pode trocar a marca a qualquer momento pelo rodapé do menu.
+              Você pode trocar a marca a qualquer momento pela barra do topo.
             </div>
           </aside>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
