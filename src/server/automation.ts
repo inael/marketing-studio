@@ -4,6 +4,7 @@ import { getAiConfig, getSettings } from "./settings";
 import { generateSuggestions, type Idea } from "./planner";
 import { createPost, listTodayAutoDrafts, setPostStatus, type Post } from "./posts";
 import { publishPost } from "./publish";
+import { marcarAprovacao } from "./posts";
 
 const TIPOS: Post["tipo"][] = ["image", "carousel", "reel", "story"];
 const asTipo = (f?: string): Post["tipo"] => (TIPOS.includes(f as Post["tipo"]) ? (f as Post["tipo"]) : "image");
@@ -41,6 +42,8 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
           tipo: asTipo(idea.formato),
           formato: "sem_personagem",
           legenda: idea.legenda,
+          assunto: idea.titulo ?? null,
+          justificativa: idea.justificativa ?? null,
           hashtags: [],
           media: [],
           status: "draft",
@@ -83,6 +86,8 @@ export async function managerAutopilot(): Promise<{ ok: boolean; skipped?: strin
       const escolhidos = publishable.slice(0, alvo);
       for (const chosen of escolhidos) {
         await setPostStatus(chosen.id, "approved");
+        // o card precisa dizer que foi o piloto, e não uma pessoa, que liberou
+        await marcarAprovacao(chosen.id, "Gestor automático", "gestor");
         const r = await publishPost(chosen.id);
         out.push({ brand: brand.slug, post: chosen.id, ...(r.ok ? { publicado: true } : { erro: r.error }) });
       }

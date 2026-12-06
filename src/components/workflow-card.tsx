@@ -23,6 +23,13 @@ export type CardWorkflow = {
   esperaHumano: boolean;
   /** "08:42" — o limite desta etapa no fuso do ciclo */
   prazoHora: string;
+  /** o assunto da pauta, quando o analista deixou um */
+  assunto: string | null;
+  /** a defesa: por que este assunto, para esta marca, agora */
+  justificativa: string | null;
+  /** de onde veio o sinal que originou a pauta */
+  fonte: { label: string | null; url: string | null } | null;
+  aprovacao: { por: string; quando: string; tipo: string | null } | null;
 };
 
 /** "2h 05" / "18 min" / "3 d" — compacto, porque cabe num card estreito */
@@ -139,7 +146,27 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
   return (
     <li className="rounded-lg border border-line bg-canvas p-3">
-      <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{card.titulo}</p>
+      {card.assunto ? (
+        <>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Pauta</p>
+          <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">{card.assunto}</p>
+          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-dim">{card.titulo}</p>
+        </>
+      ) : (
+        <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{card.titulo}</p>
+      )}
+
+      {/* O selo fica no alto: quem olha o quadro quer saber antes de tudo se
+          aquilo já passou por alguém, e se foi gente ou o piloto automático. */}
+      {card.aprovacao && (
+        <p className="mt-2 inline-flex items-center gap-1.5 rounded-md border border-ok/40 bg-ok/10 px-2 py-1 text-[11px] font-medium text-ok">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m5 12.5 4 4 10-10" />
+          </svg>
+          {card.aprovacao.tipo === "gestor" ? "Aprovado pelo gestor automático" : `Aprovado por ${card.aprovacao.por}`}
+          <span className="font-normal text-ok/70">· {fmtDate(card.aprovacao.quando)}</span>
+        </p>
+      )}
 
       <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs text-dim">
         {card.marca && (
@@ -156,6 +183,27 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
         )}
         {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} hora={card.prazoHora} />}
       </div>
+
+      {/* A defesa é o que o gerente lê para aprovar ou devolver. Sem ela o card
+          era uma foto e um prazo, e a decisão virava chute. */}
+      {card.justificativa && (
+        <div className="mt-2.5 rounded-md border-l-2 border-line2 bg-panel2/60 py-1.5 pl-2.5 pr-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Por que esta pauta</p>
+          <p className="mt-0.5 text-[11px] leading-relaxed text-dim">{card.justificativa}</p>
+          {card.fonte?.label && (
+            <p className="mt-1 truncate text-[10px] text-faint">
+              Origem:{" "}
+              {card.fonte.url ? (
+                <a href={card.fonte.url} target="_blank" rel="noreferrer" className="underline hover:text-dim">
+                  {card.fonte.label}
+                </a>
+              ) : (
+                card.fonte.label
+              )}
+            </p>
+          )}
+        </div>
+      )}
 
       {card.arte && (
         <div className="mt-3 overflow-hidden rounded-md border border-line bg-panel2">

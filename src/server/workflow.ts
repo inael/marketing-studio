@@ -98,7 +98,13 @@ async function papelNaMarca(brandId: string): Promise<string | null> {
   return v?.role ?? null;
 }
 
-export async function moverEtapa(postId: string, acao: AcaoEtapa, motivo?: string | null): Promise<ResultadoEtapa> {
+export async function moverEtapa(
+  postId: string,
+  acao: AcaoEtapa,
+  motivo?: string | null,
+  /** true quando quem move é o piloto automático, não uma pessoa */
+  automatico = false
+): Promise<ResultadoEtapa> {
   const p = await getPost(postId);
   if (!p || p.deleted_at) return { ok: false, error: "post não encontrado" };
   if (p.status !== "draft") return { ok: false, error: "esse post já saiu do rascunho; use a tela de Posts" };
@@ -133,6 +139,20 @@ export async function moverEtapa(postId: string, acao: AcaoEtapa, motivo?: strin
     where id = ${postId} and etapa = ${de} and status = 'draft'
     returning id`;
   if (grav.length === 0) return { ok: false, error: "a etapa mudou antes; atualize a tela" };
+
+  // Selo de aprovação: quem bateu o martelo e quando. Só nas etapas em que
+  // alguém de fato decide (as duas de aprovação), e só quando a ação foi
+  // aprovar: devolver não é aprovação, e avançar nas etapas de produção é
+  // trabalho, não decisão. Devolvido, o selo anterior cai, senão o card ficaria
+  // dizendo "aprovado" enquanto volta para a caixa de entrada do analista.
+  if (esperaHumano(de) && acao === "aprovar") {
+    const quem = (await usuarioAtual()) ?? "alguém sem nome";
+    await sql`update posts set aprovado_por = ${quem}, aprovado_em = now(),
+      aprovacao_tipo = ${automatico ? "gestor" : "manual"} where id = ${postId}`;
+  } else if (acao === "devolver") {
+    await sql`update posts set aprovado_por = null, aprovado_em = null, aprovacao_tipo = null
+      where id = ${postId}`;
+  }
 
   // pronta = aprovado para agendar: o status de publicação passa a approved pelo ponto único de transição
   if (r.para === "pronta") {

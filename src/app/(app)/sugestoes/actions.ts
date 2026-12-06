@@ -47,6 +47,10 @@ export async function acceptSuggestion(
       fonte_url: s.ref_url,
       fonte_label: s.ref_label,
       imagem_prompt: s.imagem_prompt,
+      // o assunto e a defesa vinham do analista e morriam aqui: sem eles o
+      // card do quadro mostrava foto e nada mais
+      assunto: s.titulo,
+      justificativa: s.justificativa,
     });
     await markAccepted(suggestionId);
     revalidatePath("/posts");

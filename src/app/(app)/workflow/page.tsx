@@ -122,6 +122,12 @@ export default async function WorkflowPage({
       prazo,
       esperaHumano: emRascunho && esperaHumano(etapa),
       prazoHora: prazo ? horaLocal(prazo.limiteISO, ciclo.timezone) : "",
+      assunto: p.assunto ?? null,
+      justificativa: p.justificativa ?? null,
+      fonte: p.fonte_label || p.fonte_url ? { label: p.fonte_label, url: p.fonte_url } : null,
+      aprovacao: p.aprovado_por && p.aprovado_em
+        ? { por: p.aprovado_por, quando: p.aprovado_em, tipo: p.aprovacao_tipo ?? null }
+        : null,
     };
     porColuna.get(coluna)?.push(card);
   }

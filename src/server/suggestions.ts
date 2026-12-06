@@ -9,6 +9,7 @@ export type Suggestion = {
   grupo: Grupo;
   titulo: string | null;
   angulo: string | null;
+  justificativa: string | null;
   legenda: string;
   formato: string | null;
   analista: string | null;
@@ -45,6 +46,7 @@ export async function addSuggestions(
       grupo,
       titulo: i.titulo ?? null,
       angulo: i.angulo ?? null,
+      justificativa: i.justificativa ?? null,
       legenda: i.legenda!,
       formato: i.formato ?? "image",
       analista: i.analista ?? null,

@@ -24,6 +24,12 @@ export type Post = {
   updated_at: string;
   erro: string | null;
   influencer_id?: string | null;
+  // B17: a pauta e a defesa dela, para o gerente decidir sem abrir o post
+  assunto?: string | null;
+  justificativa?: string | null;
+  aprovado_por?: string | null;
+  aprovado_em?: string | null;
+  aprovacao_tipo?: string | null;
   // B11/B16/B10: colunas novas (opcionais: antes da migracao podem nao existir)
   attempts?: number;
   next_attempt_at?: string | null;
@@ -88,6 +94,8 @@ export async function createPost(i: {
   imagem_prompt?: string | null;
   idempotency_key?: string | null;
   influencer_id?: string | null;
+  assunto?: string | null;
+  justificativa?: string | null;
 }): Promise<Post> {
   const row = {
     brand_id: i.brand_id,
@@ -104,6 +112,8 @@ export async function createPost(i: {
     fonte_url: i.fonte_url ?? null,
     fonte_label: i.fonte_label ?? null,
     imagem_prompt: i.imagem_prompt ?? null,
+    assunto: i.assunto ?? null,
+    justificativa: i.justificativa ?? null,
     // só entra na linha quando há personagem: banco sem a migration 0016 ainda
     // consegue criar post, apenas sem o recurso
     ...(i.influencer_id ? { influencer_id: i.influencer_id } : {}),
@@ -158,6 +168,16 @@ export async function setPostMedia(id: string, media: string[]): Promise<void> {
 }
 
 /** salva o prompt de imagem editado na tela de Posts */
+/** carimba quem aprovou o post: aparece como selo no card do quadro */
+export async function marcarAprovacao(
+  id: string,
+  quem: string,
+  tipo: "manual" | "gestor"
+): Promise<void> {
+  await sql`update posts set aprovado_por = ${quem}, aprovado_em = now(), aprovacao_tipo = ${tipo}
+    where id = ${id}`;
+}
+
 export async function setPostImagePrompt(id: string, prompt: string): Promise<void> {
   await sql`update posts set imagem_prompt=${prompt}, updated_at=now() where id=${id}`;
 }

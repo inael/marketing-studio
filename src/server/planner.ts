@@ -14,6 +14,8 @@ export type Fonte = "noticia" | "concorrente" | "twitter";
 export type Idea = {
   titulo?: string;
   angulo?: string;
+  /** a defesa da pauta: por que esse assunto, para esta marca, agora */
+  justificativa?: string;
   legenda?: string;
   formato?: string;
   analista?: string;
@@ -35,6 +37,7 @@ type CompPost = CompetitorPost & { username: string };
 type RawIdea = {
   titulo?: string;
   angulo?: string;
+  justificativa?: string;
   legenda?: string;
   formato?: string;
   fonte_idx?: number;
@@ -85,7 +88,7 @@ async function callAnalyst(
     brand.tom_voz || "profissional e claro"
   }. Com base nos SINAIS (itens numerados [n]), proponha 1 POST COMPLETO ${alvo}, no SEU estilo. Regras: conecte ao que a marca faz; legenda pronta em pt-BR, 1-3 frases, sem travessão; inclua de 3 a 6 HASHTAGS relevantes (sem #); em "fonte_idx" devolva o número [n] do item usado; em "imagem_prompt" escreva EM PORTUGUÊS um prompt curto e realista pra a imagem (foto editorial, sem texto, sem cara de IA, nada de roxo/neon).${
     feedback ? ` Feedback do gestor pra melhorar: ${feedback}` : ""
-  } Responda SOMENTE JSON: {"titulo":"","angulo":"","legenda":"","formato":"image|carousel|reel","fonte_idx":0,"imagem_prompt":"","hashtags":["",""]}.`;
+  } Em "titulo" devolva o ASSUNTO da pauta em até 8 palavras. Em "justificativa" DEFENDA a escolha em 1 ou 2 frases: por que este assunto, para esta marca, agora, e o que ele faz pelo negócio. É o texto que o gerente lê para aprovar ou devolver, então nada de elogio vago. Responda SOMENTE JSON: {"titulo":"","angulo":"","justificativa":"","legenda":"","formato":"image|carousel|reel","fonte_idx":0,"imagem_prompt":"","hashtags":["",""]}.`;
   const { parsed, usage } = await chatJson(cfg, model, sys, signals);
   await logUsage({ persona: a.nome, tipo: "sugestao", model, brand_id: brand.id, ...usage });
   const idea = parsed as RawIdea | null;
@@ -183,6 +186,7 @@ export async function generateSuggestions(
       return {
         titulo: idea.titulo,
         angulo: idea.angulo,
+        justificativa: idea.justificativa,
         legenda: idea.legenda,
         formato: idea.formato,
         analista,
