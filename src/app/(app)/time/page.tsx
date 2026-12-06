@@ -5,6 +5,7 @@ import { listAllBrands } from "@/server/brands";
 import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { PageHeader } from "@/components/ui";
 import { Escritorio, type Sala } from "@/components/escritorio";
+import { avatarPixel } from "@/server/avatar-pixel";
 import { colunaDe, DEPARTAMENTOS, DEPARTAMENTO_DA_COLUNA, type Departamento, type Etapa } from "@/server/workflow";
 import { getCiclo } from "@/server/settings";
 import { prazoNaJanela, resolverCiclo } from "@/server/ciclo";
@@ -37,14 +38,12 @@ function Node({ p, marcas, carga, postsMes }: { p: Persona; marcas: string[]; ca
       href={`/time/${p.id}`}
       className="flex w-56 flex-col items-center gap-2.5 rounded-xl border border-line bg-panel p-5 text-center transition-colors hover:border-line2"
     >
-      {p.foto_url ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={p.foto_url} alt="" className="h-16 w-16 rounded-full border border-line object-cover" />
-      ) : (
-        <span className="grid h-16 w-16 place-items-center rounded-full bg-panel2 text-lg font-semibold text-dim">
-          {(p.nome[0] ?? "?").toUpperCase()}
-        </span>
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={p.foto_url ?? avatarPixel(p.nome)}
+        alt=""
+        className={`h-16 w-16 rounded-full border border-line ${p.foto_url ? "object-cover" : "bg-panel2 [image-rendering:pixelated]"}`}
+      />
       <div>
         <div className="text-sm font-medium text-ink">
           {p.nome}
@@ -147,7 +146,8 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
         id: p.id,
         nome: p.nome,
         papel: p.papel,
-        foto: p.foto_url ?? null,
+        // sem foto, o bonequinho pixel gerado do nome: a sala precisa de gente
+        foto: p.foto_url ?? avatarPixel(p.nome),
         ocupada: cargaDe.get(p.nome) ?? 0,
       })),
   }));
