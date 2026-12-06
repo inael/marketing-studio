@@ -9,14 +9,17 @@ import {
   DEPARTAMENTO_DA_COLUNA,
   DEPARTAMENTOS,
   esperaHumano,
-  prazoDe,
   quemFaz,
   ROTULO_TRILHA,
   TRILHAS,
   type ColunaWorkflow,
   type Etapa,
   type Trilha,
+  ETAPAS,
 } from "@/server/workflow";
+import { getCiclo } from "@/server/settings";
+import { horaLocal, marcos, prazoNoCiclo } from "@/server/ciclo";
+import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +49,9 @@ export default async function WorkflowPage({
 }) {
   const { marca, trilha: trilhaParam } = await searchParams;
   const trilhaSel = trilhaValida(trilhaParam);
-  const [posts, marcas] = await Promise.all([listPosts(), listAllBrands()]);
+  const [posts, marcas, ciclo] = await Promise.all([listPosts(), listAllBrands(), getCiclo()]);
+  const agora = new Date();
+  const { janela, limite: limiteEtapa } = marcos(ciclo, agora);
   const ativas = marcas.filter((m) => m.ativo);
   const marcaSel = ativas.find((m) => m.slug === marca) ?? null;
   const porId = new Map(marcas.map((m) => [m.id, m]));
@@ -77,9 +82,9 @@ export default async function WorkflowPage({
     const emRascunho = p.status === "draft";
     const etapa = (p.etapa ?? "entrada") as Etapa;
     const trilha = (trilhaValida(p.trilha) ?? "organico") as Trilha;
-    // o relógio só corre enquanto a demanda está em produção: depois de
-    // aprovada quem manda é o agendamento, não o prazo da etapa
-    const prazo = emRascunho ? prazoDe(etapa, p.etapa_desde ?? p.created_at) : null;
+    // o relógio é o do ciclo do dia, igual para todos. Só corre enquanto a
+    // demanda está em produção: depois de aprovada quem manda é o agendamento
+    const prazo = emRascunho ? prazoNoCiclo(etapa, ciclo, agora) : null;
     const card: CardWorkflow = {
       id: p.id,
       titulo: (p.legenda || "(sem legenda)").split("\n")[0],
@@ -95,6 +100,7 @@ export default async function WorkflowPage({
       acoes: emRascunho ? acoesDaEtapa(etapa) : [],
       prazo,
       esperaHumano: emRascunho && esperaHumano(etapa),
+      prazoHora: prazo ? horaLocal(prazo.limiteISO, ciclo.timezone) : "",
     };
     porColuna.get(coluna)?.push(card);
   }
@@ -188,24 +194,26 @@ export default async function WorkflowPage({
         </nav>
       </div>
 
-      {(atrasados > 0 || aguardandoGerente > 0) && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          {aguardandoGerente > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-warn/40 bg-warn/10 px-3 py-1.5 font-medium text-warn">
-              {aguardandoGerente} {aguardandoGerente === 1 ? "demanda espera" : "demandas esperam"} sua aprovação
-            </span>
-          )}
-          {atrasados > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-bad/40 bg-bad/10 px-3 py-1.5 font-medium text-bad">
-              {atrasados} fora do prazo
-            </span>
-          )}
-        </div>
+      {ciclo.ativo && (
+        <RelogioCiclo
+          inicioISO={janela.inicio.toISOString()}
+          fimISO={janela.fim.toISOString()}
+          horaInicio={horaLocal(janela.inicio, ciclo.timezone)}
+          horaFim={horaLocal(janela.fim, ciclo.timezone)}
+          atrasados={atrasados}
+          aguardandoGerente={aguardandoGerente}
+        />
       )}
 
       {DEPARTAMENTOS.map((dep) => {
         const colunasDoDep = COLUNAS.filter((c) => DEPARTAMENTO_DA_COLUNA[c.key] === dep.key);
         const total = colunasDoDep.reduce((n, c) => n + (porColuna.get(c.key)?.length ?? 0), 0);
+        // o departamento fecha quando a última etapa dele fecha: é o horário em
+        // que nada mais pode estar parado ali, se o dia for sair no prazo
+        const etapasDoDep = ETAPAS.filter((e) => DEPARTAMENTO_DA_COLUNA[colunaDe("draft", e)] === dep.key);
+        const fechaDep = etapasDoDep.length
+          ? etapasDoDep.map((e) => limiteEtapa[e]).reduce((a, b) => (a > b ? a : b))
+          : null;
         return (
           <section key={dep.key} aria-label={dep.label} className="space-y-3">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-line pb-2">
@@ -214,6 +222,19 @@ export default async function WorkflowPage({
                 {total} {total === 1 ? "demanda" : "demandas"}
               </span>
               <span className="text-xs text-faint">{dep.descricao}</span>
+              {ciclo.ativo && fechaDep && (
+                <span className="ml-auto inline-flex items-baseline gap-1.5 text-xs">
+                  <span className="text-faint">fecha {horaLocal(fechaDep, ciclo.timezone)}</span>
+                  <Regressivo
+                    alvoISO={fechaDep.toISOString()}
+                    rotuloFixo=""
+                    prefixo="em "
+                    className={`font-semibold tabular-nums ${
+                      agora > fechaDep ? "text-bad" : "text-ink"
+                    }`}
+                  />
+                </span>
+              )}
             </div>
             <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
               {colunasDoDep.map((col) => {

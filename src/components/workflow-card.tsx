@@ -3,7 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { moverEtapaAction } from "@/app/(app)/workflow/actions";
 import { fmtDate } from "@/lib/ui";
-import type { AcaoEtapa, EstadoPrazo } from "@/server/workflow";
+import type { AcaoEtapa } from "@/server/workflow";
+import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
 
 export type CardWorkflow = {
   id: string;
@@ -18,8 +19,10 @@ export type CardWorkflow = {
   erro: string | null;
   falhou: boolean;
   acoes: AcaoEtapa[];
-  prazo: { limiteISO: string; estado: EstadoPrazo; totalH: number } | null;
+  prazo: PrazoCiclo | null;
   esperaHumano: boolean;
+  /** "08:42" — o limite desta etapa no fuso do ciclo */
+  prazoHora: string;
 };
 
 /** "2h 05" / "18 min" / "3 d" — compacto, porque cabe num card estreito */
@@ -42,7 +45,7 @@ function humano(ms: number): string {
  * tem de casar com o HTML do servidor) mostra a hora limite, e a contagem viva
  * entra depois que o componente monta.
  */
-function Prazo({ prazo, esperaHumano }: { prazo: NonNullable<CardWorkflow["prazo"]>; esperaHumano: boolean }) {
+function Prazo({ prazo, esperaHumano, hora }: { prazo: PrazoCiclo; esperaHumano: boolean; hora: string }) {
   const [restante, setRestante] = useState<number | null>(null);
 
   useEffect(() => {
@@ -60,7 +63,7 @@ function Prazo({ prazo, esperaHumano }: { prazo: NonNullable<CardWorkflow["prazo
       ? prazo.estado
       : restante <= 0
         ? "estourado"
-        : restante <= prazo.totalH * 3600_000 * 0.25
+        : restante <= prazo.fatiaMin * 60_000 * 0.25
           ? "atencao"
           : "no_prazo";
 
@@ -73,14 +76,14 @@ function Prazo({ prazo, esperaHumano }: { prazo: NonNullable<CardWorkflow["prazo
 
   const texto =
     restante === null
-      ? `prazo ${fmtDate(prazo.limiteISO)}`
+      ? `até ${hora}`
       : restante <= 0
-        ? `atrasado ${humano(-restante)}`
-        : `faltam ${humano(restante)}`;
+        ? `${humano(-restante)} além de ${hora}`
+        : `${humano(restante)} até ${hora}`;
 
   return (
     <span
-      title={`Prazo da etapa: ${prazo.totalH}h. Limite ${fmtDate(prazo.limiteISO)}.`}
+      title={`Esta etapa tem ${Math.round(prazo.fatiaMin)} min no ciclo de hoje e fecha às ${hora}.`}
       className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium ${cor}`}
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -151,7 +154,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
         {ESTADO_CURTO[card.etapa] && (
           <span className="rounded-md bg-warn/15 px-2 py-1 text-[11px] text-warn">{ESTADO_CURTO[card.etapa]}</span>
         )}
-        {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} />}
+        {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} hora={card.prazoHora} />}
       </div>
 
       {card.arte && (

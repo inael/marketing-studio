@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { getSettings } from "@/server/settings";
+import { cicloDeSettings, horaLocal, marcos } from "@/server/ciclo";
+import { ETAPAS, ROTULO_ETAPA } from "@/server/etapas";
 import { ConfigTabs } from "@/components/config-tabs";
 import { listPosts } from "@/server/posts";
 import { IaFuncoes } from "@/components/ia-funcoes";
@@ -60,6 +62,10 @@ export default async function ConfigPage({
     listPosts(),
   ]);
   const provider = s.ai_provider || "usetokia";
+
+  const ciclo = cicloDeSettings(s);
+  const { janela: janelaCfg, limite: marcosCfg } = marcos(ciclo);
+  const somaEtapas = ETAPAS.reduce((n, e) => n + (ciclo.minutosPorEtapa[e] ?? 0), 0);
 
   const tokiaState = stateOf([Boolean(s.usetokia_base_url), Boolean(s.usetokia_api_key)]);
   const litellmState = stateOf([Boolean(s.litellm_base_url), Boolean(s.litellm_api_key)]);
@@ -339,6 +345,79 @@ export default async function ConfigPage({
         </section>
 
         {/* Automação */}
+        <section id="ciclo" className="space-y-4 rounded-lg border border-line bg-panel/50 p-6">
+          <SectionHead
+            title="Ciclo diário de publicação"
+            icone={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
+            hint="A janela em que o dia inteiro nasce e vai pro ar. O quadro de Workflow mostra essa contagem regressiva em cada departamento."
+            state={ciclo.ativo ? "ok" : "off"}
+            badgeLabel={ciclo.ativo ? `${horaLocal(janelaCfg.inicio, ciclo.timezone)} às ${horaLocal(janelaCfg.fim, ciclo.timezone)}` : "desligado"}
+          />
+
+          <label className="flex cursor-pointer items-start gap-3 rounded-md border border-line bg-panel2 p-4 has-[:checked]:border-line2">
+            <input type="checkbox" name="ciclo_ativo" defaultChecked={ciclo.ativo} className="mt-0.5 accent-ink" />
+            <span>
+              <span className="block text-sm text-ink">Trabalhar por ciclo diário</span>
+              <span className="mt-0.5 block text-xs text-dim">
+                Com o ciclo ligado, cada etapa tem um horário fixo do dia para fechar, e o quadro
+                mostra quanto falta. Desligado, o quadro funciona igual, só não cobra prazo.
+              </span>
+            </span>
+          </label>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <div>
+              <label className={labelCls} htmlFor="ciclo_inicio">Começa às</label>
+              <input id="ciclo_inicio" name="ciclo_inicio" type="time" defaultValue={ciclo.inicio} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="ciclo_duracao_min">Duração (minutos)</label>
+              <input id="ciclo_duracao_min" name="ciclo_duracao_min" type="number" min={5} max={1440} step={5} defaultValue={ciclo.duracaoMin} className={inputCls} />
+            </div>
+            <div>
+              <label className={labelCls} htmlFor="ciclo_timezone">Fuso</label>
+              <input id="ciclo_timezone" name="ciclo_timezone" defaultValue={ciclo.timezone} placeholder="America/Sao_Paulo" className={inputCls} />
+            </div>
+          </div>
+
+          <div className="rounded-md border border-line p-4">
+            <p className="text-sm font-medium text-ink">Quanto tempo cada etapa tem</p>
+            <p className="mt-1 text-xs text-dim">
+              Os minutos são reescalados para caber na duração acima, então dá para esticar o ciclo
+              de 60 para 90 minutos sem remexer nas nove etapas. A coluna da direita mostra o
+              horário que cada uma passa a ter.
+            </p>
+            <ul className="mt-3 space-y-2">
+              {ETAPAS.map((e) => (
+                <li key={e} className="flex items-center gap-3">
+                  <label className="min-w-0 flex-1 truncate text-xs text-dim" htmlFor={`ciclo_min_${e}`}>
+                    {ROTULO_ETAPA[e]}
+                  </label>
+                  <input
+                    id={`ciclo_min_${e}`}
+                    name={`ciclo_min_${e}`}
+                    type="number"
+                    min={0}
+                    max={1440}
+                    defaultValue={ciclo.minutosPorEtapa[e]}
+                    aria-label={`Minutos da etapa ${ROTULO_ETAPA[e]}`}
+                    className="w-20 rounded-md border border-line bg-panel px-2 py-1.5 text-right text-sm text-ink focus:outline-none focus:ring-2 focus:ring-line2"
+                  />
+                  <span className="w-14 text-right font-mono text-xs text-faint">
+                    {horaLocal(marcosCfg[e], ciclo.timezone)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 border-t border-line pt-3 text-xs text-dim">
+              Soma das etapas: <strong className="text-ink">{somaEtapas} min</strong>
+              {somaEtapas !== ciclo.duracaoMin && (
+                <> — diferente da duração ({ciclo.duracaoMin} min), então são reescalados na proporção.</>
+              )}
+            </p>
+          </div>
+        </section>
+
         <section id="automacao" className="space-y-4 rounded-lg border border-line bg-panel/50 p-6">
           <SectionHead
             title="Automação (piloto automático)"

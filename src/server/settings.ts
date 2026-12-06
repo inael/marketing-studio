@@ -70,3 +70,10 @@ export async function getElevenLabsConfig(
   if (!s.elevenlabs_api_key) return null;
   return { apiKey: s.elevenlabs_api_key, voiceId: s.elevenlabs_voice_id || "21m00Tcm4TlvDq8ikWAM" };
 }
+
+// O ciclo vive em `ciclo.ts`, que é puro de propósito (dá para testar sem banco).
+// Esta é a única parte que precisa ler o banco, então mora aqui.
+export async function getCiclo(settings?: Record<string, string>) {
+  const { cicloDeSettings } = await import("./ciclo");
+  return cicloDeSettings(settings ?? (await getSettings()));
+}

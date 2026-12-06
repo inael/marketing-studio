@@ -1,39 +1,19 @@
 import { sql } from "./db";
+import { ETAPAS as _ETAPAS, TRILHAS as _TRILHAS, type Etapa, type Trilha } from "./etapas";
 import { getPost } from "./posts";
 import { auditar, usuarioAtual } from "./permissoes";
 import { transicionar } from "./post-estado";
 
 // Workflow da operação com agentes e supervisão humana (docs/fluxo-workflow.md).
 // A etapa vale só enquanto o post é rascunho (status draft). O status de publicação segue o de sempre.
-export const ETAPAS = [
-  "entrada",
-  "adaptacao",
-  "redacao",
-  "revisao_copy",
-  "aprovacao_copy",
-  "design",
-  "revisao_arte",
-  "aprovacao_arte",
-  "pronta",
-] as const;
-export type Etapa = (typeof ETAPAS)[number];
-
-export const TRILHAS = ["organico", "pago"] as const;
-export type Trilha = (typeof TRILHAS)[number];
-
-export const ROTULO_TRILHA: Record<Trilha, string> = { organico: "Orgânico", pago: "Pago" };
-
-export const ROTULO_ETAPA: Record<Etapa, string> = {
-  entrada: "Entrada",
-  adaptacao: "Adaptação",
-  redacao: "Redação",
-  revisao_copy: "Revisão de marca (copy)",
-  aprovacao_copy: "Aprovação da copy",
-  design: "Design",
-  revisao_arte: "Revisão de marca (arte)",
-  aprovacao_arte: "Aprovação da arte",
-  pronta: "Pronta",
-};
+export {
+  ETAPAS,
+  TRILHAS,
+  ROTULO_TRILHA,
+  ROTULO_ETAPA,
+  type Etapa,
+  type Trilha,
+} from "./etapas";
 
 // Quem faz cada etapa, pelo nome do agente do desenho (número entre parênteses).
 export function quemFaz(etapa: Etapa, trilha: Trilha): string {
@@ -105,10 +85,10 @@ export function acoesDaEtapa(etapa: Etapa): AcaoEtapa[] {
 }
 
 function ehEtapa(v: unknown): v is Etapa {
-  return typeof v === "string" && (ETAPAS as readonly string[]).includes(v);
+  return typeof v === "string" && (_ETAPAS as readonly string[]).includes(v);
 }
 function ehTrilha(v: unknown): v is Trilha {
-  return typeof v === "string" && (TRILHAS as readonly string[]).includes(v);
+  return typeof v === "string" && (_TRILHAS as readonly string[]).includes(v);
 }
 
 async function papelNaMarca(brandId: string): Promise<string | null> {
@@ -237,59 +217,6 @@ export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
   publicado: "publicacao",
   falhou: "publicacao",
 };
-
-// ---------------------------------------------------------------------------
-// Prazo por etapa, em horas. É o relógio que o quadro mostra: quanto tempo a
-// demanda ainda tem naquela etapa antes de virar atraso.
-//
-// Os números são um ponto de partida, não uma medição: ninguém rodou a operação
-// tempo suficiente para ter média real. As etapas de agente (adaptação, revisão)
-// são curtas porque são automáticas; as de gente (aprovação) são mais longas
-// porque dependem de alguém abrir a tela. Ajuste conforme a operação andar.
-// ---------------------------------------------------------------------------
-export const PRAZO_ETAPA_H: Record<Etapa, number> = {
-  entrada: 24,
-  adaptacao: 6,
-  redacao: 12,
-  revisao_copy: 4,
-  aprovacao_copy: 8,
-  design: 12,
-  revisao_arte: 4,
-  aprovacao_arte: 8,
-  pronta: 24,
-};
-
-export type EstadoPrazo = "no_prazo" | "atencao" | "estourado";
-
-export type Prazo = {
-  limiteISO: string;
-  estado: EstadoPrazo;
-  /** horas de prazo total da etapa, para a tela explicar o número */
-  totalH: number;
-};
-
-/**
- * Quando esta demanda estoura o prazo da etapa, e como ela está agora.
- *
- * Devolve o INSTANTE LIMITE em ISO, não o tempo restante: quem renderiza a
- * contagem é o cliente, com o relógio dele. Mandar "faltam 3h" calculado no
- * servidor dessincroniza na hora e ainda quebra a hidratação.
- *
- * `atencao` começa no último quarto do prazo — perto o bastante para agir,
- * longe o bastante para não virar ruído.
- */
-export function prazoDe(etapa: Etapa, etapaDesde: string | null | undefined, agora = new Date()): Prazo | null {
-  const totalH = PRAZO_ETAPA_H[etapa];
-  if (!totalH || !etapaDesde) return null;
-  const inicio = new Date(etapaDesde).getTime();
-  if (Number.isNaN(inicio)) return null;
-
-  const limite = inicio + totalH * 3600_000;
-  const restante = limite - agora.getTime();
-  const estado: EstadoPrazo = restante <= 0 ? "estourado" : restante <= totalH * 3600_000 * 0.25 ? "atencao" : "no_prazo";
-
-  return { limiteISO: new Date(limite).toISOString(), estado, totalH };
-}
 
 /** só as etapas em que alguém de carne e osso precisa decidir */
 export function esperaHumano(etapa: Etapa): boolean {
