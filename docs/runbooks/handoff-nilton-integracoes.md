@@ -378,3 +378,31 @@ campos do contrato (`titulo`, `angulo`, `legenda`, `formato`, `imagem_prompt`,
 Detalhe de qualidade, não bloqueante: o modelo devolveu `hashtags:
 ["#Automação","@itbooster"]` — enfiou uma menção no array de hashtags. Se isso se
 repetir, vale apertar o prompt ou filtrar o que não começa com `#` antes de gravar.
+
+---
+
+## Apendice E - LinkedIn: redirect_uri nao registrado (06/12/2026)
+
+Clicar em "Conectar" no LinkedIn leva a pagina de erro do proprio LinkedIn:
+
+> The redirect_uri does not match the registered value
+
+Nao e bug do codigo. A rota `/api/connections/linkedin/start` monta o
+`redirect_uri` a partir de `LOGTO_BASE_URL`, que em producao vale
+`https://midiaplay.net`. O valor enviado e, portanto:
+
+```
+https://midiaplay.net/api/connections/linkedin/callback
+```
+
+Esse endereco **nao esta** na lista de URLs autorizadas do app LinkedIn
+(client id `77e90q6100fyyr`), que hoje aponta para o n8n.
+
+**O que fazer** (LinkedIn Developers > o app > aba Auth > "Authorized
+redirect URLs for your app"): **ADICIONAR** a URL acima, sem remover a do
+n8n - as duas convivem, o LinkedIn aceita varias. Depois de salvar, o botao
+funciona sem mudanca nenhuma no codigo.
+
+Continua valendo o que o Apendice A ja dizia: **publicar** pela Pagina
+depende da Community Management API aprovada. Autorizar e publicar sao duas
+barreiras diferentes; esta aqui e so a primeira.
