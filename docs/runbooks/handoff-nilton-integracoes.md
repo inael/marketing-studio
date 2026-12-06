@@ -226,3 +226,64 @@ configuração.
 
 Enquanto 4 e 5 não voltam, o caminho que publica hoje é o System User token da seção 4,
 na conta piloto.
+
+---
+
+# Apêndice — estado verificado das chaves (06/12/2026)
+
+Testei cada credencial **contra a API de verdade**, não só conferi se existe.
+Banco consultado: `supabase.toolpad.cloud:5432/marketing_studio` (sem SSL —
+`ssl: "require"` é recusado pelo servidor; use `ssl: false`).
+
+| Serviço | Estado | Evidência |
+|---|---|---|
+| **Instagram (marca `itbooster`)** | Funciona | Graph v21.0 → 200, `@itboosterglobal`, 423 seguidores. Container de mídia criado e `status_code: FINISHED` |
+| Instagram (outras 7 marcas) | Sem credencial | `ig_user_id`/`ig_token` nulos no banco e sem `META_<SLUG>_*` no Vercel |
+| **ElevenLabs** | Funciona | `/v1/user/subscription` → 200, tier `creator`, 2.274/363.000 caracteres usados |
+| **Logto** | Funciona | `auth.midiaplay.net` e `auth.itbooster.com.br` → ambos 200 no OIDC discovery |
+| R2 | Serve as artes | HEAD numa arte publicada → 200 `image/png`, 1,4 MB |
+| Twitter scraper | No ar | HTTP 404 na raiz (serviço responde, a rota `/` não existe) |
+| **Higgsfield** | **Sem saldo** | Credencial aceita (`/estimate` → 200), mas geração → `403 not_enough_credits` |
+| **LLM principal (usetokia)** | **401** | "Esta API key não pertence a nenhuma conta Tokia" |
+| **LLM reserva (litellm)** | **401** | "Key is blocked. Update via /key/unblock if you're admin" |
+| LinkedIn | Não conectado | Nenhuma marca com `linkedin_token`; app aponta o callback para o n8n |
+
+## Os dois provedores de texto estão fora ao mesmo tempo
+
+`getAiConfig` usa `usetokia` como principal e `litellm` como reserva
+(`src/server/settings.ts:28-50`). As duas chaves estão em `app_settings`, **não**
+em variável de ambiente, e as duas devolvem 401. Consequência: gerar legenda ou
+sugestão nova falha hoje, sem fallback.
+
+A chave do LiteLLM no banco **não é** a `LITELLM_MASTER_KEY` do vault — é outra,
+e está bloqueada no proxy. Duas saídas: desbloquear (`/key/unblock`, precisa ser
+admin do LiteLLM) ou trocar por uma key válida na tela Config.
+
+## O token que publica veio do app de desenvolvimento
+
+`debug_token` no `META_ITBOOSTER_ACCESS_TOKEN`: tipo `PAGE`, `app_id`
+**`27036330539386045`**, expiração **NUNCA**, e carrega `instagram_content_publish`
+entre ~50 escopos. Ou seja: o app que eu havia marcado como "não use" no runbook é
+justamente o que funciona. O runbook foi corrigido.
+
+Isso também responde a dúvida do App Review: para a conta própria da Business
+Manager, as permissões de Instagram **já estão valendo**. O App Review continua
+necessário para publicar em conta de cliente, não para o piloto.
+
+## Limpeza executada
+
+789 rascunhos sem arte, criados antes de outubro/2026, receberam `deleted_at`
+(soft-delete, o mesmo que o botão de excluir do app faz — reversível com
+`update posts set deleted_at=null`). De 801 rascunhos para 12.
+
+Nenhum post com arte foi tocado. Restam 11 rascunhos com arte e 1 sem.
+
+## Modelo de imagem trocado
+
+`app_settings.higgsfield_model` estava `higgsfield-ai/soul/standard`
+(3,000 créditos / US$ 0,188 por imagem). Passou para
+`higgsfield-ai/soul/v2/standard` (0,090 créditos / US$ 0,006): **33x mais barato**,
+mesmo payload. Custos conferidos no `/estimate`, que é gratuito.
+
+O valor estava gravado no banco, então sobrepunha o `DEFAULT_IMAGE_MODEL` do
+código. Vale saber ao mexer em `src/lib/models.ts`: o banco vence.
