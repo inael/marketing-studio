@@ -1,45 +1,114 @@
 import Link from "next/link";
-import { PageHeader, btnPrimary, btnGhost } from "@/components/ui";
+import { levantarPendencias } from "@/server/pendencias";
+import { PageHeader } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-// M50: primeiro uso em cinco passos. Um passo por vez, com barra de progresso e opcao de pular.
-const PASSOS = [
-  { t: "Cadastre sua marca", d: "Nome, cor e tom de voz. É o que a IA usa para escrever.", acao: "Abrir marcas", href: "/marcas" },
-  { t: "Conecte o Instagram", d: "Entre com a conta do Facebook e vincule a página.", acao: "Conectar", href: "/marcas" },
-  { t: "Escreva o primeiro post", d: "Comece com um tema da marca. Você revisa antes de agendar.", acao: "Criar post", href: "/criar" },
-  { t: "Aprove o que vai ao ar", d: "Na fila de aprovação, cada post sai com um toque.", acao: "Ver aprovação", href: "/aprovacao" },
-  { t: "Agende", d: "Escolha o horário da marca e deixe o resto com o calendário.", acao: "Abrir agenda", href: "/calendario" },
-];
-
-export default async function ComecarPage({ searchParams }: { searchParams: Promise<{ passo?: string }> }) {
-  const { passo } = await searchParams;
-  const atual = Math.min(PASSOS.length, Math.max(1, Number(passo) || 1));
-  const p = PASSOS[atual - 1];
-  const proximo = atual < PASSOS.length ? `/comecar?passo=${atual + 1}` : "/dashboard";
+export default async function ComecarPage() {
+  const { passos, feitos, total, essenciaisPendentes } = await levantarPendencias();
+  const pct = Math.round((feitos / total) * 100);
+  // a fila: pendentes primeiro, essenciais na frente; o que já está pronto desce
+  const ordem = [...passos].sort((a, b) => {
+    if (a.feito !== b.feito) return a.feito ? 1 : -1;
+    if (a.essencial !== b.essencial) return a.essencial ? -1 : 1;
+    return 0;
+  });
+  const proximo = ordem.find((p) => !p.feito) ?? null;
 
   return (
     <>
-      <PageHeader title="Primeiro uso" subtitle={`Passo ${atual} de ${PASSOS.length}`} />
-      <div className="mb-6 h-1.5 max-w-xl overflow-hidden rounded bg-panel2">
-        <div className="h-full bg-info/70" style={{ width: `${(atual / PASSOS.length) * 100}%` }} />
+      <PageHeader
+        title="Primeiros passos"
+        subtitle="O que ainda falta para o estúdio publicar sozinho, na ordem em que trava o trabalho."
+      />
+
+      <div className="mb-8 rounded-xl border border-line bg-panel p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="font-display text-2xl font-semibold text-ink">
+            {feitos}
+            <span className="text-base text-faint"> de {total} prontos</span>
+          </span>
+          {essenciaisPendentes > 0 ? (
+            <span className="rounded-md border border-warn/40 bg-warn/10 px-2 py-1 text-xs font-medium text-warn">
+              {essenciaisPendentes} {essenciaisPendentes === 1 ? "item essencial pendente" : "itens essenciais pendentes"}
+            </span>
+          ) : (
+            <span className="rounded-md border border-ok/40 bg-ok/10 px-2 py-1 text-xs font-medium text-ok">
+              o essencial está pronto
+            </span>
+          )}
+        </div>
+        <div
+          role="progressbar"
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label="Configuração concluída"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-panel2"
+        >
+          <div
+            className={`h-full rounded-full ${essenciaisPendentes > 0 ? "bg-warn" : "bg-ok"}`}
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        {proximo && (
+          <p className="mt-3 text-xs text-dim">
+            Próximo: <span className="font-medium text-ink">{proximo.titulo}</span>. {proximo.porque}
+          </p>
+        )}
       </div>
-      <section className="max-w-xl rounded-lg border border-line bg-panel p-6">
-        <h2 className="text-base font-semibold text-ink">{p.t}</h2>
-        <p className="mt-2 text-sm text-dim">{p.d}</p>
-        <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-          <Link href={p.href} className={`${btnPrimary} min-h-12 justify-center`}>
-            {p.acao}
-          </Link>
-          <Link href={proximo} className={`${btnGhost} min-h-12 justify-center`}>
-            {atual < PASSOS.length ? "Continuar" : "Concluir"}
-          </Link>
-        </div>
-        <div className="mt-4 flex justify-between text-xs text-faint">
-          {atual > 1 ? <Link href={`/comecar?passo=${atual - 1}`} className="hover:text-dim">← Voltar</Link> : <span />}
-          <Link href="/dashboard" className="hover:text-dim">Pular o roteiro</Link>
-        </div>
-      </section>
+
+      <ol className="space-y-3">
+        {ordem.map((p, i) => (
+          <li
+            key={p.chave}
+            className={`flex flex-wrap items-start gap-4 rounded-xl border p-4 ${
+              p.feito ? "border-line bg-panel/50" : p.essencial ? "border-warn/40 bg-panel" : "border-line bg-panel"
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${
+                p.feito ? "bg-ok/15 text-ok" : p.essencial ? "bg-warn text-canvas" : "bg-panel2 text-dim"
+              }`}
+            >
+              {p.feito ? (
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="m5 12.5 4 4 10-10" />
+                </svg>
+              ) : (
+                i + 1
+              )}
+            </span>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className={`text-sm font-semibold ${p.feito ? "text-dim" : "text-ink"}`}>{p.titulo}</span>
+                {!p.feito && p.essencial && (
+                  <span className="rounded bg-warn/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn">
+                    essencial
+                  </span>
+                )}
+                {p.feito && <span className="text-[11px] text-ok">pronto</span>}
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-faint">{p.porque}</p>
+              {!p.feito && p.detalhe && <p className="mt-1 text-xs text-dim">Falta: {p.detalhe}</p>}
+            </div>
+
+            {!p.feito && (
+              <Link
+                href={p.href}
+                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
+              >
+                {p.acao}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
+              </Link>
+            )}
+          </li>
+        ))}
+      </ol>
     </>
   );
 }

@@ -85,6 +85,7 @@ const GRUPOS: GrupoMenu[] = [
     { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
   ] },
   { titulo: "Gestão", itens: [
+    { href: "/comecar", label: "Primeiros passos", icone: "aprovar", desc: "o que falta configurar" },
     { href: "/marcas", label: "Marcas", icone: "marcas", desc: "identidade e horários" },
     { href: "/contas", label: "Contas", icone: "contas", desc: "conexão com as redes" },
     { href: "/time", label: "Time", icone: "time", desc: "pessoas e funções" },
