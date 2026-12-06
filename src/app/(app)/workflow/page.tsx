@@ -19,7 +19,7 @@ import {
   type Trilha,
   ETAPAS,
 } from "@/server/workflow";
-import { getCiclo } from "@/server/settings";
+import { getCiclo, getSettings } from "@/server/settings";
 import { horaLocal, marcosDaJanela, prazoNaJanela } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
 import { resolverCiclo } from "@/server/ciclo";
@@ -50,6 +50,41 @@ function trilhaValida(v: string | undefined): Trilha | null {
   return (TRILHAS as readonly string[]).includes(v ?? "") ? (v as Trilha) : null;
 }
 
+/**
+ * Uma linha que diga do que se trata, custe o que custar.
+ *
+ * O assunto do analista manda. Sem ele, a primeira frase com conteúdo da
+ * legenda — `split("
+")[0]` sozinho devolvia string vazia quando a legenda
+ * começava com quebra ou espaço, e era por isso que alguns cards apareciam
+ * com um vão em branco no lugar do título.
+ */
+function resumoDe(assunto: string | null | undefined, legenda: string): { resumo: string; temAssunto: boolean } {
+  const a = (assunto ?? "").trim();
+  if (a) return { resumo: a, temAssunto: true };
+  const limpa = (legenda ?? "").replace(/\s+/g, " ").trim();
+  if (!limpa) return { resumo: "(sem texto ainda)", temAssunto: false };
+  const fim = limpa.search(/[.!?](\s|$)/);
+  const frase = fim > 20 ? limpa.slice(0, fim + 1) : limpa;
+  return { resumo: frase.length > 120 ? `${frase.slice(0, 117)}…` : frase, temAssunto: false };
+}
+
+/**
+ * Quando o gestor por IA assume a decisão.
+ *
+ * O cron do autopilot roda 0 12 * * * (UTC), ou seja 09:00 em São Paulo. O
+ * valor vive no vercel.json e aqui; se um dia mudar lá, muda aqui também —
+ * preferi a constante explícita a fingir uma precisão que não temos.
+ */
+const HORA_GESTOR_UTC = 12;
+function proximoGestor(agora: Date): Date {
+  const alvo = new Date(
+    Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), HORA_GESTOR_UTC, 0, 0)
+  );
+  if (alvo.getTime() <= agora.getTime()) alvo.setUTCDate(alvo.getUTCDate() + 1);
+  return alvo;
+}
+
 function depValido(v: string | undefined): Departamento | null {
   return DEPARTAMENTOS.some((d) => d.key === v) ? (v as Departamento) : null;
 }
@@ -66,12 +101,20 @@ export default async function WorkflowPage({
   const trilhaSel = trilhaValida(trilhaParam);
   const depSel = depValido(depParam);
   const agora = new Date();
-  const [posts, marcas, ciclo, avulsos] = await Promise.all([
+  const [posts, marcas, ciclo, avulsos, settings] = await Promise.all([
     listPosts(),
     listAllBrands(),
     getCiclo(),
     ciclosAvulsosRecentes(agora),
+    getSettings(),
   ]);
+  const gestorLigado = settings.automacao_gestor === "on";
+  const alvoGestor = proximoGestor(agora);
+  const gestorIA = {
+    ligado: gestorLigado,
+    alvoISO: gestorLigado ? alvoGestor.toISOString() : null,
+    hora: horaLocal(alvoGestor, ciclo.timezone),
+  };
   // o relógio que vale agora: avulso em andamento ganha do horário agendado
   const resolucao = resolverCiclo(ciclo, avulsos, agora);
   const janela = resolucao?.janela ?? null;
@@ -113,7 +156,6 @@ export default async function WorkflowPage({
     const prazo = emRascunho && janela ? prazoNaJanela(etapa, ciclo, janela, agora) : null;
     const card: CardWorkflow = {
       id: p.id,
-      titulo: (p.legenda || "(sem legenda)").split("\n")[0],
       marca: marcaDoPost ? { nome: marcaDoPost.nome, cor: marcaDoPost.cor_principal } : null,
       arte: p.media?.[0] ?? null,
       data: coluna === "agendado" && p.scheduled_at ? p.scheduled_at : p.updated_at,
@@ -127,7 +169,11 @@ export default async function WorkflowPage({
       prazo,
       esperaHumano: emRascunho && esperaHumano(etapa),
       prazoHora: prazo ? horaLocal(prazo.limiteISO, ciclo.timezone) : "",
-      assunto: p.assunto ?? null,
+      ...resumoDe(p.assunto, p.legenda),
+      legenda: p.legenda ?? "",
+      imagemPrompt: p.imagem_prompt ?? null,
+      analista: p.analista ?? null,
+      gestorIA,
       justificativa: p.justificativa ?? null,
       fonte: p.fonte_label || p.fonte_url ? { label: p.fonte_label, url: p.fonte_url } : null,
       aprovacao: p.aprovado_por && p.aprovado_em

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { Regressivo } from "@/components/relogio-ciclo";
 import { moverEtapaAction } from "@/app/(app)/workflow/actions";
 import { fmtDate } from "@/lib/ui";
 import type { AcaoEtapa } from "@/server/workflow";
@@ -8,7 +9,6 @@ import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
 
 export type CardWorkflow = {
   id: string;
-  titulo: string;
   marca: { nome: string; cor: string } | null;
   arte: string | null;
   data: string;
@@ -23,8 +23,16 @@ export type CardWorkflow = {
   esperaHumano: boolean;
   /** "08:42" — o limite desta etapa no fuso do ciclo */
   prazoHora: string;
-  /** o assunto da pauta, quando o analista deixou um */
-  assunto: string | null;
+  /** uma linha que diz do que se trata: assunto do analista ou a 1a frase */
+  resumo: string;
+  /** true quando o resumo veio do assunto escrito pelo analista */
+  temAssunto: boolean;
+  /** a legenda inteira, para o detalhe */
+  legenda: string;
+  imagemPrompt: string | null;
+  analista: string | null;
+  /** quando o gestor por IA decide sozinho, se estiver ligado */
+  gestorIA: { ligado: boolean; alvoISO: string | null; hora: string } | null;
   /** a defesa: por que este assunto, para esta marca, agora */
   justificativa: string | null;
   /** de onde veio o sinal que originou a pauta */
@@ -132,6 +140,7 @@ const btn =
 export function WorkflowCard({ card }: { card: CardWorkflow }) {
   const [pendente, startTransition] = useTransition();
   const [devolvendo, setDevolvendo] = useState(false);
+  const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
 
@@ -154,14 +163,55 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
   return (
     <li className="rounded-lg border border-line bg-canvas p-3">
-      {card.assunto ? (
-        <>
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Pauta</p>
-          <p className="mt-0.5 line-clamp-2 text-sm font-semibold leading-snug text-ink">{card.assunto}</p>
-          <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-dim">{card.titulo}</p>
-        </>
-      ) : (
-        <p className="line-clamp-2 text-sm font-semibold leading-snug text-ink">{card.titulo}</p>
+      {/* O resumo nunca fica vazio: assunto do analista quando existe, senão a
+          primeira frase da legenda. O card antes abria com uma foto e nada
+          escrito, e não dava para decidir sem adivinhar o conteúdo. */}
+      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">
+        {card.temAssunto ? "Pauta" : "Resumo"}
+      </p>
+      <p className="mt-0.5 text-sm font-semibold leading-snug text-ink">{card.resumo}</p>
+
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-faint transition-colors hover:text-dim"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          aria-hidden
+          className={`h-3 w-3 transition-transform ${aberto ? "rotate-90" : ""}`}
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="m9 6 6 6-6 6" />
+        </svg>
+        {aberto ? "esconder detalhes" : "ver detalhes"}
+      </button>
+
+      {aberto && (
+        <div className="mt-2 space-y-2 rounded-md border border-line bg-panel2/60 p-2.5">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Legenda</p>
+            <p className="mt-0.5 whitespace-pre-wrap text-[11px] leading-relaxed text-dim">
+              {card.legenda || "(ainda sem legenda escrita)"}
+            </p>
+          </div>
+          {card.imagemPrompt && (
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Como a arte foi pedida</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-faint">{card.imagemPrompt}</p>
+            </div>
+          )}
+          {card.analista && (
+            <p className="text-[11px] text-faint">
+              Escrito por <span className="text-dim">{card.analista}</span>
+            </p>
+          )}
+        </div>
       )}
 
       {/* O selo fica no alto: quem olha o quadro quer saber antes de tudo se
@@ -191,6 +241,38 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
         )}
         {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} hora={card.prazoHora} />}
       </div>
+
+      {/* Quem decide, se ninguém decidir. Nas duas etapas de aprovação o card
+          tem dois relógios diferentes e misturá-los confunde: o prazo da etapa
+          é a meta do ciclo; este aqui é a hora em que o gestor por IA assume a
+          decisão. Quando a automação está desligada, dizer isso vale mais que
+          esconder: significa que o card fica parado até alguém clicar. */}
+      {card.esperaHumano && card.gestorIA && (
+        <p
+          className={`mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${
+            card.gestorIA.ligado ? "border-info/40 bg-info/10 text-info" : "border-line bg-panel2 text-faint"
+          }`}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3 shrink-0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          {card.gestorIA.ligado && card.gestorIA.alvoISO ? (
+            <>
+              Gestor por IA decide em{" "}
+              <Regressivo
+                alvoISO={card.gestorIA.alvoISO}
+                rotuloFixo={card.gestorIA.hora}
+                sufixoAtraso="de atraso"
+                className="font-semibold tabular-nums"
+              />
+              <span className="text-info/70">· {card.gestorIA.hora}</span>
+            </>
+          ) : (
+            <>Gestor por IA desligado: só sai com aprovação de alguém</>
+          )}
+        </p>
+      )}
 
       {/* A defesa é o que o gerente lê para aprovar ou devolver. Sem ela o card
           era uma foto e um prazo, e a decisão virava chute. */}
