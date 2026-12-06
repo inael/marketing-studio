@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
-import { BrandDot } from "@/components/ui";
+import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { WorkflowCard, type CardWorkflow } from "@/components/workflow-card";
 import {
   acoesDaEtapa,
@@ -55,6 +55,9 @@ export default async function WorkflowPage({
   searchParams: Promise<{ marca?: string; trilha?: string; dep?: string }>;
 }) {
   const { marca, trilha: trilhaParam, dep: depParam } = await searchParams;
+  // o seletor do cabeçalho guarda a marca num cookie; ?marca= ainda vale para
+  // quem chegar por um link antigo
+  const marcaDoCookie = await getMarcaAtivaSlug();
   const trilhaSel = trilhaValida(trilhaParam);
   const depSel = depValido(depParam);
   const agora = new Date();
@@ -70,7 +73,7 @@ export default async function WorkflowPage({
   const limiteEtapa = janela ? marcosDaJanela(ciclo, janela) : null;
   const avulsoEmCurso = avulsos.find((c) => agora >= c.inicio && agora <= c.fim) ?? null;
   const ativas = marcas.filter((m) => m.ativo);
-  const marcaSel = ativas.find((m) => m.slug === marca) ?? null;
+  const marcaSel = ativas.find((m) => m.slug === (marca ?? marcaDoCookie)) ?? null;
   const porId = new Map(marcas.map((m) => [m.id, m]));
 
   const url = (slug: string | null, t: Trilha | null, d: Departamento | null = depSel) => {
@@ -177,24 +180,9 @@ export default async function WorkflowPage({
       </header>
 
       <div className="space-y-2">
-        {ativas.length > 1 && (
-          <nav aria-label="Filtrar por marca" className="flex flex-wrap gap-1.5">
-            <Link href={url(null, trilhaSel)} aria-current={marcaSel ? undefined : "page"} className={`rounded-full border px-3 py-1 text-xs ${marcaSel ? "border-line text-dim hover:text-ink" : "border-ink bg-ink text-canvas"}`}>
-              Todas as marcas
-            </Link>
-            {ativas.map((m) => (
-              <Link
-                key={m.slug}
-                href={url(m.slug, trilhaSel)}
-                aria-current={marcaSel?.slug === m.slug ? "page" : undefined}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${marcaSel?.slug === m.slug ? "border-ink bg-ink text-canvas" : "border-line text-dim hover:text-ink"}`}
-              >
-                <BrandDot color={m.cor_principal} size={7} />
-                {m.nome}
-              </Link>
-            ))}
-          </nav>
-        )}
+        {/* a escolha de marca mora no seletor do cabeçalho, que vale no painel
+            inteiro; repetir a lista aqui era um segundo controle para o mesmo
+            estado, e os dois discordavam quando um era usado e o outro não. */}
         <nav aria-label="Filtrar por trilha" className="flex flex-wrap gap-1.5">
           <Link href={url(marcaSel?.slug ?? null, null)} aria-current={trilhaSel ? undefined : "page"} className={`rounded-full border px-3 py-1 text-xs ${trilhaSel ? "border-line text-dim hover:text-ink" : "border-ink bg-ink text-canvas"}`}>
             Todas as trilhas

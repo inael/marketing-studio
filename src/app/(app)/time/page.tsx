@@ -2,6 +2,7 @@ import Link from "next/link";
 import { listPersonas, type Persona } from "@/server/personas";
 import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
+import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { PageHeader } from "@/components/ui";
 import { Escritorio, type Sala } from "@/components/escritorio";
 import { colunaDe, DEPARTAMENTOS, DEPARTAMENTO_DA_COLUNA, type Departamento, type Etapa } from "@/server/workflow";
@@ -74,6 +75,8 @@ function Node({ p, marcas, carga, postsMes }: { p: Persona; marcas: string[]; ca
 
 export default async function TimePage({ searchParams }: { searchParams: Promise<{ marca?: string }> }) {
   const { marca } = await searchParams;
+  // marca do seletor do cabeçalho; ?marca= ainda funciona em link antigo
+  const marcaDoCookie = await getMarcaAtivaSlug();
   const [personas, posts, brands] = await Promise.all([listPersonas(), listPosts(), listAllBrands()]);
   const agora = new Date();
   // M23: carga da semana: posts agendados nos proximos 7 dias por analista
@@ -97,7 +100,8 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
     marcasDe.set(p.analista, lista);
   }
   // D36: filtro por marca; so as personas que atendem aquela marca
-  const marcaSel = marca ? brands.find((b) => b.slug === marca) : undefined;
+  const slugMarca = marca ?? marcaDoCookie;
+  const marcaSel = slugMarca ? brands.find((b) => b.slug === slugMarca) : undefined;
   const visiveis = (p: Persona) => !marcaSel || (marcasDe.get(p.nome) ?? []).includes(marcaSel.nome);
   const gestores = personas.filter((p) => p.papel === "gestor" && visiveis(p));
   const analistas = personas.filter((p) => p.papel === "analista" && visiveis(p));
@@ -176,20 +180,6 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
           </li>
         ))}
       </ol>
-
-      {/* D36: filtro por marca: so as personas que atendem a marca escolhida */}
-      <div className="mb-8">
-        <div className="mb-2 text-center text-[11px] font-bold uppercase tracking-[0.16em] text-faint">Filtrar por marca</div>
-      <div className="flex flex-wrap justify-center gap-1.5 rounded-xl border border-line bg-panel p-1.5 text-xs">
-        <a href="/time" className={`inline-flex min-h-10 items-center rounded-lg px-3.5 text-sm transition-colors ${!marcaSel ? "bg-panel2 text-ink shadow-sm" : "text-dim hover:text-ink"}`}>Todas</a>
-        {brands.map((b) => (
-          <a key={b.id} href={`/time?marca=${b.slug}`} className={`inline-flex min-h-10 items-center rounded-lg px-3.5 text-sm transition-colors ${marcaSel?.id === b.id ? "bg-panel2 text-ink shadow-sm" : "text-dim hover:text-ink"}`}>
-            <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full" style={{ background: b.cor_principal }} />
-            {b.nome}
-          </a>
-        ))}
-      </div>
-      </div>
 
       {/* D38: clicar numa pessoa leva aos posts dela */}
       <div className="mb-10">

@@ -71,10 +71,7 @@ export default async function BibliotecaPage({
       />
 
       {erro && <p className="mb-3 rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad">{erro}</p>}
-      <div className="mb-4 flex flex-wrap gap-2 rounded-xl border border-line bg-panel p-3">
-        {chip("Todas as marcas", !brandSlug, q({ brand: undefined }))}
-        {brands.map((b) => chip(b.nome, brandSlug === b.slug, q({ brand: b.slug }), b.cor_principal))}
-      </div>
+      {/* marca: seletor do cabeçalho (já é o que esta tela lê por cookie) */}
       <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel p-3 text-xs">
         <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-faint">Tipo</span>
         {chip("Todos", !tipo, q({ tipo: undefined }), undefined, "tipo")}
