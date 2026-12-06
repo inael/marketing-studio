@@ -274,6 +274,40 @@ export function prazoNaJanela(
   return { limiteISO: fim.toISOString(), fimISO: janela.fim.toISOString(), estado, fatiaMin: fatiaMs / 60_000 };
 }
 
+/**
+ * Prazo DO CARD: conta a partir do momento em que ele entrou na etapa.
+ *
+ * É outro modelo de tempo, não um ajuste do anterior. `prazoNaJanela` fatia o
+ * ciclo em horários fixos: a Redação fecha às 08:20 para todo mundo, e um card
+ * que chegou às 08:19 já nasce atrasado. Aqui cada card tem o mesmo tanto de
+ * minutos a partir da sua própria chegada, que é como a operação pensa o
+ * trabalho ("esse post tem 10 minutos na redação") e é o que permite decidir
+ * sozinho quando o tempo dele acabar, e não quando o relógio do dia bater.
+ *
+ * Sem `etapaDesde` (post que nunca se moveu) não há de quando contar: devolve
+ * null em vez de inventar um começo.
+ */
+export function prazoDoCard(
+  etapa: Etapa,
+  etapaDesde: Date | string | null | undefined,
+  cfg: CicloConfig,
+  agora = new Date()
+): PrazoCiclo | null {
+  if (!cfg.ativo || !etapaDesde) return null;
+  const minutos = cfg.minutosPorEtapa[etapa] ?? 0;
+  if (minutos <= 0) return null;
+
+  const inicio = new Date(etapaDesde);
+  if (Number.isNaN(inicio.getTime())) return null;
+  const fim = new Date(inicio.getTime() + minutos * 60_000);
+
+  const restante = fim.getTime() - agora.getTime();
+  const estado: EstadoPrazo =
+    restante <= 0 ? "estourado" : restante <= minutos * 60_000 * 0.25 ? "atencao" : "no_prazo";
+
+  return { limiteISO: fim.toISOString(), fimISO: fim.toISOString(), estado, fatiaMin: minutos };
+}
+
 /** "08:42" no fuso do ciclo, para rótulo de tela */
 export function horaLocal(d: Date | string, timezone: string): string {
   return new Intl.DateTimeFormat("pt-BR", { timeZone: timezone, hour: "2-digit", minute: "2-digit", hour12: false })

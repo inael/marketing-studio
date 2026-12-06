@@ -31,8 +31,8 @@ export type CardWorkflow = {
   legenda: string;
   imagemPrompt: string | null;
   analista: string | null;
-  /** quando o gestor por IA decide sozinho, se estiver ligado */
-  gestorIA: { ligado: boolean; alvoISO: string | null; hora: string } | null;
+  /** o gestor por IA decide sozinho quando o tempo do card acabar? */
+  autoAprovar: boolean;
   /** a defesa: por que este assunto, para esta marca, agora */
   justificativa: string | null;
   /** de onde veio o sinal que originou a pauta */
@@ -118,6 +118,17 @@ function Prazo({ prazo, esperaHumano, hora }: { prazo: PrazoCiclo; esperaHumano:
  * o destino e o departamento, e o verbo deixa claro que é avanço de trabalho,
  * não decisão de aprovação (essa tem botão próprio, Aprovar / Devolver).
  */
+/** para onde o card volta ao ser reprovado, por etapa */
+const DESTINO_DEVOLVER: Record<string, string> = {
+  adaptacao: "Entrada",
+  redacao: "Adaptação",
+  revisao_copy: "Redação",
+  aprovacao_copy: "Redação",
+  design: "Redação",
+  revisao_arte: "Design",
+  aprovacao_arte: "Design",
+};
+
 const DESTINO_AVANCAR: Record<string, { etapa: string; dep: string }> = {
   entrada: { etapa: "Adaptação", dep: "Pauta" },
   adaptacao: { etapa: "Redação", dep: "Criação" },
@@ -247,29 +258,33 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
           é a meta do ciclo; este aqui é a hora em que o gestor por IA assume a
           decisão. Quando a automação está desligada, dizer isso vale mais que
           esconder: significa que o card fica parado até alguém clicar. */}
-      {card.esperaHumano && card.gestorIA && (
+      {/* O relógio do card. Cada etapa dá X minutos contados da CHEGADA deste
+          post nela; vencido o tempo, o gestor por IA decide no lugar de quem
+          não decidiu. Com a chave desligada o card só fica marcado como
+          atrasado, e é isso que o texto diz: esconder faria parecer que algo
+          vai acontecer sozinho quando nada vai. */}
+      {card.prazo && (
         <p
           className={`mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${
-            card.gestorIA.ligado ? "border-info/40 bg-info/10 text-info" : "border-line bg-panel2 text-faint"
+            card.autoAprovar ? "border-info/40 bg-info/10 text-info" : "border-line bg-panel2 text-faint"
           }`}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3 shrink-0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v5l3 2" />
           </svg>
-          {card.gestorIA.ligado && card.gestorIA.alvoISO ? (
+          {card.autoAprovar ? (
             <>
-              Gestor por IA decide em{" "}
+              Gestor por IA assume em{" "}
               <Regressivo
-                alvoISO={card.gestorIA.alvoISO}
-                rotuloFixo={card.gestorIA.hora}
-                sufixoAtraso="de atraso"
+                alvoISO={card.prazo.limiteISO}
+                rotuloFixo={`${Math.round(card.prazo.fatiaMin)} min`}
+                sufixoAtraso="além do tempo, decide na próxima varredura"
                 className="font-semibold tabular-nums"
               />
-              <span className="text-info/70">· {card.gestorIA.hora}</span>
             </>
           ) : (
-            <>Gestor por IA desligado: só sai com aprovação de alguém</>
+            <>Gestor por IA desligado: o card espera uma pessoa decidir</>
           )}
         </p>
       )}
@@ -329,7 +344,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
               }
               className={`${btn} w-full gap-1.5 border border-line text-dim hover:border-line2 hover:text-ink`}
             >
-              <span>Concluir</span>
+              <span>Aprovar</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5 shrink-0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
@@ -342,7 +357,21 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
             </button>
           )}
 
-          {(temAprovar || temDevolver) && !devolvendo && (
+          {/* Reprovar fica ao lado de Aprovar em QUALQUER etapa que tenha uma
+              anterior: quem recebe trabalho torto precisa poder mandar de
+              volta com a orientação, não só o supervisor. */}
+          {temAvancar && temDevolver && !devolvendo && (
+            <button
+              type="button"
+              disabled={pendente}
+              onClick={() => setDevolvendo(true)}
+              className={`${btn} w-full border border-line text-faint hover:border-bad/50 hover:text-bad`}
+            >
+              Reprovar e devolver
+            </button>
+          )}
+
+          {(temAprovar || (temDevolver && !temAvancar)) && !devolvendo && (
             <div className="grid grid-cols-2 gap-2">
               {temAprovar ? (
                 <button
@@ -365,20 +394,25 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
                   title={`Volta o card para ${card.etapa.startsWith("aprovacao_copy") || card.etapa === "revisao_copy" ? "Redação" : "Design"}, com o motivo, para quem fez corrigir.`}
                   className={`${btn} border border-line text-dim hover:text-ink`}
                 >
-                  Devolver
+                  Reprovar
                 </button>
               )}
             </div>
           )}
 
           {temDevolver && devolvendo && (
-            <div className="space-y-2">
+            <div className="space-y-2 rounded-md border border-bad/30 bg-bad/5 p-2">
+              <p className="text-[11px] text-dim">
+                Escreva o que precisa mudar. O texto volta junto com o card para{" "}
+                <span className="font-medium text-ink">{DESTINO_DEVOLVER[card.etapa] ?? "a etapa anterior"}</span> e é
+                o que quem for refazer vai ler.
+              </p>
               <textarea
                 value={motivo}
                 onChange={(e) => setMotivo(e.target.value)}
-                rows={2}
-                placeholder="Motivo da devolução (obrigatório)"
-                aria-label="Motivo da devolução"
+                rows={3}
+                placeholder="Ex.: trocar o gancho, está genérico. Falar do prazo de implantação em vez de 'tecnologia de ponta'."
+                aria-label="Orientações para quem vai refazer"
                 className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-xs text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-line2"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -387,7 +421,8 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
                 </button>
                 <button
                   type="button"
-                  disabled={pendente || !motivo.trim()}
+                  disabled={pendente || motivo.trim().length < 5}
+                  title={motivo.trim().length < 5 ? "Escreva a orientação antes de devolver" : undefined}
                   onClick={() => executar("devolver", motivo)}
                   className={`${btn} bg-bad text-canvas`}
                 >

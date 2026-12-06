@@ -8,11 +8,16 @@ vi.mock("./permissoes", () => ({ auditar: vi.fn(), usuarioAtual: vi.fn() }));
 vi.mock("./post-estado", () => ({ transicionar: vi.fn() }));
 
 describe("workflow: ações por etapa", () => {
-  it("entrada, adaptação, redação e design só avançam", () => {
+  it("a entrada só avança: não existe etapa anterior para devolver", () => {
     expect(acoesDaEtapa("entrada")).toEqual(["avancar"]);
-    expect(acoesDaEtapa("adaptacao")).toEqual(["avancar"]);
-    expect(acoesDaEtapa("redacao")).toEqual(["avancar"]);
-    expect(acoesDaEtapa("design")).toEqual(["avancar"]);
+  });
+
+  it("nas demais etapas de produção também dá pra reprovar", () => {
+    // mudou de propósito: quem recebe trabalho torto precisa poder devolver
+    // com a orientação, e não só o supervisor nas etapas de aprovação
+    expect(acoesDaEtapa("adaptacao")).toEqual(["avancar", "devolver"]);
+    expect(acoesDaEtapa("redacao")).toEqual(["avancar", "devolver"]);
+    expect(acoesDaEtapa("design")).toEqual(["avancar", "devolver"]);
   });
 
   it("revisão de marca avança ou devolve", () => {

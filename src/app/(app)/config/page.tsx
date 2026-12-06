@@ -403,12 +403,30 @@ export default async function ConfigPage({
           </div>
 
           <div className="rounded-md border border-line p-4">
-            <p className="text-sm font-medium text-ink">Quanto tempo cada etapa tem</p>
+            <p className="text-sm font-medium text-ink">Quanto tempo cada post tem em cada etapa</p>
             <p className="mt-1 text-xs text-dim">
-              Os minutos são reescalados para caber na duração acima, então dá para esticar o ciclo
-              de 60 para 90 minutos sem remexer nas nove etapas. A coluna da direita mostra o
-              horário resultante no primeiro turno do dia; os outros turnos seguem a mesma divisão.
+              O relógio é de cada card e começa quando ELE chega na etapa: um post que entra na
+              redação às 08:19 tem os mesmos minutos que o que entrou às 08:00. Vencido o tempo e
+              sem ninguém ter decidido, o gestor por IA assume, se a chave abaixo estiver ligada.
+              A coluna da direita é só uma referência de como ficaria no turno das {ciclo.horarios[0] ?? "08:00"}.
             </p>
+
+            <label className="mt-3 flex items-start gap-2 rounded-md border border-line bg-panel2/60 p-3 text-xs text-dim">
+              <input
+                type="checkbox"
+                name="auto_aprovar_no_prazo"
+                defaultChecked={s.auto_aprovar_no_prazo === "on"}
+                className="mt-0.5 accent-ink"
+              />
+              <span>
+                <span className="font-medium text-ink">Gestor por IA assume quando o tempo do card acaba</span>
+                <br />
+                A varredura roda a cada 15 minutos, então a decisão sai em até 15 min depois do
+                prazo. Ele só aprova e avança, nunca reprova: devolver exige uma orientação escrita,
+                e um motivo inventado pela máquina não ajudaria ninguém a corrigir. Desligado, o card
+                fica parado e aparece atrasado no quadro.
+              </span>
+            </label>
             <ul className="mt-3 space-y-2">
               {ETAPAS.map((e) => (
                 <li key={e} className="flex items-center gap-3">

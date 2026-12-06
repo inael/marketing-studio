@@ -20,7 +20,7 @@ import {
   ETAPAS,
 } from "@/server/workflow";
 import { getCiclo, getSettings } from "@/server/settings";
-import { horaLocal, marcosDaJanela, prazoNaJanela } from "@/server/ciclo";
+import { horaLocal, marcosDaJanela, prazoDoCard } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
 import { resolverCiclo } from "@/server/ciclo";
 import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
@@ -69,22 +69,6 @@ function resumoDe(assunto: string | null | undefined, legenda: string): { resumo
   return { resumo: frase.length > 120 ? `${frase.slice(0, 117)}…` : frase, temAssunto: false };
 }
 
-/**
- * Quando o gestor por IA assume a decisão.
- *
- * O cron do autopilot roda 0 12 * * * (UTC), ou seja 09:00 em São Paulo. O
- * valor vive no vercel.json e aqui; se um dia mudar lá, muda aqui também —
- * preferi a constante explícita a fingir uma precisão que não temos.
- */
-const HORA_GESTOR_UTC = 12;
-function proximoGestor(agora: Date): Date {
-  const alvo = new Date(
-    Date.UTC(agora.getUTCFullYear(), agora.getUTCMonth(), agora.getUTCDate(), HORA_GESTOR_UTC, 0, 0)
-  );
-  if (alvo.getTime() <= agora.getTime()) alvo.setUTCDate(alvo.getUTCDate() + 1);
-  return alvo;
-}
-
 function depValido(v: string | undefined): Departamento | null {
   return DEPARTAMENTOS.some((d) => d.key === v) ? (v as Departamento) : null;
 }
@@ -108,13 +92,9 @@ export default async function WorkflowPage({
     ciclosAvulsosRecentes(agora),
     getSettings(),
   ]);
-  const gestorLigado = settings.automacao_gestor === "on";
-  const alvoGestor = proximoGestor(agora);
-  const gestorIA = {
-    ligado: gestorLigado,
-    alvoISO: gestorLigado ? alvoGestor.toISOString() : null,
-    hora: horaLocal(alvoGestor, ciclo.timezone),
-  };
+  // Decide sozinho quando o tempo DO CARD acaba (varredura a cada 15 min no
+  // cron), e não mais num horário fixo do dia.
+  const autoAprovar = settings.auto_aprovar_no_prazo === "on";
   // o relógio que vale agora: avulso em andamento ganha do horário agendado
   const resolucao = resolverCiclo(ciclo, avulsos, agora);
   const janela = resolucao?.janela ?? null;
@@ -153,7 +133,10 @@ export default async function WorkflowPage({
     const trilha = (trilhaValida(p.trilha) ?? "organico") as Trilha;
     // o relógio é o do ciclo do dia, igual para todos. Só corre enquanto a
     // demanda está em produção: depois de aprovada quem manda é o agendamento
-    const prazo = emRascunho && janela ? prazoNaJanela(etapa, ciclo, janela, agora) : null;
+    // O prazo é DO CARD: conta da chegada dele na etapa, não do relógio do
+    // dia. Um post que entrou na redação às 08:19 tem os mesmos 10 minutos que
+    // o que entrou às 08:00, em vez de nascer atrasado.
+    const prazo = emRascunho ? prazoDoCard(etapa, p.etapa_desde, ciclo, agora) : null;
     const card: CardWorkflow = {
       id: p.id,
       marca: marcaDoPost ? { nome: marcaDoPost.nome, cor: marcaDoPost.cor_principal } : null,
@@ -173,7 +156,7 @@ export default async function WorkflowPage({
       legenda: p.legenda ?? "",
       imagemPrompt: p.imagem_prompt ?? null,
       analista: p.analista ?? null,
-      gestorIA,
+      autoAprovar,
       justificativa: p.justificativa ?? null,
       fonte: p.fonte_label || p.fonte_url ? { label: p.fonte_label, url: p.fonte_url } : null,
       aprovacao: p.aprovado_por && p.aprovado_em

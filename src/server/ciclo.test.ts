@@ -6,6 +6,7 @@ import {
   janelasDoDia,
   marcosDaJanela,
   parseHorarios,
+  prazoDoCard,
   prazoNaJanela,
   resolverCiclo,
   type CicloConfig,
@@ -178,5 +179,37 @@ describe("estado do prazo", () => {
   it("devolve null com o ciclo desligado", () => {
     const [j] = janelasDoDia(CICLO_PADRAO, MEIO);
     expect(prazoNaJanela("entrada", { ...CICLO_PADRAO, ativo: false }, j, MEIO)).toBeNull();
+  });
+});
+
+describe("prazo do card", () => {
+  const CHEGOU = EM("2026-12-06T11:30:00Z"); // 08:30 em São Paulo
+
+  it("conta a partir da chegada do card, não do relógio do dia", () => {
+    // redação tem 10 min no padrão: chegou 08:30, vence 08:40
+    const p = prazoDoCard("redacao", CHEGOU, CICLO_PADRAO, EM("2026-12-06T11:35:00Z"))!;
+    expect(horaLocal(p.limiteISO, TZ)).toBe("08:40");
+    expect(p.estado).toBe("no_prazo");
+  });
+
+  it("entra em atenção no último quarto e estoura no fim", () => {
+    expect(prazoDoCard("redacao", CHEGOU, CICLO_PADRAO, EM("2026-12-06T11:38:00Z"))!.estado).toBe("atencao");
+    expect(prazoDoCard("redacao", CHEGOU, CICLO_PADRAO, EM("2026-12-06T11:41:00Z"))!.estado).toBe("estourado");
+  });
+
+  it("dois cards na mesma etapa têm prazos diferentes, cada um do seu começo", () => {
+    const cedo = prazoDoCard("design", EM("2026-12-06T11:00:00Z"), CICLO_PADRAO, MEIO)!;
+    const tarde = prazoDoCard("design", EM("2026-12-06T11:29:00Z"), CICLO_PADRAO, MEIO)!;
+    expect(cedo.limiteISO).not.toBe(tarde.limiteISO);
+    expect(cedo.estado).toBe("estourado");
+    expect(tarde.estado).toBe("no_prazo");
+  });
+
+  it("sem data de chegada não inventa começo", () => {
+    expect(prazoDoCard("redacao", null, CICLO_PADRAO, MEIO)).toBeNull();
+  });
+
+  it("devolve null com o ciclo desligado", () => {
+    expect(prazoDoCard("redacao", CHEGOU, { ...CICLO_PADRAO, ativo: false }, MEIO)).toBeNull();
   });
 });

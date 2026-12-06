@@ -1,0 +1,64 @@
+import { sql } from "./db";
+import { ETAPAS, type Etapa } from "./etapas";
+import { getCiclo, getSettings } from "./settings";
+import { moverEtapa, esperaHumano } from "./workflow";
+import { prazoDoCard } from "./ciclo";
+
+export type Avaliado = { post: string; etapa: Etapa; acao: "aprovado" | "avancado" | "erro"; detalhe?: string };
+
+/**
+ * O gestor por IA olhando o relógio de cada card.
+ *
+ * Modelo de tempo por card: cada etapa dá X minutos contados da chegada do
+ * post nela (config em /config). Vencido o tempo e sem ninguém ter decidido, o
+ * gestor decide no lugar — é o que faz o ciclo fechar sozinho em vez de
+ * depender de alguém estar na tela.
+ *
+ * Duas escolhas que valem explicação:
+ *
+ * - Só avança, nunca devolve. Reprovar exige um motivo escrito, e um motivo
+ *   inventado pela máquina ("não atende aos critérios") não ajuda ninguém a
+ *   corrigir. Quando o automático não pode decidir, o card fica parado e
+ *   aparece atrasado no quadro, que é um sinal honesto.
+ *
+ * - Respeita o mesmo `moverEtapa` das pessoas, com as mesmas travas (arte
+ *   obrigatória antes de ficar pronta, por exemplo). Um atalho aqui criaria
+ *   um segundo caminho de verdade, e os dois divergiriam na primeira regra
+ *   nova.
+ */
+export async function avaliarCardsVencidos(
+  agora = new Date()
+): Promise<{ ok: boolean; skipped?: string; avaliados: Avaliado[] }> {
+  const settings = await getSettings();
+  if (settings.auto_aprovar_no_prazo !== "on") {
+    return { ok: true, skipped: "auto_aprovar_no_prazo desligada", avaliados: [] };
+  }
+  const ciclo = await getCiclo(settings);
+  if (!ciclo.ativo) return { ok: true, skipped: "ciclo desligado", avaliados: [] };
+
+  const abertos = await sql<{ id: string; etapa: string; etapa_desde: string | null }[]>`
+    select id, etapa, etapa_desde from posts
+    where status = 'draft' and deleted_at is null and etapa_desde is not null
+      and etapa is not null and etapa <> 'pronta'
+    order by etapa_desde
+    limit 200`;
+
+  const avaliados: Avaliado[] = [];
+  for (const linha of abertos) {
+    const etapa = linha.etapa as Etapa;
+    if (!(ETAPAS as readonly string[]).includes(etapa)) continue;
+
+    const prazo = prazoDoCard(etapa, linha.etapa_desde, ciclo, agora);
+    if (!prazo || prazo.estado !== "estourado") continue;
+
+    const acao = esperaHumano(etapa) ? "aprovar" : "avancar";
+    const r = await moverEtapa(linha.id, acao, null, true);
+    avaliados.push(
+      r.ok
+        ? { post: linha.id, etapa, acao: acao === "aprovar" ? "aprovado" : "avancado" }
+        : { post: linha.id, etapa, acao: "erro", detalhe: r.error }
+    );
+  }
+
+  return { ok: true, avaliados };
+}

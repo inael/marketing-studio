@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { rodarJob } from "@/server/publicacao-job";
+import { avaliarCardsVencidos } from "@/server/avaliador";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -11,5 +12,10 @@ export async function GET(req: NextRequest) {
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
-  return NextResponse.json(await rodarJob());
+  // Primeiro o gestor por IA decide os cards cujo tempo acabou, depois o job
+  // publica: nessa ordem, um card que acabou de ser aprovado já sai na mesma
+  // rodada, em vez de esperar os próximos 15 minutos.
+  const avaliacao = await avaliarCardsVencidos();
+  const job = await rodarJob();
+  return NextResponse.json({ ...job, avaliacao });
 }

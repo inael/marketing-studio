@@ -52,9 +52,16 @@ function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha): Regra | null {
     case "entrada":
       return acao === "avancar" ? { para: "adaptacao", papeis: EQUIPE, exigeMotivo: false } : null;
     case "adaptacao":
-      return acao === "avancar" ? { para: "redacao", papeis: EQUIPE, exigeMotivo: false } : null;
+      if (acao === "avancar") return { para: "redacao", papeis: EQUIPE, exigeMotivo: false };
+      // reprovar existe em toda etapa que tem uma anterior: quem recebe o card
+      // mal adaptado precisa poder mandar de volta com a orientação, em vez de
+      // tocar adiante um trabalho que já nasceu torto
+      if (acao === "devolver") return { para: "entrada", papeis: EQUIPE, exigeMotivo: true };
+      return null;
     case "redacao":
-      return acao === "avancar" ? { para: "revisao_copy", papeis: EQUIPE, exigeMotivo: false } : null;
+      if (acao === "avancar") return { para: "revisao_copy", papeis: EQUIPE, exigeMotivo: false };
+      if (acao === "devolver") return { para: "adaptacao", papeis: EQUIPE, exigeMotivo: true };
+      return null;
     case "revisao_copy":
       if (acao === "avancar") return { para: "aprovacao_copy", papeis: EQUIPE, exigeMotivo: false };
       if (acao === "devolver") return { para: "redacao", papeis: EQUIPE, exigeMotivo: true };
@@ -64,7 +71,9 @@ function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha): Regra | null {
       if (acao === "devolver") return { para: "redacao", papeis: ["gestor", supervisorCopy], exigeMotivo: true };
       return null;
     case "design":
-      return acao === "avancar" ? { para: "revisao_arte", papeis: EQUIPE, exigeMotivo: false } : null;
+      if (acao === "avancar") return { para: "revisao_arte", papeis: EQUIPE, exigeMotivo: false };
+      if (acao === "devolver") return { para: "redacao", papeis: EQUIPE, exigeMotivo: true };
+      return null;
     case "revisao_arte":
       if (acao === "avancar") return { para: "aprovacao_arte", papeis: EQUIPE, exigeMotivo: false };
       if (acao === "devolver") return { para: "design", papeis: EQUIPE, exigeMotivo: true };
@@ -121,10 +130,17 @@ export async function moverEtapa(
   const textoMotivo = (motivo ?? "").trim();
   if (r.exigeMotivo && !textoMotivo) return { ok: false, error: "escreva o motivo da devolução" };
 
-  const papel = await papelNaMarca(p.brand_id);
-  if (!papel) return { ok: false, error: "você não tem acesso a esta marca" };
-  if (!r.papeis.includes(papel)) {
-    return { ok: false, error: `seu papel (${papel}) não pode fazer isso nesta etapa` };
+  // O piloto automático roda no cron, sem sessão: não há usuário em
+  // brand_members para consultar. Ele age como gestor, que é o papel que a
+  // operação lhe atribui. A trava que importa (arte antes de ficar pronta)
+  // continua valendo logo abaixo, para ele igual.
+  let papel = "gestor automático";
+  if (!automatico) {
+    papel = (await papelNaMarca(p.brand_id)) ?? "";
+    if (!papel) return { ok: false, error: "você não tem acesso a esta marca" };
+    if (!r.papeis.includes(papel)) {
+      return { ok: false, error: `seu papel (${papel}) não pode fazer isso nesta etapa` };
+    }
   }
 
   // a arte precisa existir antes de o post ficar pronto (mesma regra da aprovação em Posts)
@@ -146,7 +162,7 @@ export async function moverEtapa(
   // trabalho, não decisão. Devolvido, o selo anterior cai, senão o card ficaria
   // dizendo "aprovado" enquanto volta para a caixa de entrada do analista.
   if (esperaHumano(de) && acao === "aprovar") {
-    const quem = (await usuarioAtual()) ?? "alguém sem nome";
+    const quem = automatico ? "Gestor por IA" : ((await usuarioAtual()) ?? "alguém sem nome");
     await sql`update posts set aprovado_por = ${quem}, aprovado_em = now(),
       aprovacao_tipo = ${automatico ? "gestor" : "manual"} where id = ${postId}`;
   } else if (acao === "devolver") {

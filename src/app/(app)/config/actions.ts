@@ -47,6 +47,8 @@ export async function saveConfig(formData: FormData) {
   // Valores fora do razoável são descartados aqui, não gravados torto: o quadro
   // inteiro é desenhado em cima desses números.
   patch.ciclo_ativo = formData.get("ciclo_ativo") === "on" ? "on" : "off";
+  // o gestor por IA decidindo sozinho quando o tempo do card vence
+  patch.auto_aprovar_no_prazo = formData.get("auto_aprovar_no_prazo") === "on" ? "on" : "off";
   const horarios = parseHorarios(str(formData, "ciclo_horarios"));
   if (horarios.length) patch.ciclo_horarios = horarios.join(",");
   const ppc = Number(str(formData, "ciclo_posts_por_ciclo"));
