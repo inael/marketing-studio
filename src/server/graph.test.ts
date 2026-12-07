@@ -29,6 +29,8 @@ describe("publishImages", () => {
   it("2+ imagens = carrossel", async () => {
     mockFetchSequence([
       { id: "C1" }, { id: "C2" },             // filhos
+      { status_code: "FINISHED" },            // GET filho 1 (B13: espera cada slide)
+      { status_code: "FINISHED" },            // GET filho 2
       { id: "PARENT" },                       // pai CAROUSEL
       { status_code: "FINISHED" },            // GET container pai
       { id: "MEDIA2" },                       // media_publish
