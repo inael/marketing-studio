@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { updateBrand, type BrandPatch } from "@/server/brands";
 import { addTimeslot, removeTimeslot, listTimeslots } from "@/server/timeslots";

@@ -20,7 +20,7 @@ import { hfGenerate } from "@/server/higgsfield";
 import { getInfluencer, promptComPersonagem } from "@/server/influencers";
 import { saveRemoteMedia } from "@/server/media";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { revalidatePath } from "next/cache";
 

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { getBrandById, updateBrand, type Brand } from "@/server/brands";
 import { cacheAvatar } from "@/server/media";

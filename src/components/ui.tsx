@@ -84,11 +84,11 @@ const CONN: Record<ConnState, { label: string; cls: string; icon: React.ReactNod
  * Selo de status de integração. Sempre ícone + texto (nunca só cor),
  * pra continuar legível em daltonismo e leitor de tela.
  */
-export function ConnBadge({ state, label }: { state: ConnState; label?: string }) {
+export function ConnBadge({ state, label, className = "" }: { state: ConnState; label?: string; className?: string }) {
   const c = CONN[state];
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.cls}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${c.cls} ${className}`}
     >
       <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5">
         {c.icon}

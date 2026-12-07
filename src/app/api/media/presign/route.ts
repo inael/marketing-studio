@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { respostaErro } from "@/lib/erro";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { getBrandById } from "@/server/brands";
 import { chaveDaMidia, mimeAceito, urlAssinada, registrarEnvio, TAMANHO_MAX } from "@/server/media-presign";

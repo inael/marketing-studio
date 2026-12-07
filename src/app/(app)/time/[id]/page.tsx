@@ -45,7 +45,8 @@ export default async function EditPersonaPage({
         <PersonaFoto id={p.id} foto={p.foto_url} nome={p.nome} />
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-2">
+      {/* P26 opção 1: formulário à esquerda; exemplos e instruções numa coluna de 340 px ao lado */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <form action={action} className="space-y-5">
         <div>
           <label className={labelCls} htmlFor="nome">

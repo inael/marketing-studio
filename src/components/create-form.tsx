@@ -558,9 +558,9 @@ export function CreateForm({
                   <span className="absolute inset-y-0 left-0 w-1" style={{ background: b.cor_principal }} aria-hidden />
                   <Avatar src={b.avatar} nome={b.nome} cor={b.cor_principal} size={32} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{b.nome}</span>
-                    {/* D12: status do Instagram e ultimo post da marca */}
-                    <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-faint">
+                    <span className="block truncate pr-3 text-sm font-medium">{b.nome}</span>
+                    {/* D12: status do Instagram e ultimo post da marca, uma linha cada, alinhadas à esquerda */}
+                    <span className="mt-0.5 flex flex-col gap-0.5 text-[11px] text-faint">
                       <span className={`inline-flex items-center gap-1 ${b.ig ? "text-ok" : "text-warn"}`}>
                         <span aria-hidden>{b.ig ? "●" : "○"}</span>
                         {b.ig ? "Instagram conectado" : "Instagram pendente"}
@@ -568,7 +568,7 @@ export function CreateForm({
                       <span>{b.ultimo ? `último ${new Date(b.ultimo).toLocaleDateString("pt-BR")}` : "sem posts ainda"}</span>
                     </span>
                   </span>
-                  {sel && <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-hidden />}
+                  {sel && <span className="absolute right-3 top-3 h-2 w-2 rounded-full bg-warn" aria-hidden />}
                 </button>
               );
             })}

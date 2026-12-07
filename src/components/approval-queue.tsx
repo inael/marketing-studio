@@ -28,6 +28,8 @@ export function ApprovalQueue({ posts, brands }: { posts: Post[]; brands: BrandL
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [idx, setIdx] = useState(0);
+  // Prontos separados (template P04, opção 1): a aba padrão mostra só os posts com arte
+  const [aba, setAba] = useState<"prontos" | "sem">("prontos");
   const [comentario, setComentario] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [agora, setAgora] = useState(() => Date.now());
@@ -138,19 +140,29 @@ export function ApprovalQueue({ posts, brands }: { posts: Post[]; brands: BrandL
     <>
       <div className="hidden lg:block">
         <div className="mb-4 flex items-center justify-between">
-          <p className="text-sm text-dim">{posts.length} peça(s) aguardam revisão</p>
-          <button type="button" onClick={aprovarTodos} disabled={pending || posts.length === 0} className="min-h-11 rounded-md border border-line px-4 text-sm text-dim hover:text-ink disabled:opacity-40">
+          <div className="flex flex-wrap items-center gap-3">
+            <div role="tablist" aria-label="Filtro da fila" className="inline-flex gap-2 text-sm">
+              <button type="button" role="tab" aria-selected={aba === "prontos"} onClick={() => setAba("prontos")} className={`inline-flex h-11 items-center rounded-md border border-line px-4 ${aba === "prontos" ? "bg-panel2 font-semibold text-ink" : "text-dim hover:text-ink"}`}>
+                Prontos para decidir ({posts.filter((p) => p.media.length > 0).length})
+              </button>
+              <button type="button" role="tab" aria-selected={aba === "sem"} onClick={() => setAba("sem")} className={`inline-flex h-11 items-center rounded-md border border-line px-4 ${aba === "sem" ? "bg-panel2 font-semibold text-ink" : "text-dim hover:text-ink"}`}>
+                Sem arte ({posts.filter((p) => p.media.length === 0).length})
+              </button>
+            </div>
+            <p className="text-sm text-dim">{posts.length} peça(s) aguardam revisão</p>
+          </div>
+          <button type="button" onClick={aprovarTodos} disabled={pending || posts.length === 0} className="inline-flex h-11 items-center gap-2 rounded-md border border-line px-4 text-sm text-dim hover:text-ink disabled:opacity-40">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12.5l4 4 6-7M12 16.5l1 1 8-9" /></svg>
             Aprovar as {posts.filter((p) => p.media.length > 0).length}
           </button>
         </div>
         <div className="grid items-stretch gap-3 md:grid-cols-2 xl:grid-cols-6">
-          {posts.map((p, i) => {
+          {(aba === "prontos" ? posts.filter((p) => p.media.length > 0) : posts.filter((p) => p.media.length === 0)).map((p, i) => {
             const pb = byId.get(p.brand_id);
             const comArte = p.media.length > 0;
             return (
               <div key={p.id} className={`min-h-[560px] min-w-0 flex flex-col gap-3 rounded-xl border p-3 xl:col-span-2 border-line bg-panel ${deslocar(i)}`}>
-                <div className="flex items-center justify-between gap-2 text-xs text-faint">
+                <div className="flex items-center justify-between gap-2 border-b border-line/60 pb-2 text-xs text-faint">
                   <span className="truncate">{pb?.nome ?? "?"}</span>
                   <span className="shrink-0">{faltam(p.scheduled_at, agora)}</span>
                 </div>
@@ -183,9 +195,9 @@ export function ApprovalQueue({ posts, brands }: { posts: Post[]; brands: BrandL
               </div>
             );
           })}
-          {vazias.map((br, k) => (
+          {aba === "sem" && vazias.map((br, k) => (
             <div key={br.id} className={`min-h-[560px] min-w-0 flex flex-col gap-3 rounded-xl border p-3 xl:col-span-2 border-dashed border-line bg-panel/40 ${deslocar(posts.length + k)}`}>
-              <div className="flex items-center justify-between gap-2 text-xs text-faint">
+              <div className="flex items-center justify-between gap-2 border-b border-line/60 pb-2 text-xs text-faint">
                 <span className="truncate">{br.nome}</span>
                 <span className="shrink-0">sem horário</span>
               </div>

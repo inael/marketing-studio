@@ -3,6 +3,7 @@ import { getSettings } from "@/server/settings";
 import { cicloDeSettings, horaLocal, janelasDoDia, marcosDaJanela } from "@/server/ciclo";
 import { ETAPAS, ROTULO_ETAPA } from "@/server/etapas";
 import { ConfigTabs } from "@/components/config-tabs";
+import { ConfigAbas } from "@/components/config-abas";
 import { listPosts } from "@/server/posts";
 import { IaFuncoes } from "@/components/ia-funcoes";
 import { Cofre } from "@/components/cofre";
@@ -107,12 +108,23 @@ export default async function ConfigPage({
       />
       <ConfigTabs atual="integracoes" />
       {/* M25: as secoes comuns em lista, para ir direto */}
-      <nav aria-label="Seções de configuração" className="mb-6 flex flex-wrap gap-2 text-xs">
-        <Link href="/marcas" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Marcas · {brands.length}</Link>
-        <Link href="/time" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Time</Link>
-        <a href="#ia-texto" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Provedores de IA</a>
-        <a href="#cofre" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Cofre</a>
-        <a href="/config/aparencia" className="inline-flex w-44 items-center justify-center min-h-11 rounded-md border border-line px-3 py-2 text-dim hover:text-ink md:min-h-0">Aparência</a>
+      {/* faixa dividida, mesma altura e estilo das abas acima */}
+      <nav aria-label="Seções de configuração" className="mb-6 flex w-fit max-w-full flex-wrap overflow-hidden rounded-md border border-line text-xs">
+        {[
+          { href: "/marcas", label: `Marcas · ${brands.length}` },
+          { href: "/time", label: "Time" },
+          { href: "#ia-texto", label: "Provedores de IA" },
+          { href: "#cofre", label: "Cofre" },
+          { href: "/config/aparencia", label: "Aparência" },
+        ].map((item) => (
+          <Link
+            key={item.label}
+            href={item.href}
+            className="inline-flex h-10 w-32 items-center justify-center border-r border-line px-3 text-dim transition-colors last:border-r-0 hover:bg-panel2/60 hover:text-ink"
+          >
+            {item.label}
+          </Link>
+        ))}
       </nav>
 
       {/* Panorama: o que já está no ar, num relance */}
@@ -144,30 +156,30 @@ export default async function ConfigPage({
           ].sort((a, b) => Number(a.state === "ok") - Number(b.state === "ok")).map((row) => (
             <li
               key={row.label}
-              className="flex min-w-0 items-start justify-between gap-3 rounded-lg border border-line bg-panel2/60 p-3.5"
+              className="flex min-h-[6.5rem] min-w-0 flex-col gap-2 rounded-lg border border-line bg-panel2/60 p-3.5"
             >
-              <span className="flex min-w-0 items-start gap-3">
-                <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-panel text-dim">
-                  {iconeStatus(row.ancora)}
-                </span>
-                <span className="min-w-0">
-                <span className="block text-sm font-medium text-ink">{row.label}</span>
-                {row.state !== "ok" && (
-                  <span className="mt-0.5 block text-xs leading-snug text-warn">
-                    {row.impacto} · 
-                    <a href={`#${row.ancora}`} className="text-info hover:underline">destravar →</a>
+              {/* mesmo padrão em todos os cards: título à esquerda, selo à direita, descrição embaixo */}
+              <span className="flex min-w-0 items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md bg-panel text-dim">
+                    {iconeStatus(row.ancora)}
                   </span>
-                )}
+                  <span className="truncate text-sm font-medium text-ink">{row.label}</span>
                 </span>
+                <span className="shrink-0"><ConnBadge state={row.state} label={row.badge} className="w-52 justify-center" /></span>
               </span>
-              <span className="shrink-0"><ConnBadge state={row.state} label={row.badge} /></span>
+              <span className={`block min-h-[2.5rem] text-xs leading-snug ${row.state === "ok" ? "text-dim" : "text-warn"}`}>
+                {row.state === "ok" ? "Funcionando, sem pendência." : (
+                  <>
+                    {row.impacto} ·{" "}
+                    <a href={`#${row.ancora}`} className="text-info hover:underline">destravar →</a>
+                  </>
+                )}
+              </span>
             </li>
           ))}
         </ul>
       </section>
-
-      <IaFuncoes provider={provider} usetokiaOk={tokiaState === "ok"} litellmOk={litellmState === "ok"} />
-      <Cofre marcas={brands.filter((b) => b.ativo).map((b) => ({ slug: b.slug, nome: b.nome }))} settings={s} />
 
       {ok && (
         <p className="mb-6 rounded-md border border-ok/30 bg-ok/5 px-3 py-2 text-sm text-ok">
@@ -175,7 +187,18 @@ export default async function ConfigPage({
         </p>
       )}
 
-      <form action={saveConfig} className="w-full space-y-8">
+      {/* P20: status no topo, seções em abas; o Salvar fica na barra do rodapé */}
+      <form action={saveConfig} className="w-full">
+        <ConfigAbas
+          paineis={[
+            {
+              id: "ia",
+              label: "IA e imagem",
+              ancoras: ["ia-texto", "higgsfield", "elevenlabs"],
+              ok: aiState === "ok" && higgsState === "ok" && elevenState === "ok",
+              conteudo: (
+                <>
+        <IaFuncoes provider={provider} usetokiaOk={tokiaState === "ok"} litellmOk={litellmState === "ok"} />
         {/* IA de texto */}
         <section id="ia-texto" className="space-y-5 rounded-lg border border-line bg-panel/50 p-6">
           <SectionHead
@@ -304,6 +327,16 @@ export default async function ConfigPage({
           </div>
         </section>
 
+                </>
+              ),
+            },
+            {
+              id: "redes",
+              label: "Redes e contas",
+              ancoras: ["twitter", "contas"],
+              ok: twState === "ok" && stateOf([igOn > 0, liOn > 0]) === "ok",
+              conteudo: (
+                <>
         {/* Twitter/X (scraper self-host) */}
         <section id="twitter" className="space-y-4 rounded-lg border border-line bg-panel/50 p-6">
           <SectionHead
@@ -346,6 +379,60 @@ export default async function ConfigPage({
           </div>
         </section>
 
+      {/* Contas das marcas, read-only aqui; conecta na página da marca */}
+      <section id="contas" className="space-y-4 rounded-lg border border-line bg-panel/50 p-6">
+        <SectionHead
+          title="Contas conectadas das marcas"
+          icone={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10.5a4.5 4.5 0 0 0-6.4 0l-2.6 2.6a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>}
+          hint="Instagram e LinkedIn são conectados por marca. Aqui só mostramos o estado; para conectar, abra a marca."
+          state={stateOf([igOn > 0, liOn > 0])}
+          badgeLabel={`${igOn} Instagram · ${liOn} LinkedIn`}
+        />
+        {contas.length === 0 ? (
+          <p className="text-xs text-faint">
+            Nenhuma marca ativa ainda.{" "}
+            <Link href="/marcas" className="text-dim underline underline-offset-2 hover:text-ink">
+              Criar a primeira marca
+            </Link>
+            .
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {contas.map((c) => (
+              <li
+                key={c.slug}
+                className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-panel2/60 px-3 py-2.5"
+              >
+                {c.picture ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={c.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <BrandDot color={c.cor} size={14} />
+                )}
+                <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.nome}</span>
+                <ConnBadge state={c.ig ? "ok" : "off"} label={c.ig ? "Instagram" : "Instagram off"} />
+                <ConnBadge state={c.linkedin ? "ok" : "off"} label={c.linkedin ? "LinkedIn" : "LinkedIn off"} />
+                <Link
+                  href={`/marcas/${c.slug}/conectar`}
+                  className="text-xs text-dim underline underline-offset-2 transition-colors hover:text-ink"
+                >
+                  {c.ig && c.linkedin ? "Gerenciar" : "Conectar"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+                </>
+              ),
+            },
+            {
+              id: "ciclo",
+              label: "Ciclo e automação",
+              ancoras: ["ciclo", "automacao"],
+              ok: ciclo.ativo && autoState === "ok",
+              conteudo: (
+                <>
         {/* Automação */}
         <section id="ciclo" className="space-y-4 rounded-lg border border-line bg-panel/50 p-6">
           <SectionHead
@@ -489,55 +576,21 @@ export default async function ConfigPage({
           </label>
         </section>
 
-        <button type="submit" className={btnPrimary}>
-          Salvar configurações
-        </button>
+                </>
+              ),
+            },
+          ]}
+        />
+
+        <div className="sticky bottom-0 z-10 mt-8 flex items-center justify-between gap-3 border-t border-line bg-canvas/95 px-1 py-3 backdrop-blur">
+          <span className="text-xs text-dim">Mudanças só valem depois de salvar.</span>
+          <button type="submit" className={btnPrimary}>
+            Salvar configurações
+          </button>
+        </div>
       </form>
 
-      {/* Contas das marcas, read-only aqui; conecta na página da marca */}
-      <section id="contas" className="mt-8 w-full space-y-4 rounded-lg border border-line bg-panel/50 p-6">
-        <SectionHead
-          title="Contas conectadas das marcas"
-            icone={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13.5a4.5 4.5 0 0 0 6.4 0l2.6-2.6a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10.5a4.5 4.5 0 0 0-6.4 0l-2.6 2.6a4.5 4.5 0 0 0 6.4 6.4l1-1" /></svg>}
-          hint="Instagram e LinkedIn são conectados por marca. Aqui só mostramos o estado; para conectar, abra a marca."
-          state={stateOf([igOn > 0, liOn > 0])}
-          badgeLabel={`${igOn} Instagram · ${liOn} LinkedIn`}
-        />
-        {contas.length === 0 ? (
-          <p className="text-xs text-faint">
-            Nenhuma marca ativa ainda.{" "}
-            <Link href="/marcas" className="text-dim underline underline-offset-2 hover:text-ink">
-              Criar a primeira marca
-            </Link>
-            .
-          </p>
-        ) : (
-          <ul className="space-y-2">
-            {contas.map((c) => (
-              <li
-                key={c.slug}
-                className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-panel2/60 px-3 py-2.5"
-              >
-                {c.picture ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.picture} alt="" referrerPolicy="no-referrer" className="h-7 w-7 shrink-0 rounded-full object-cover" />
-                ) : (
-                  <BrandDot color={c.cor} size={14} />
-                )}
-                <span className="min-w-0 flex-1 truncate text-sm text-ink">{c.nome}</span>
-                <ConnBadge state={c.ig ? "ok" : "off"} label={c.ig ? "Instagram" : "Instagram off"} />
-                <ConnBadge state={c.linkedin ? "ok" : "off"} label={c.linkedin ? "LinkedIn" : "LinkedIn off"} />
-                <Link
-                  href={`/marcas/${c.slug}/conectar`}
-                  className="text-xs text-dim underline underline-offset-2 transition-colors hover:text-ink"
-                >
-                  {c.ig && c.linkedin ? "Gerenciar" : "Conectar"}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Cofre marcas={brands.filter((b) => b.ativo).map((b) => ({ slug: b.slug, nome: b.nome }))} settings={s} />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { AppShell } from "@/components/side-nav";
 import { listAllBrands, avatarOf } from "@/server/brands";
@@ -7,6 +7,7 @@ import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { contagensMenu } from "@/server/menu-contagens";
 import { levantarPendencias } from "@/server/pendencias";
 import { AvisoPendencias } from "@/components/aviso-pendencias";
+import { CorBotoes } from "@/components/cor-botoes";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <AppShell who={String(who)} picture={picture} marcas={marcas} marcaAtiva={marcaAtiva} contagens={contagens}>
+      <CorBotoes />
       {pend && (
         <AvisoPendencias
           resumo={{

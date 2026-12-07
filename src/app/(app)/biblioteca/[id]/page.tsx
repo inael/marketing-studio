@@ -95,33 +95,40 @@ export default async function MidiaPage({ params }: { params: Promise<{ id: stri
             )}
           </section>
 
-          {/* D21: versoes lado a lado: a original e as derivadas; a recomendada fica marcada */}
-          <section>
-            <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-faint">Versões</h2>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {versoes.map((v, i) => (
-                <div key={i} className="space-y-2 rounded-md border border-line p-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={m.url} alt="" className="aspect-square w-full rounded object-cover" />
-                  <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="text-dim">{v.nota}</span>
-                    {i === versoes.length - 1 ? <span className="rounded bg-ok/15 px-1.5 py-0.5 text-[10px] text-ok">original</span> : <span className="rounded bg-panel2 px-1.5 py-0.5 text-[10px] text-faint">derivada</span>}
-                  </div>
-                  <div className="text-[11px] text-faint">{new Date(v.quando).toLocaleString("pt-BR")}</div>
-                </div>
-              ))}
-            </div>
-            <form action={salvarVersaoMidia.bind(null, m.id)} className="mt-3 flex flex-wrap gap-2">
-              <select name="nota" defaultValue="Recorte para story (9:16)" className="min-h-11 rounded-md border border-line bg-panel2 px-3 text-sm text-ink">
-                <option>Recorte para story (9:16)</option>
-                <option>Feed 4:5</option>
-                <option>Com título</option>
-              </select>
-              <button className="min-h-11 rounded-md border border-line px-3 text-xs text-dim hover:text-ink">Criar nova versão desta</button>
-            </form>
-          </section>
         </div>
       </div>
+
+      {/* P25 opção 1: versões numa faixa inteira abaixo; registro, não arquivo novo */}
+      {/* D21: versoes lado a lado: a original e as derivadas; a recomendada fica marcada */}
+      <section className="mt-6 space-y-3 border-t border-line pt-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xs font-semibold uppercase tracking-wide text-faint">Versões</h2>
+            <p className="mt-1 text-[11px] text-faint">Registro, não arquivo novo: a original segue intacta.</p>
+          </div>
+          <form action={salvarVersaoMidia.bind(null, m.id)} className="flex flex-wrap gap-2">
+            <select name="nota" defaultValue="Recorte para story (9:16)" className="min-h-11 rounded-md border border-line bg-panel2 px-3 text-sm text-ink">
+              <option>Recorte para story (9:16)</option>
+              <option>Feed 4:5</option>
+              <option>Com título</option>
+            </select>
+            <button className="min-h-11 rounded-md border border-line px-3 text-xs text-dim hover:text-ink">Criar nova versão desta</button>
+          </form>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {versoes.map((v, i) => (
+            <div key={i} className="space-y-2 rounded-md border border-line p-2">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={m.url} alt="" className="aspect-square w-full rounded object-cover" />
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="text-dim">{v.nota}</span>
+                {i === versoes.length - 1 ? <span className="rounded bg-ok/15 px-1.5 py-0.5 text-[10px] text-ok">original</span> : <span className="rounded bg-panel2 px-1.5 py-0.5 text-[10px] text-faint">derivada</span>}
+              </div>
+              <div className="text-[11px] text-faint">{new Date(v.quando).toLocaleString("pt-BR")}</div>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

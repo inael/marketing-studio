@@ -99,12 +99,10 @@ const GRUPOS: GrupoMenu[] = [
 function MarcaLogo({ compacto = false }: { compacto?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <svg viewBox="0 0 32 32" aria-hidden className="h-8 w-8 shrink-0">
-        <rect x="1" y="1" width="30" height="30" rx="8" className="fill-ink" />
-        <rect x="8" y="9" width="4" height="14" rx="2" style={{ fill: "var(--brand, #E4572E)" }} />
-        <rect x="14" y="13" width="4" height="10" rx="2" className="fill-canvas" />
-        <rect x="20" y="9" width="4" height="14" rx="2" className="fill-canvas" />
-      </svg>
+      {/* logo oficial do Marketing Studio (M laranja e S amarelo) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {/* menu aberto: 48px; recolhido: 32px, para caber na faixa de 64px */}
+      <img src="/logo-ms.png" alt="" aria-hidden className={`${compacto ? "h-8" : "h-12"} w-auto shrink-0 rounded-md`} />
       {!compacto && (
         <div className="min-w-0">
           <div className="truncate text-sm font-semibold leading-tight text-ink">Marketing Studio</div>
@@ -348,7 +346,8 @@ export function AppShell({
         <AvisoDaUrl />
       </Suspense>
       <main className={`min-w-0 overflow-x-clip pb-20 transition-[padding] duration-300 md:pb-0 ${recolhido ? "md:pl-16" : "md:pl-72"}`}>
-        <div className="mx-auto w-full max-w-[1600px] min-w-0 px-6 pb-8 pt-3 md:px-12 md:pb-12 md:pt-4">
+        {/* ancorado na borda do menu (sem mx-auto): ao recolher ou abrir o menu, o conteúdo não muda de posição */}
+        <div className="w-full max-w-[1600px] min-w-0 px-6 pb-8 pt-3 md:px-12 md:pb-12 md:pt-4">
           {/* D05: faixa de destaque na cor da marca escolhida */}
           {marcaSel && <div className="mb-4 h-1 rounded-full" style={{ background: marcaSel.cor }} aria-hidden />}
           <RetornoSessao />

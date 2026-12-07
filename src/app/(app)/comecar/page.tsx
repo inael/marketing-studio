@@ -62,7 +62,7 @@ export default async function ComecarPage() {
         {ordem.map((p, i) => (
           <li
             key={p.chave}
-            className={`flex flex-wrap items-start gap-4 rounded-xl border p-4 ${
+            className={`flex min-h-[7.5rem] flex-wrap items-start gap-4 rounded-xl border p-4 ${
               p.feito ? "border-line bg-panel/50" : p.essencial ? "border-warn/40 bg-panel" : "border-line bg-panel"
             }`}
           >
@@ -98,7 +98,7 @@ export default async function ComecarPage() {
             {!p.feito && (
               <Link
                 href={p.href}
-                className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
+                className="ml-auto inline-flex min-h-9 w-44 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-ink px-3.5 text-xs font-semibold text-canvas transition-opacity hover:opacity-90"
               >
                 {p.acao}
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

@@ -275,11 +275,11 @@ export function Suggestions({
         if (x0 === null) return;
         if (e.changedTouches[0].clientX - x0 < -80) apagar(s.id);
       }}
-      className="grid gap-4 rounded-lg border border-line bg-panel p-4 md:grid-cols-2"
+      className="grid gap-4 rounded-lg border border-line bg-panel p-4 md:grid-cols-2 md:gap-6"
     >
-      {/* coluna esquerda: a postagem (editável) */}
-      <div className="flex flex-col">
-        <div className="flex items-start justify-between gap-2">
+      {/* coluna esquerda: a postagem (editável), dentro de uma moldura igual à da prévia */}
+      <div className="flex flex-col rounded-md border border-line p-4">
+        <div className="flex items-start justify-between gap-2 border-b border-line/60 pb-3">
           <label className="flex items-start gap-2">
             <input type="checkbox" checked={selected.has(s.id)} onChange={() => toggle(s.id)} className="mt-1 accent-ink" />
             <span className="text-sm font-medium text-ink">{s.titulo || "Ideia"}</span>
@@ -294,7 +294,7 @@ export function Suggestions({
           </div>
         </div>
         {s.analista && <div className="mt-0.5 pl-6 text-[11px] text-info">por {s.analista}</div>}
-        {s.angulo && <p className="mt-1.5 text-xs text-dim">{s.angulo}</p>}
+        {s.angulo && <p className="mt-1.5 pl-6 text-xs text-dim">{s.angulo}</p>}
 
         {/* legenda editável */}
         {isEditing(s.id, "legenda") ? (
@@ -307,7 +307,7 @@ export function Suggestions({
             className={`${inputCls} mt-3 text-sm`}
           />
         ) : (
-          <p onDoubleClick={() => startEdit(s, "legenda")} title="dois cliques pra editar" className="mt-3 cursor-text whitespace-pre-wrap text-sm text-ink">
+          <p onDoubleClick={() => startEdit(s, "legenda")} title="dois cliques pra editar" className="mt-3 cursor-text whitespace-pre-wrap pl-6 text-sm text-ink">
             {s.legenda}
           </p>
         )}
@@ -316,7 +316,7 @@ export function Suggestions({
         {isEditing(s.id, "hashtags") ? (
           <input autoFocus value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={saveEdit} className={`${inputCls} mt-2 text-xs`} />
         ) : (
-          <div onDoubleClick={() => startEdit(s, "hashtags")} title="dois cliques pra editar" className="mt-2 flex cursor-text flex-wrap gap-1">
+          <div onDoubleClick={() => startEdit(s, "hashtags")} title="dois cliques pra editar" className="mt-2 flex cursor-text flex-wrap gap-1 pl-6">
             {(s.hashtags ?? []).length ? (
               s.hashtags.map((h) => (
                 <span key={h} className="rounded-full bg-panel2 px-2 py-0.5 text-[11px] text-info">#{h}</span>
@@ -327,14 +327,17 @@ export function Suggestions({
           </div>
         )}
 
-        {s.ref_url && (
-          <a href={s.ref_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1 text-xs text-info hover:underline">
-            {s.grupo === "noticia" ? "ver notícia original" : `ver post de ${s.ref_label ?? "concorrente"}`} ↗
-          </a>
-        )}
-
-        <div className="mt-auto flex items-center gap-2 pt-3">
-          <button type="button" onClick={() => aceitar(s.id)} disabled={busy.has(s.id) || criados.has(s.id)} className="rounded-md border border-line px-2.5 py-1 text-xs text-dim hover:border-ok/50 hover:text-ok disabled:opacity-50">
+        {/* rodapé: origem à esquerda e a ação à direita, na mesma altura */}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line/60 pl-6 pt-4">
+          {s.ref_url ? (
+            <a href={s.ref_url} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center gap-1 text-xs text-info hover:underline">
+              {s.grupo === "noticia" ? "ver notícia original" : `ver post de ${s.ref_label ?? "concorrente"}`} ↗
+            </a>
+          ) : (
+            <span />
+          )}
+          <button type="button" onClick={() => aceitar(s.id)} disabled={busy.has(s.id) || criados.has(s.id)} className="inline-flex h-9 items-center gap-2 rounded-md border border-line px-3 text-xs text-dim hover:border-ok/50 hover:text-ok disabled:opacity-50">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3h8l4 4v14H6z" /><path d="M12 11v6M9 14h6" /></svg>
             {busy.has(s.id) ? "criando…" : "Transformar em rascunho"}
           </button>
         </div>
@@ -415,8 +418,9 @@ export function Suggestions({
         </div>
       </div>
 
-      {/* abas por fonte */}
-      <div className="inline-flex max-w-full flex-wrap gap-1 rounded-xl border border-line bg-panel p-1.5">
+      {/* abas por fonte, com o botão de gerar ao lado */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="inline-flex max-w-full flex-wrap overflow-hidden rounded-xl border border-line bg-panel">
         {TABS.map((t) => {
           const n =
             t.v === "noticia" || t.v === "concorrente" || t.v === "twitter"
@@ -427,8 +431,8 @@ export function Suggestions({
               key={t.v}
               type="button"
               onClick={() => setTab(t.v)}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                tab === t.v ? "bg-panel2 text-ink shadow-sm" : "text-faint hover:bg-panel2/60 hover:text-dim"
+              className={`flex h-11 items-center gap-2 border-r border-line px-4 text-sm font-medium transition-colors last:border-r-0 ${
+                tab === t.v ? "bg-panel2 text-ink" : "text-faint hover:bg-panel2/60 hover:text-dim"
               }`}
             >
               <span className={tab === t.v ? "text-warn" : "text-faint"} aria-hidden>
@@ -443,18 +447,10 @@ export function Suggestions({
           );
         })}
       </div>
-
-      {error && <p className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad">{error}</p>}
-
-      {tab === "youtube" ? (
-        <p className="rounded-lg border border-dashed border-line bg-panel/30 px-4 py-8 text-center text-sm text-faint">
-          Sugestões a partir do YouTube precisam de uma YouTube Data API key configurada. Assim que
-          cadastrarmos, esta aba gera igual às outras.
-        </p>
-      ) : (
-        <>
+        {tab !== "youtube" && (
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={() => gerar(tab)} disabled={loading === tab} className={btnPrimary}>
+            <button type="button" onClick={() => gerar(tab)} disabled={loading === tab} className={`${btnPrimary} inline-flex items-center gap-2`}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M7 8.5h6M7 12h10M7 15.5h10" /></svg>
               {loading === tab
                 ? "o time está analisando…"
                 : `Gerar sugestões de ${tab === "noticia" ? "notícias" : tab === "twitter" ? "tweets" : "concorrentes"}`}
@@ -469,6 +465,18 @@ export function Suggestions({
               </span>
             )}
           </div>
+        )}
+      </div>
+
+      {error && <p className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad">{error}</p>}
+
+      {tab === "youtube" ? (
+        <p className="rounded-lg border border-dashed border-line bg-panel/30 px-4 py-8 text-center text-sm text-faint">
+          Sugestões a partir do YouTube precisam de uma YouTube Data API key configurada. Assim que
+          cadastrarmos, esta aba gera igual às outras.
+        </p>
+      ) : (
+        <>
 
           {/* gestor no topo */}
           <section className="rounded-lg border border-line bg-panel/50 p-4">
@@ -477,7 +485,8 @@ export function Suggestions({
                 <h2 className="text-sm font-semibold text-ink">Gestor</h2>
                 <p className="mt-0.5 text-xs text-dim">Revisa as ideias desta marca, escolhe as melhores e dá feedback.</p>
               </div>
-              <button type="button" onClick={ativarGestor} disabled={gestorBusy || brandItems.length === 0} className={btnGhost}>
+              <button type="button" onClick={ativarGestor} disabled={gestorBusy || brandItems.length === 0} className={`${btnGhost} inline-flex h-10 items-center gap-2 leading-none`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="m16 11 2 2 4-4" /></svg>
                 {gestorBusy ? "gestor analisando…" : "Ativar gestor"}
               </button>
             </div>

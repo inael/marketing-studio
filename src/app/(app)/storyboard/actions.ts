@@ -1,6 +1,6 @@
 "use server";
 
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { createPost } from "@/server/posts";
 import { revalidatePath } from "next/cache";

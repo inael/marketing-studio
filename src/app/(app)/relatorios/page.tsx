@@ -4,7 +4,7 @@ import { listBrands } from "@/server/brands";
 import { competitorReport, deriveMarket, type AccountStats } from "@/server/reports";
 import { MarketPanel } from "@/components/market-panel";
 import { AskData } from "@/components/ask-data";
-import { PageHeader, Empty, btnPrimary } from "@/components/ui";
+import { PageHeader, Empty, btnPrimary, btnGhost } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -143,7 +143,37 @@ export default async function RelatoriosPage({
       </div>
 
       {err ? (
-        <p className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad">{err}</p>
+        // Aviso com caminho para conectar (template P18, opção 1): explica o que falta e leva a cada passo
+        <section className="rounded-xl border border-warn/30 bg-warn/10 p-5">
+          <h2 className="text-sm font-semibold text-ink">Os relatórios precisam da conta do Instagram</h2>
+          <p className="mt-1 text-xs text-dim">{err}. Sem conta conectada não há indicadores para mostrar.</p>
+          <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+            <li className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
+              <span className="text-xs text-faint">1. Conectar</span>
+              <span className="text-sm text-ink">Conectar a conta do Instagram da marca</span>
+              <Link href={`/marcas/${active.slug}/conectar`} className={`${btnPrimary} mt-auto h-10 justify-center gap-2`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.5 1.5" /><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.5-1.5" /></svg>
+                Conectar conta
+              </Link>
+            </li>
+            <li className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
+              <span className="text-xs text-faint">2. Concorrentes</span>
+              <span className="text-sm text-ink">Cadastrar os perfis que a marca acompanha</span>
+              <Link href={`/marcas/${active.slug}`} className={`${btnGhost} mt-auto h-10 justify-center gap-2`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+                Abrir a marca
+              </Link>
+            </li>
+            <li className="flex flex-col gap-2 rounded-lg border border-line bg-panel p-4">
+              <span className="text-xs text-faint">3. Atualizar</span>
+              <span className="text-sm text-ink">Gerar o relatório com os dados da conta</span>
+              <Link href={q(active.slug, days, true)} className={`${btnGhost} mt-auto h-10 justify-center gap-2`}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 4v5h-5" /></svg>
+                Atualizar relatório
+              </Link>
+            </li>
+          </ol>
+        </section>
       ) : !report ? null : isMercado ? (
         <MarketPanel brandId={active.id} metrics={deriveMarket(report)} />
       ) : (

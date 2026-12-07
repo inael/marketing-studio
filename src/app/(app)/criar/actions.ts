@@ -1,6 +1,6 @@
 "use server";
 
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { createPost, postPorIdempotencia } from "@/server/posts";
 import { publishPost } from "@/server/publish";

@@ -60,6 +60,31 @@ export default async function EditBrandPage({
         }
       />
 
+      {/* P22 opção 1: painel de saúde, um cartão por ajuste que trava a publicação */}
+      <div className="mb-4 grid w-full gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { rotulo: "Instagram", ok: igConnected, estado: igConnected ? "conectado" : "pendente", acao: igConnected ? "Ver conta" : "Conectar conta", href: `/marcas/${b.slug}/conectar` },
+          { rotulo: "LinkedIn", ok: linkedinConnected, estado: linkedinConnected ? "conectado" : "pendente", acao: linkedinConnected ? "Ver conta" : "Conectar conta", href: `/marcas/${b.slug}/conectar` },
+          { rotulo: "Horários", ok: slots.length > 0, estado: slots.length > 0 ? `${slots.length} fixo(s)` : "sem horários", acao: "Ajustar horários", href: "#horarios" },
+          { rotulo: "Fontes", ok: sources.length > 0, estado: `${sources.length} fonte(s)`, acao: "Ajustar fontes", href: "#fontes" },
+        ].map((c) => (
+          <Link
+            key={c.rotulo}
+            href={c.href}
+            className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3 transition-colors hover:border-line2"
+          >
+            <span className="min-w-0">
+              <span className="flex items-center gap-2 text-xs font-medium text-ink">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${c.ok ? "bg-ok" : "bg-warn"}`} aria-hidden />
+                {c.rotulo}
+              </span>
+              <span className={`mt-0.5 block text-xs ${c.ok ? "text-dim" : "text-warn"}`}>{c.estado}</span>
+            </span>
+            <span className="shrink-0 text-xs text-info">{c.acao} →</span>
+          </Link>
+        ))}
+      </div>
+
       {/* M15: saude da marca em uma frase e atalhos para cada ajuste */}
       <div className="mb-6 w-full space-y-3">
         <p className="text-sm text-dim">
@@ -73,6 +98,9 @@ export default async function EditBrandPage({
         </nav>
       </div>
 
+      {/* P22: duas colunas; à direita, os primeiros passos ficam à vista */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <aside className="min-w-0 lg:order-last">
       {/* D42: primeiros passos da marca, com o que ja foi feito */}
       {(() => {
         const passos = [
@@ -106,7 +134,9 @@ export default async function EditBrandPage({
           </div>
         );
       })()}
+      </aside>
 
+      <div className="min-w-0">
       <div className="mb-6 w-full">
         <label className={labelCls}>Logo da marca</label>
         <BrandLogo brandId={b.id} slug={b.slug} logo={b.logo_url} igPicture={b.ig_picture} cor={b.cor_principal} nome={b.nome} />
@@ -217,6 +247,8 @@ export default async function EditBrandPage({
           </Link>
         </div>
       </form>
+      </div>
+      </div>
 
       <section id="horarios" className="mt-10 w-full border-t border-line pt-8">
         <h2 className="text-sm font-semibold text-ink">Horários fixos</h2>
@@ -325,7 +357,7 @@ export default async function EditBrandPage({
         </div>
       </section>
 
-      <section className="mt-10 w-full border-t border-line pt-8">
+      <section id="fontes" className="mt-10 w-full scroll-mt-8 border-t border-line pt-8">
         <h2 className="text-sm font-semibold text-ink">Fontes de conteúdo</h2>
         <p className="mt-1 text-xs text-dim">
           Feeds RSS de notícias e concorrentes no Instagram. A IA usa como inspiração (temas e

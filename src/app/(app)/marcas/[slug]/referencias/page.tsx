@@ -52,6 +52,10 @@ export default async function ReferenciasPage({ params }: { params: Promise<{ sl
         </div>
         <p className="mb-4 text-xs text-dim">Envie imagens que mostrem o estilo visual que as postagens devem seguir: cores, luz, composição e tipo de imagem.</p>
 
+        {/* P24 opção 1: contador e barra de progresso da seção */}
+        <div className="mb-4 h-1.5 overflow-hidden rounded bg-panel2" role="progressbar" aria-label="Imagens de estilo" aria-valuemin={0} aria-valuemax={MAX_ESTILO} aria-valuenow={estilo.length}>
+          <div className="h-full rounded bg-info/70" style={{ width: `${(estilo.length / MAX_ESTILO) * 100}%` }} />
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {estilo.map((e) => (
             <div key={e.id} className="relative overflow-hidden rounded-md border border-line bg-panel">
@@ -88,6 +92,10 @@ export default async function ReferenciasPage({ params }: { params: Promise<{ sl
           Cada personagem tem uma ficha visual com 8 fotos: rosto de frente, dois perfis, rosto 3/4 e o corpo de frente, dois laterais e de costas. Use fotos nítidas, fundo neutro e a mesma luz.
         </p>
 
+        <div className="mb-4 h-1.5 overflow-hidden rounded bg-panel2" role="progressbar" aria-label="Personagens" aria-valuemin={0} aria-valuemax={MAX_PERSONAGENS} aria-valuenow={personagens.length}>
+          <div className="h-full rounded bg-info/70" style={{ width: `${(personagens.length / MAX_PERSONAGENS) * 100}%` }} />
+        </div>
+
         {personagens.map((p) => {
           const feitas = ANGULOS.filter((a) => p.fotos[a.id]).length;
           return (
@@ -101,6 +109,10 @@ export default async function ReferenciasPage({ params }: { params: Promise<{ sl
                 </form>
               </div>
 
+              {/* P24: progresso da ficha; as posições vazias seguem rotuladas */}
+              <div className="mb-3 h-1 overflow-hidden rounded bg-panel2">
+                <div className="h-full rounded bg-info/70" style={{ width: `${(feitas / ANGULOS.length) * 100}%` }} />
+              </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {ANGULOS.map((a) => {
                   const url = p.fotos[a.id];

@@ -21,8 +21,15 @@ export default async function NotificacoesPage({
 
   // B39: avisos gerados pelo sistema entram primeiro (falhas do job); depois as pendencias do painel
   const pedemAcao = [
-    ...avisos.filter((n) => n.tipo === "acao").map((n) => ({ key: `n-${n.id}`, titulo: n.titulo, detalhe: n.detalhe ?? "", acao: "Ver", href: n.href ?? "/posts" })),
+    ...avisos.filter((n) => n.tipo === "acao").map((n) => ({ key: `n-${n.id}`, tipo: "aviso", titulo: n.titulo, detalhe: n.detalhe ?? "", acao: "Ver", href: n.href ?? "/posts" })),
     ...dash.pendencias,
+  ];
+  // Agrupado por tipo (template P06, opção 1): um bloco por tipo, com botão que leva à lista certa
+  const GRUPOS = [
+    { tipo: "falha", titulo: "Falhas", href: "/posts?status=failed" },
+    { tipo: "conexao", titulo: "Contas", href: "/marcas?filtro=pendencia" },
+    { tipo: "rascunho", titulo: "Rascunhos", href: "/aprovacao" },
+    { tipo: "aviso", titulo: "Avisos", href: "/posts" },
   ];
   const informativo = posts
     .filter((p) => p.status === "published" && !p.deleted_at)
@@ -53,20 +60,38 @@ export default async function NotificacoesPage({
         pedemAcao.length === 0 ? (
           <Empty title="Nada pedindo ação" hint="Quando algo travar, aparece aqui com o botão para resolver." />
         ) : (
-          <ul className="space-y-2">
-            {pedemAcao.map((p) => (
-              <li key={p.key} className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-bad/10 text-bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></svg></span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{p.titulo}</span>
-                  <span className="block truncate text-xs text-dim">{p.detalhe}</span>
-                </span>
-                <Link href={p.href} className={`${btnGhost} gap-2`}>
-                  {p.acao}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="space-y-6">
+            {GRUPOS.map((g) => {
+              const itens = pedemAcao.filter((p) => p.tipo === g.tipo);
+              if (itens.length === 0) return null;
+              return (
+                <section key={g.tipo}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <h2 className="text-sm font-semibold text-ink">
+                      {g.titulo} <span className="font-normal text-faint">· {itens.length}</span>
+                    </h2>
+                    <Link href={g.href} className={btnGhost}>
+                      Abrir {g.titulo.toLowerCase()}
+                    </Link>
+                  </div>
+                  <ul className="space-y-2">
+                    {itens.map((p) => (
+                <li key={p.key} className="flex min-w-0 items-center gap-3 rounded-xl border border-line bg-panel px-4 py-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-bad/10 text-bad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></svg></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">{p.titulo}</span>
+                    <span className="block truncate text-xs text-dim">{p.detalhe}</span>
+                  </span>
+                  <Link href={p.href} className={`${btnGhost} gap-2`}>
+                    {p.acao}
+                  </Link>
+                </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         )
       ) : informativo.length === 0 ? (
         <Empty title="Nada publicado ainda" hint="As publicações aparecem aqui conforme saem." />

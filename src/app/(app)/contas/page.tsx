@@ -89,59 +89,88 @@ export default async function ContasPage() {
         ))}
       </div>
 
+      {/* aviso único (template P16, opção 1): diz o que falta uma vez, antes da tabela */}
+      {linhas.some((l) => !l.ok) && (
+        <p className="rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+          {ig.length - igOk > 0 && <span>{ig.length - igOk} Instagram sem conexão. </span>}
+          {li.length - liOk > 0 && <span>{li.length - liOk} LinkedIn aguardando. O LinkedIn só publica depois que a Community Management API for aprovada. </span>}
+          Cada linha abaixo termina com a ação de resolver.
+        </p>
+      )}
+
       {/* lista: uma linha por conta, com a mesma altura e as mesmas colunas */}
-      <div className="overflow-hidden rounded-xl border border-line bg-panel">
-        <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-4 border-b border-line bg-panel2/50 px-5 py-3 text-[11px] font-bold uppercase tracking-[0.16em] text-faint">
-          <span>Marca</span>
-          <span>Rede</span>
-          <span>Conta</span>
-          <span>Estado</span>
-          <span className="sr-only">Ação</span>
-        </div>
-        <ul>
-          {linhas.map((l) => (
-            <li key={l.key} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-4 border-b border-line/60 px-5 py-3.5 last:border-b-0">
-              <span className="flex min-w-0 items-center gap-3">
-                <span aria-hidden className="h-7 w-1 shrink-0 rounded-full" style={{ background: l.cor }} />
-                <span className="truncate text-sm font-medium text-ink">{l.marca}</span>
-              </span>
-              <span className="flex items-center gap-2 text-sm text-dim">
-                <span className="text-dim">{icone(l.rede)}</span>
-                {l.rede}
-              </span>
-              <span className="truncate font-mono text-xs text-faint">{l.conta}</span>
-              <span className="justify-self-start">
-                <span className={`inline-flex w-48 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
-                  <span aria-hidden>{l.ok ? "●" : "○"}</span>
-                  {l.estado}
-                </span>
-              </span>
-              <span className="flex items-center gap-2 justify-self-end">
-                <Link href={l.href} className="text-[11px] text-faint hover:text-dim">
-                  {l.verRotulo}
-                </Link>
-                {/* <a> cru, não <Link>: a rota responde com redirect para o
-                    diálogo do Facebook/LinkedIn, que é externo ao app. */}
-                <a
-                  href={l.oauth}
-                  title={
-                    l.rede === "LinkedIn" && !l.ok
-                      ? "Abre o LinkedIn para autorizar. A publicação só funciona depois que a Community Management API for aprovada."
-                      : `Abre o ${l.rede} no navegador para autorizar a conta`
-                  }
-                  className={`inline-flex min-h-9 w-32 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-opacity hover:opacity-90 ${
-                    l.ok ? "border border-line text-dim hover:text-ink" : "bg-ink text-canvas"
-                  }`}
-                >
-                  {l.acao}
-                  <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
-                  </svg>
-                </a>
-              </span>
-            </li>
-          ))}
-        </ul>
+      {/* lista em tabela: as colunas do cabeçalho e de cada linha são as mesmas */}
+      <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+        <table className="w-full table-fixed border-collapse text-sm">
+          <colgroup>
+            <col className="w-[26%]" />
+            <col className="w-[15%]" />
+            <col className="w-[17%]" />
+            <col className="w-[22%]" />
+            <col className="w-[20%]" />
+          </colgroup>
+          <thead>
+            <tr className="border-b border-line bg-panel2/50 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-faint">
+              <th scope="col" className="border-r border-line/60 px-5 py-3 font-bold last:border-r-0">Marca</th>
+              <th scope="col" className="border-r border-line/60 px-5 py-3 font-bold last:border-r-0">Rede</th>
+              <th scope="col" className="border-r border-line/60 px-5 py-3 font-bold last:border-r-0">Conta</th>
+              <th scope="col" className="border-r border-line/60 px-5 py-3 font-bold last:border-r-0">Estado</th>
+              <th scope="col" className="px-5 py-3 text-right font-bold"><span className="sr-only">Ação</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.key} className="border-b border-line/60 last:border-b-0">
+                <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span aria-hidden className="h-7 w-1 shrink-0 rounded-full" style={{ background: l.cor }} />
+                    <span className="truncate font-medium text-ink">{l.marca}</span>
+                  </span>
+                </td>
+                <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
+                  <span className="flex items-center gap-2 text-dim">
+                    <span aria-hidden>{icone(l.rede)}</span>
+                    {l.rede}
+                  </span>
+                </td>
+                <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
+                  <span className="block truncate font-mono text-xs text-faint">{l.conta}</span>
+                </td>
+                <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
+                  <span className={`inline-flex w-48 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
+                    <span aria-hidden>{l.ok ? "●" : "○"}</span>
+                    {l.estado}
+                  </span>
+                </td>
+                <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
+                  <span className="flex items-center justify-end gap-3">
+                    <Link href={l.href} className="text-[11px] text-faint hover:text-dim">
+                      {l.verRotulo}
+                    </Link>
+                    {/* <a> cru, não <Link>: a rota responde com redirect para o
+                        diálogo do Facebook/LinkedIn, que é externo ao app. */}
+                    <a
+                      href={l.oauth}
+                      title={
+                        l.rede === "LinkedIn" && !l.ok
+                          ? "Abre o LinkedIn para autorizar. A publicação só funciona depois que a Community Management API for aprovada."
+                          : `Abre o ${l.rede} no navegador para autorizar a conta`
+                      }
+                      className={`inline-flex min-h-9 w-32 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-opacity hover:opacity-90 ${
+                        l.ok ? "border border-line text-dim hover:text-ink" : "bg-ink text-canvas"
+                      }`}
+                    >
+                      {l.acao}
+                      <svg viewBox="0 0 24 24" aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 4h6v6M20 4l-8.5 8.5M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />
+                      </svg>
+                    </a>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

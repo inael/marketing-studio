@@ -4,7 +4,7 @@ import { listTimeslots } from "@/server/timeslots";
 import { PageHeader, btnGhost } from "@/components/ui";
 import { Avatar } from "@/components/avatar";
 import { refreshBrandPhotos } from "./actions";
-import { postsAnalytics } from "@/server/posts";
+import { postsAnalytics, listPosts } from "@/server/posts";
 
 export const dynamic = "force-dynamic";
 
@@ -18,13 +18,16 @@ export default async function MarcasPage({
   const brands = await listAllBrands();
   const { deleted } = await postsAnalytics();
   const janelas = await Promise.all(brands.map((b) => listTimeslots(b.id)));
+  const posts = await listPosts();
 
   const linhas = brands.map((b, i) => {
     const igOk = Boolean(b.ig_user_id) || Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]);
     const liOk = Boolean(b.linkedin_org_id);
     const horarios = janelas[i].length;
     const pendente = !igOk || !liOk || horarios === 0;
-    return { b, igOk, liOk, horarios, pendente };
+    // Cartões com progresso (template P15, opção 1): o primeiro post aprovado conta como terceira etapa
+    const aprovou = posts.some((p) => p.brand_id === b.id && !p.deleted_at && (p.status === "approved" || p.status === "scheduled" || p.status === "published"));
+    return { b, igOk, liOk, horarios, pendente, aprovou };
   });
 
   const ativas = brands.filter((b) => b.ativo).length;
@@ -72,7 +75,17 @@ export default async function MarcasPage({
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {visiveis.map(({ b, igOk, liOk, horarios, pendente }) => (
+        {visiveis.map(({ b, igOk, liOk, horarios, pendente, aprovou }) => {
+          // progresso em três etapas: conta, horários e primeiro post aprovado
+          const feitos = [igOk, horarios > 0, aprovou].filter(Boolean).length;
+          const proxima = !igOk
+            ? { texto: "Conectar a conta", href: `/marcas/${b.slug}/conectar` }
+            : horarios === 0
+              ? { texto: "Definir horários", href: `/marcas/${b.slug}` }
+              : !aprovou
+                ? { texto: "Criar primeiro post", href: "/criar" }
+                : null;
+          return (
           <div key={b.id} className="group relative overflow-hidden rounded-lg border border-line bg-panel p-5 transition-colors hover:border-line2">
             <span className="absolute inset-y-0 left-0 w-1" style={{ background: b.cor_principal }} />
             <Link href={`/marcas/${b.slug}`} className="flex items-center gap-3">
@@ -125,9 +138,23 @@ export default async function MarcasPage({
             </ul>
 
             <div className="mt-3 truncate text-[11px] text-faint">{b.site_url?.replace(/^https?:\/\//, "")}</div>
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-[11px] text-faint">
+                <span>{feitos} de 3 etapas</span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-panel2" role="progressbar" aria-valuemin={0} aria-valuemax={3} aria-valuenow={feitos} aria-label="Etapas da marca">
+                <div className={`h-full rounded-full ${feitos === 3 ? "bg-ok" : "bg-warn"}`} style={{ width: `${(feitos / 3) * 100}%` }} />
+              </div>
+            </div>
+            {proxima && (
+              <Link href={proxima.href} className={`${btnGhost} mt-3 w-full justify-center`}>
+                {proxima.texto} →
+              </Link>
+            )}
             {pendente && <span className="sr-only">com pendência</span>}
           </div>
-        ))}
+          );
+        })}
       </div>
     </>
   );

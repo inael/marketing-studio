@@ -72,15 +72,45 @@ export default async function BibliotecaPage({
 
       {erro && <p className="mb-3 rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-sm text-bad">{erro}</p>}
       {/* marca: seletor do cabeçalho (já é o que esta tela lê por cookie) */}
-      <div className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel p-3 text-xs">
-        <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-faint">Tipo</span>
-        {chip("Todos", !tipo, q({ tipo: undefined }), undefined, "tipo")}
-        {chip("Imagem", tipo === "imagem", q({ tipo: "imagem" }))}
-        {chip("Vídeo", tipo === "video", q({ tipo: "video" }))}
-        <span className="ml-2 text-[11px] font-bold uppercase tracking-[0.16em] text-faint">Uso</span>
-        {chip("Todos", !uso, q({ uso: undefined }), undefined, "uso")}
-        {chip("Sem uso", uso === "sem", q({ uso: "sem" }))}
-        {chip("Já usados", uso === "usado", q({ uso: "usado" }))}
+      {/* filtros: uma linha por grupo, cada um com rótulo fixo e opções numa faixa dividida */}
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 rounded-xl border border-line bg-panel p-4">
+        {[
+          {
+            rotulo: "Formato da mídia",
+            opcoes: [
+              { label: "Todos", on: !tipo, href: q({ tipo: undefined }) },
+              { label: "Imagem", on: tipo === "imagem", href: q({ tipo: "imagem" }) },
+              { label: "Vídeo", on: tipo === "video", href: q({ tipo: "video" }) },
+            ],
+          },
+          {
+            rotulo: "Já foi usada em post?",
+            opcoes: [
+              { label: "Todos", on: !uso, href: q({ uso: undefined }) },
+              { label: "Sem uso", on: uso === "sem", href: q({ uso: "sem" }) },
+              { label: "Já usados", on: uso === "usado", href: q({ uso: "usado" }) },
+            ],
+          },
+        ].map((g) => (
+          <div key={g.rotulo} className="flex flex-col gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-faint">{g.rotulo}</span>
+            {/* cada grupo tem o nome em cima e as opções embaixo, em três colunas de mesma largura */}
+            <div className="grid w-96 max-w-full grid-cols-3 overflow-hidden rounded-md border border-line">
+              {g.opcoes.map((o) => (
+                <Link
+                  key={g.rotulo + o.label}
+                  href={o.href}
+                  aria-current={o.on ? "true" : undefined}
+                  className={`flex h-9 items-center justify-center border-r border-line text-xs transition-colors last:border-r-0 ${
+                    o.on ? "bg-panel2 font-semibold text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"
+                  }`}
+                >
+                  {o.label}
+                </Link>
+              ))}
+            </div>
+          </div>
+        ))}
       </div>
 
       {mediaTodas.length === 0 ? (
@@ -104,21 +134,19 @@ export default async function BibliotecaPage({
             const b = m.brand_id ? byId.get(m.brand_id) : undefined;
             const n = usos.get(m.url) ?? 0;
             return (
-              <div
-                key={m.id}
-                className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-panel2"
-              >
+              <div key={m.id} className="flex min-w-0 flex-col gap-1.5">
+                {/* a marca fica em cima do card, fora da imagem */}
+                {b && (
+                  <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-dim" title={b.nome}>
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: b.cor_principal }} aria-hidden />
+                    <span className="truncate">{b.nome}</span>
+                  </span>
+                )}
+              <div className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-panel2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={m.url} alt="" className="h-full w-full object-cover" loading="lazy" />
                 {/* D21: abre a ficha da midia */}
                 <Link href={`/biblioteca/${m.id}`} className="absolute inset-0" aria-label="Abrir ficha da mídia" />
-                {b && (
-                  <span
-                    className="absolute left-1.5 top-1.5 h-2.5 w-2.5 rounded-full ring-2 ring-black/50"
-                    style={{ background: b.cor_principal }}
-                    title={b.nome}
-                  />
-                )}
                 <span
                   className={`absolute bottom-1.5 left-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium ${
                     n === 0 ? "bg-black/60 text-white/80" : "bg-black/70 text-white"
@@ -133,10 +161,12 @@ export default async function BibliotecaPage({
                   <button
                     className="grid h-6 w-6 place-items-center rounded-full bg-black/70 text-xs text-white transition-colors hover:bg-bad"
                     aria-label="Excluir"
+                    title="Excluir esta mídia"
                   >
                     ×
                   </button>
                 </form>
+              </div>
               </div>
             );
           })}

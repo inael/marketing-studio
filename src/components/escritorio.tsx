@@ -59,7 +59,7 @@ export function Escritorio({ salas }: { salas: Sala[] }) {
 
               {/* piso: quadriculado de mapa de jogo */}
               <div
-                className="relative flex flex-1 flex-col justify-end px-3 pb-3 pt-4"
+                className="relative flex h-[15rem] shrink-0 flex-col justify-end px-3 pb-3 pt-4"
                 style={{
                   backgroundColor: "var(--panel2, #16161a)",
                   backgroundImage:
@@ -69,7 +69,8 @@ export function Escritorio({ salas }: { salas: Sala[] }) {
                 }}
               >
                 {/* a turma, de pé no piso */}
-                <div className="relative z-10 flex flex-wrap items-end justify-center gap-x-1 gap-y-2 pb-3">
+                {/* área da turma com altura fixa: a bancada fica na mesma linha em todas as salas */}
+                <div className="relative z-10 flex min-h-[9.5rem] flex-wrap content-end items-end justify-center gap-x-1 gap-y-2 pb-3">
                   {s.pessoas.length === 0 ? (
                     <span className="pb-6 text-[11px] text-faint">sala vazia</span>
                   ) : (
@@ -122,7 +123,7 @@ export function Escritorio({ salas }: { salas: Sala[] }) {
                 </div>
               </div>
 
-              <div className="border-t border-line bg-panel px-3 py-2">
+              <div className="flex-1 border-t border-line bg-panel px-3 py-2">
                 <p className="text-[11px] leading-relaxed text-faint">{dep.descricao}</p>
                 {quente && <p className="mt-0.5 text-[11px] font-medium text-bad">{s.atrasadas} fora do prazo</p>}
               </div>

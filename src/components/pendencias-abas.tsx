@@ -66,7 +66,7 @@ export function PendenciasAbas({ faixas }: { faixas: FaixaPendencia[] }) {
 
   return (
     <div className="space-y-5">
-      <div role="tablist" aria-label="Filtrar pendências por gravidade" className="flex flex-wrap gap-2 rounded-xl border border-line bg-panel p-1.5">
+      <div role="tablist" aria-label="Filtrar pendências por gravidade" className="flex flex-wrap overflow-hidden rounded-xl border border-line bg-panel">
         {abas.map((a) => {
           const on = aba === a.key;
           return (
@@ -76,8 +76,8 @@ export function PendenciasAbas({ faixas }: { faixas: FaixaPendencia[] }) {
               role="tab"
               aria-selected={on}
               onClick={() => setAba(a.key)}
-              className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                on ? "bg-panel2 text-ink shadow-sm" : "text-faint hover:bg-panel2/60 hover:text-dim"
+              className={`flex items-center gap-2 border-r border-line px-4 py-3 text-sm font-medium transition-colors last:border-r-0 ${
+                on ? "bg-panel2 text-ink" : "text-faint hover:bg-panel2/60 hover:text-dim"
               }`}
             >
               <span className={on ? a.cor : "text-faint"} aria-hidden>

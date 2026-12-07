@@ -44,13 +44,13 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
     <>
       <PageHeader title="Consumo" subtitle="Tokens e créditos de IA por funcionário" />
 
-      <div className="mb-6 inline-flex flex-wrap gap-1 rounded-xl border border-line bg-panel p-1.5">
+      <div className="mb-6 inline-flex flex-wrap overflow-hidden rounded-md border border-line">
         {[7, 30, 90].map((x) => (
           <Link
             key={x}
             href={`/consumo?days=${x}`}
-            className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm transition-colors ${
-              days === x ? "bg-panel2 text-ink shadow-sm" : "text-dim hover:text-ink"
+            className={`inline-flex h-10 items-center gap-2 border-r border-line px-4 text-sm transition-colors last:border-r-0 ${
+              days === x ? "bg-panel2 text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"
             }`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3.5 w-3.5" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
@@ -65,19 +65,29 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
         </p>
       ) : (
         <div className="space-y-8">
-          <form action={salvarTeto} className="flex flex-wrap items-end gap-3 rounded-xl border border-line bg-panel p-4">
-            <span className="grid h-10 w-10 place-items-center rounded-lg bg-panel2 text-warn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5" /><path d="M14.5 9.5c-.4-.9-1.3-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.5M12 6.5v1.5M12 16v1.5" /></svg></span>
-            <label htmlFor="teto" className="flex min-w-0 flex-col gap-1.5 text-xs text-dim">
-              Teto mensal (US$)
-              <input id="teto" name="teto" type="number" min="1" step="1" defaultValue={teto} className="min-h-11 w-32 rounded-lg border border-line bg-panel2 px-3 text-sm text-ink" />
-            </label>
-            <button className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm text-dim hover:text-ink">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></svg>
-              Salvar teto
-            </button>
-          </form>
+          {/* M22: numero grande do periodo, barra do teto e a frase do ritmo; P19: teto ao lado do valor */}
+          <section className="rounded-lg border border-line bg-panel p-5">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="min-w-0">
+                <div className="text-4xl font-semibold text-ink">US$ {rep.totals.cost.toFixed(2).replace(".", ",")}</div>
+                <div className="mt-1 text-xs text-dim">Consumo nos últimos {days} dias · {pct.toFixed(0)}% do teto de US$ {teto}</div>
+              </div>
+              <form action={salvarTeto} className="flex flex-wrap items-end gap-3">
+                <label htmlFor="teto" className="flex min-w-0 flex-col gap-1.5 text-xs text-dim">
+                  Teto mensal (US$)
+                  <input id="teto" name="teto" type="number" min="1" step="1" defaultValue={teto} className="min-h-11 w-32 rounded-lg border border-line bg-panel2 px-3 text-sm text-ink" />
+                </label>
+                <button className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line px-4 text-sm text-dim hover:text-ink">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></svg>
+                  Salvar teto
+                </button>
+              </form>
+            </div>
+            <div className="mt-3 h-2 rounded bg-panel2"><div className="h-2 rounded bg-info/70" style={{ width: `${pct}%` }} /></div>
+            <p className="mt-2 text-xs text-dim">{frase}</p>
+          </section>
 
-          {/* D35: alertas em tres faixas (70%, 90%, 100% do teto), cada um com a acao que resolve */}
+          {/* D35: alertas em tres faixas (70%, 90%, 100% do teto), cada um com a acao que resolve; logo abaixo do painel */}
           {pct >= 70 && (
             <div className={`rounded-md border px-4 py-3 text-sm ${pct >= 100 ? "border-bad/40 bg-bad/5 text-bad" : pct >= 90 ? "border-warn/40 bg-warn/5 text-warn" : "border-line bg-panel text-dim"}`}>
               {pct >= 100 ? (
@@ -89,14 +99,6 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
               )}
             </div>
           )}
-
-          {/* M22: numero grande do periodo, barra do teto e a frase do ritmo */}
-          <section className="rounded-lg border border-line bg-panel p-5">
-            <div className="text-4xl font-semibold text-ink">US$ {rep.totals.cost.toFixed(2).replace(".", ",")}</div>
-            <div className="mt-1 text-xs text-dim">Consumo nos últimos {days} dias · {pct.toFixed(0)}% do teto de US$ {teto}</div>
-            <div className="mt-3 h-2 rounded bg-panel2"><div className="h-2 rounded bg-info/70" style={{ width: `${pct}%` }} /></div>
-            <p className="mt-2 text-xs text-dim">{frase}</p>
-          </section>
 
           {/* totais */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">

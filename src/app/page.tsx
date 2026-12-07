@@ -1,4 +1,4 @@
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { redirect } from "next/navigation";
 
@@ -17,9 +17,14 @@ export default async function Home() {
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-neutral-500">
           IT Booster
         </p>
-        <h1 className="mt-4 text-4xl md:text-5xl font-semibold tracking-tight">
-          Marketing Studio
-        </h1>
+        {/* logo oficial (só as letras, sem fundo) ao lado do título */}
+        <div className="mt-4 flex items-center gap-4">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-ms.png" alt="" aria-hidden className="h-12 w-auto shrink-0 md:h-14" />
+          <h1 className="text-4xl md:text-5xl font-semibold tracking-tight">
+            Marketing Studio
+          </h1>
+        </div>
         <p className="mt-5 max-w-xl text-neutral-400 leading-relaxed">
           Conteúdo social dos produtos IT Booster, do rascunho à publicação,
           com aprovação da equipe em cada etapa.
@@ -37,7 +42,7 @@ export default async function Home() {
         </ul>
       </section>
 
-      <section className="flex flex-1 flex-col justify-center bg-neutral-900/40 px-8 py-16 md:px-16 md:py-0">
+      <section className="flex flex-1 flex-col items-center justify-center bg-neutral-900/40 px-8 py-16 md:px-16 md:py-0">
         <div className="w-full max-w-md rounded-2xl border border-neutral-800 bg-neutral-900 p-8 md:p-9 text-left">
           <h2 className="text-xl font-semibold">Acesso da equipe</h2>
           <p className="mt-2 text-sm leading-relaxed text-neutral-500">

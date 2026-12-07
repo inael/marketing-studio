@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import { getLogtoContext } from "@logto/next/server-actions";
+import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 
 // B03: uma regra so. Sem vinculo com a marca, a acao e negada antes de qualquer regra de negocio.

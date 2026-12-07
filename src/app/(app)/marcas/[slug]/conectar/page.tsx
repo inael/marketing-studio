@@ -67,9 +67,10 @@ export default async function ConectarPage({
           },
         ];
         return (
-          <ol className="mb-6 w-full space-y-2">
+          // P23 opção 1: os três passos viram uma faixa no topo; o pendente fica destacado
+          <ol className="mb-6 grid w-full gap-2 sm:grid-cols-3">
             {linhas.map((l, i) => (
-              <li key={l.titulo} className="flex items-start gap-3 rounded-lg border border-line bg-panel px-4 py-3 text-sm">
+              <li key={l.titulo} className={`flex items-start gap-3 rounded-lg border ${l.ok ? "border-line" : "border-warn/40"} bg-panel px-4 py-3 text-sm`}>
                 <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] ${l.ok ? "bg-ok/15 text-ok" : "bg-panel2 text-faint"}`}>
                   {l.ok ? "✓" : i + 1}
                 </span>
@@ -120,6 +121,8 @@ export default async function ConectarPage({
                     <div className="truncate text-sm text-ink">{it.label}</div>
                     <div className="truncate text-xs text-faint">{it.sublabel}</div>
                   </div>
+                  {/* P23: cada conta é um cartão com a ação visível */}
+                  <span className="ml-auto shrink-0 text-xs text-info">Vincular →</span>
                 </button>
               </form>
             );

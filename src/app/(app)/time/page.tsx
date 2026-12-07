@@ -104,6 +104,8 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   const visiveis = (p: Persona) => !marcaSel || (marcasDe.get(p.nome) ?? []).includes(marcaSel.nome);
   const gestores = personas.filter((p) => p.papel === "gestor" && visiveis(p));
   const analistas = personas.filter((p) => p.papel === "analista" && visiveis(p));
+  // quem não tem papel de gestor nem de analista não entra no organograma: avisar uma vez
+  const semPapel = personas.filter((p) => p.papel !== "gestor" && p.papel !== "analista" && visiveis(p));
   // posts produzidos no mes por persona
   const inicioMes = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const postsMesDe = new Map<string, number>();
@@ -159,10 +161,9 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
         subtitle="Seu time de mídias sociais: os analistas sugerem, o gestor decide. Clique numa pessoa pra editar (foto, persona, modelo, skills)."
       />
 
-      <Escritorio salas={salas} />
-
+      {/* Fluxo no topo (template P17, opção 1): de quem cria até quem publica */}
       {/* D38: fluxo de criacao e revisao, do analista ate a publicacao */}
-      <ol className="mb-10 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center" aria-label="Fluxo de criação e revisão">
+      <ol className="mb-8 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center" aria-label="Fluxo de criação e revisão">
         {[
           { n: "1", t: "Analista cria", d: "sugestão ou rascunho" },
           { n: "2", t: "Gestor revisa", d: "aprova ou pede ajuste" },
@@ -180,6 +181,15 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
           </li>
         ))}
       </ol>
+
+      <Escritorio salas={salas} />
+
+
+      {semPapel.length > 0 && (
+        <p className="mb-8 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
+          {semPapel.length} {semPapel.length === 1 ? "pessoa está" : "pessoas estão"} sem papel definido ({semPapel.map((p) => p.nome).join(", ")}). Defina o papel para aparecer no organograma.
+        </p>
+      )}
 
       {/* D38: clicar numa pessoa leva aos posts dela */}
       <div className="mb-10">

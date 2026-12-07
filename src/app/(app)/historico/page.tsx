@@ -36,7 +36,7 @@ export default async function HistoricoPage({ searchParams }: { searchParams: Pr
     <Link
       href={v === "todas" ? "/historico" : `/historico?f=${v}`}
       aria-current={filtro === v ? "page" : undefined}
-      className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3.5 text-sm transition-colors ${filtro === v ? "bg-panel2 text-ink shadow-sm" : "text-dim hover:text-ink"}`}
+      className={`inline-flex min-h-11 items-center gap-2 border-r border-line px-4 text-sm transition-colors last:border-r-0 ${filtro === v ? "bg-panel2 text-ink" : "text-dim hover:text-ink"}`}
     >
       {iconeChip(v)}
       {label}
@@ -46,7 +46,7 @@ export default async function HistoricoPage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader title="Histórico" subtitle="O que saiu e o que falhou" />
-      <div className="mb-6 inline-flex flex-wrap gap-1 rounded-xl border border-line bg-panel p-1.5">
+      <div className="mb-6 inline-flex flex-wrap overflow-hidden rounded-xl border border-line bg-panel">
         {chip("todas", "Todas")}
         {chip("publicadas", "Publicadas")}
         {chip("falhas", "Falhas")}
@@ -60,7 +60,8 @@ export default async function HistoricoPage({ searchParams }: { searchParams: Pr
             <section key={dia}>
               <h2 className="mb-3 border-b border-line pb-2 text-xs font-bold uppercase tracking-[0.16em] text-faint">{dia}</h2>
               <ul className="space-y-2">
-                {lista.map((p) => {
+                {/* Linha do tempo com falhas primeiro (template P05, opção 1): dentro do dia, as falhas vêm antes */}
+                {[...lista].sort((a, b) => (a.status === "failed" ? 0 : 1) - (b.status === "failed" ? 0 : 1)).map((p) => {
                   const hora = new Date(p.updated_at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
                   const ok = p.status === "published";
                   return (
@@ -79,12 +80,15 @@ export default async function HistoricoPage({ searchParams }: { searchParams: Pr
                         <span>{nome.get(p.brand_id) ?? "marca"}</span>
                       </div>
                       <div className="mt-1 truncate text-sm text-ink">{p.legenda?.trim() || "post sem legenda"}</div>
-                      <details className="mt-1 text-xs">
-                        <summary className={`cursor-pointer ${ok ? "text-ok" : "text-bad"}`}>
-                          {ok ? "Saiu sem erro." : `Não saiu${p.erro ? `: ${p.erro}` : ", motivo não registrado."}`}
-                        </summary>
-                        <pre className="mt-1 whitespace-pre-wrap break-words text-faint">{p.erro ?? "sem detalhes técnicos"}</pre>
-                      </details>
+                      <p className={`mt-1 text-xs ${ok ? "text-ok" : "font-medium text-bad"}`}>
+                        {ok ? "Saiu sem erro." : `Não saiu: ${p.erro ?? "motivo não registrado"}.`}
+                      </p>
+                      {!ok && (
+                        <details className="mt-1 text-xs">
+                          <summary className="cursor-pointer text-faint">Detalhes técnicos</summary>
+                          <pre className="mt-1 whitespace-pre-wrap break-words text-faint">{p.erro ?? "sem detalhes técnicos"}</pre>
+                        </details>
+                      )}
                       </div>
                     </li>
                   );

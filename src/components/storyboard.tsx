@@ -163,8 +163,10 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
   const duracaoTotal = acumulado[acumulado.length - 1] ?? 0;
   const atoDe = (i: number) => (i === 0 ? "Gancho" : i === scenes.length - 1 && scenes.length > 1 ? "Chamada" : "Desenvolvimento");
 
+  // Formulário com roteiro à direita (template P13, opção 1): briefing à esquerda, cenas à direita
   return (
-    <div className="space-y-8">
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className="min-w-0 space-y-8">
       {/* Briefing */}
       <div className="space-y-6 rounded-xl border border-line bg-panel p-5">
         <div>
@@ -215,20 +217,20 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
             <span className="grid h-7 w-7 place-items-center rounded-full bg-warn text-xs font-bold text-canvas">3</span>
             <h2 className="text-sm font-semibold text-ink">Cenas e modelos</h2>
           </header>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid items-end gap-4 sm:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)]">
           <div>
             <label className={labelCls} htmlFor="n">Cenas</label>
-            <input id="n" type="number" min={2} max={8} value={n} onChange={(e) => setN(Number(e.target.value))} className={`${inputCls} max-w-24`} />
+            <input id="n" type="number" min={2} max={8} value={n} onChange={(e) => setN(Number(e.target.value))} className={`${inputCls} w-full`} />
           </div>
-          <div>
+          <div className="min-w-0">
             <label className={labelCls} htmlFor="imodel">Modelo de imagem</label>
-            <select id="imodel" value={imageModel} onChange={(e) => setImageModel(e.target.value)} className={inputCls}>
+            <select id="imodel" value={imageModel} onChange={(e) => setImageModel(e.target.value)} className={`${inputCls} w-full truncate`}>
               {IMAGE_MODELS.map((m) => (<option key={m.id} value={m.id}>{m.label}</option>))}
             </select>
           </div>
-          <div>
+          <div className="min-w-0">
             <label className={labelCls} htmlFor="vmodel">Modelo de vídeo</label>
-            <select id="vmodel" value={videoModel} onChange={(e) => setVideoModel(e.target.value)} className={inputCls}>
+            <select id="vmodel" value={videoModel} onChange={(e) => setVideoModel(e.target.value)} className={`${inputCls} w-full truncate`}>
               {VIDEO_MODELS.map((m) => (<option key={m.id} value={m.id}>{m.label}</option>))}
             </select>
           </div>
@@ -240,7 +242,7 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
 
         <div className="flex flex-wrap gap-3 border-t border-line pt-5">
           <button type="button" onClick={gerarStoryboard} disabled={loading} className={`${btnPrimary} gap-2`}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" /></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="9" width="17" height="11.5" rx="1.5" /><path d="M3.5 9l2-4.5h13l2 4.5M8 4.5l2.5 4.5M13 4.5l2.5 4.5" /></svg>
             {loading ? "montando cenas…" : "Gerar storyboard"}
           </button>
           {scenes.length > 0 && (
@@ -252,7 +254,9 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
         </div>
       </div>
 
-      {/* Cenas */}
+      </div>
+      {/* Cenas: roteiro à direita */}
+      <div className="min-w-0 space-y-4">
       {scenes.length > 0 && (
         <>
         <div className="flex gap-2 overflow-x-auto pb-1">
@@ -345,6 +349,12 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
         </div>
         </>
       )}
+      {scenes.length === 0 && (
+        <p className="rounded-lg border border-dashed border-line bg-panel/30 px-4 py-10 text-center text-xs text-faint">
+          O roteiro aparece aqui, cena por cena, com fala, tela e botão de vídeo.
+        </p>
+      )}
+      </div>
     </div>
   );
 }

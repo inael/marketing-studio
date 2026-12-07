@@ -180,9 +180,9 @@ export default async function WorkflowPage({
   const aguardandoGerente = [...porColuna.values()].flat().filter((c) => c.esperaHumano).length;
 
   const btnGhostW =
-    "inline-flex min-h-10 items-center gap-2 rounded-lg border border-line px-3.5 text-sm text-dim transition-colors hover:border-line2 hover:text-ink";
+    "inline-flex min-h-10 w-48 items-center justify-center gap-2 rounded-lg border border-line px-3.5 text-sm text-dim transition-colors hover:border-line2 hover:text-ink";
   const btnPrimW =
-    "inline-flex min-h-10 items-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-canvas transition-opacity hover:opacity-90";
+    "inline-flex min-h-10 w-48 items-center justify-center gap-2 rounded-lg bg-ink px-4 text-sm font-semibold text-canvas transition-opacity hover:opacity-90";
   const ICONE_BTN = {
     viewBox: "0 0 24 24",
     fill: "none",
@@ -224,7 +224,7 @@ export default async function WorkflowPage({
             inteiro; repetir a lista aqui era um segundo controle para o mesmo
             estado, e os dois discordavam quando um era usado e o outro não. */}
         <nav aria-label="Filtrar por trilha" className="flex flex-wrap gap-1.5">
-          <Link href={url(marcaSel?.slug ?? null, null)} aria-current={trilhaSel ? undefined : "page"} className={`rounded-full border px-3 py-1 text-xs ${trilhaSel ? "border-line text-dim hover:text-ink" : "border-ink bg-ink text-canvas"}`}>
+          <Link href={url(marcaSel?.slug ?? null, null)} aria-current={trilhaSel ? undefined : "page"} className={`inline-flex w-36 justify-center rounded-full border border-line bg-panel px-3 py-1 text-xs ${trilhaSel ? "text-dim hover:text-ink" : "font-semibold text-ink"}`}>
             Todas as trilhas
           </Link>
           {TRILHAS.map((t) => (
@@ -232,7 +232,7 @@ export default async function WorkflowPage({
               key={t}
               href={url(marcaSel?.slug ?? null, t)}
               aria-current={trilhaSel === t ? "page" : undefined}
-              className={`rounded-full border px-3 py-1 text-xs ${trilhaSel === t ? "border-ink bg-ink text-canvas" : "border-line text-dim hover:text-ink"}`}
+              className={`inline-flex w-36 justify-center rounded-full border border-line bg-panel px-3 py-1 text-xs ${trilhaSel === t ? "font-semibold text-ink" : "text-dim hover:text-ink"}`}
             >
               {ROTULO_TRILHA[t]}
             </Link>
@@ -258,7 +258,7 @@ export default async function WorkflowPage({
 
       {/* Abas por departamento: cada aba abre o quadro daquele time. "Todos"
           mostra o fluxo inteiro, da entrada ao publicado, numa faixa só. */}
-      <nav aria-label="Departamentos" className="flex flex-wrap items-stretch gap-1 border-b border-line">
+      <nav aria-label="Departamentos" className="flex flex-wrap items-stretch overflow-hidden rounded-xl border border-line bg-panel">
         {[{ key: null, label: "Todos", descricao: "o fluxo inteiro, da entrada ao ar" }, ...DEPARTAMENTOS].map((d) => {
           const key = d.key as Departamento | null;
           const cols = COLUNAS.filter((c) => !key || DEPARTAMENTO_DA_COLUNA[c.key] === key);
@@ -270,8 +270,8 @@ export default async function WorkflowPage({
               href={url(marcaSel?.slug ?? null, trilhaSel, key)}
               aria-current={ativo ? "page" : undefined}
               title={d.descricao}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm transition-colors ${
-                ativo ? "border-ink font-semibold text-ink" : "border-transparent text-dim hover:text-ink"
+              className={`inline-flex items-center gap-2 border-r border-line px-4 py-2.5 text-sm transition-colors last:border-r-0 ${
+                ativo ? "bg-panel2 font-semibold text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"
               }`}
             >
               {d.label}
@@ -324,27 +324,17 @@ export default async function WorkflowPage({
               </div>
             )}
 
-            {/* Kanban na horizontal: colunas de largura fixa lado a lado e
-                rolagem no eixo x. Empilhar em grid fazia a coluna encolher até
-                o card não caber, e o fluxo deixava de se ler da esquerda para a
-                direita, que é como a operação pensa o trabalho. */}
-            <div className="-mx-1 overflow-x-auto px-1 pb-3">
-              <div className="flex items-start gap-3">
+            {/* Colunas com limite (template P02, opção 1): grade que cabe na tela, lida da esquerda para a direita e de cima para baixo; sem rolagem interna nem rolagem lateral */}
+            <div className="grid gap-4 pb-1 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="contents">
                 {colunasVisiveis.map((col, iCol) => {
                   const lista = porColuna.get(col.key) ?? [];
                   const atrasadosNaColuna = lista.filter((c) => c.prazo?.estado === "estourado").length;
                   return (
                     <Fragment key={col.key}>
-                      {iCol > 0 && (
-                        <span aria-hidden className="mt-14 shrink-0 self-start text-line2">
-                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" className="h-4 w-4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                            <path d="M5 12h14M13 6l6 6-6 6" />
-                          </svg>
-                        </span>
-                      )}
                     <section
                       aria-label={col.label}
-                      className="flex w-[19rem] shrink-0 flex-col rounded-xl border border-line bg-panel"
+                      className="flex min-w-0 flex-col rounded-xl border border-line bg-panel"
                     >
                       <header className="sticky top-16 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2">
@@ -369,17 +359,22 @@ export default async function WorkflowPage({
                         )}
                       </header>
 
-                      <ul className="flex max-h-[70vh] flex-1 flex-col gap-3 overflow-y-auto p-3">
+                      <ul className="flex flex-1 flex-col gap-3 p-3">
                         {lista.length === 0 && (
                           <li className="rounded-lg border border-dashed border-line px-3 py-8 text-center text-xs text-faint">
                             nenhuma demanda aqui
                           </li>
                         )}
-                        {lista.slice(0, 30).map((card) => (
+                        {/* Colunas com limite (template P02, opção 1): 2 cartões por coluna; o resto fica em Posts */}
+                        {lista.slice(0, 2).map((card) => (
                           <WorkflowCard key={card.id} card={card} />
                         ))}
-                        {lista.length > 30 && (
-                          <li className="px-1 pt-1 text-center text-xs text-faint">+ {lista.length - 30} mais</li>
+                        {lista.length > 2 && (
+                          <li className="px-1 pt-1 text-center text-xs">
+                            <Link href="/posts" className="text-info hover:underline">
+                              ver todos ({lista.length}) em Posts
+                            </Link>
+                          </li>
                         )}
                       </ul>
                     </section>

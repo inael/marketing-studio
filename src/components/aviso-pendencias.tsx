@@ -64,7 +64,8 @@ export function AvisoPendencias({ resumo }: { resumo: ResumoPendencias }) {
   // do lado do menu.
   return createPortal(
     <div className="fixed inset-0 z-[70] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Primeiros passos">
-      <button type="button" aria-label="Fechar" onClick={() => setAberto(false)} className="absolute inset-0 bg-black/60" />
+      {/* o fundo não tem o realce de hover do resto dos botões (senão a tela inteira fica colorida) */}
+      <button type="button" aria-label="Fechar" onClick={() => setAberto(false)} className="absolute inset-0 bg-black/60" style={{ boxShadow: "none" }} />
       <div className="relative w-full max-w-lg overflow-hidden rounded-2xl border border-line bg-panel shadow-2xl">
         <header className="border-b border-line px-6 py-5">
           <h2 className="font-display text-lg font-semibold text-ink">Falta pouco para o estúdio rodar sozinho</h2>

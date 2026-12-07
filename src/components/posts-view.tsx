@@ -154,7 +154,8 @@ function Trilha({
         A IA escreve a legenda e o prompt da arte, mas a imagem só é gerada quando você manda, e o
         post só vai pro Instagram depois de aprovado. Clique numa etapa pra ver só os posts dela.
       </p>
-      <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Etapas no topo com filtro (template P03, opção 1): chips com contagem; clicar filtra a grade */}
+      <ol className="flex flex-wrap gap-2">
         {passos.map((p, i) => {
           const on = etapa === p.key;
           return (
@@ -163,24 +164,20 @@ function Trilha({
                 type="button"
                 onClick={() => onEtapa(on ? null : p.key)}
                 aria-pressed={on}
-                className={`h-full w-full rounded-md border p-3 text-left transition-colors ${
-                  on ? "border-line2 bg-panel2" : "border-line bg-panel hover:border-line2"
+                title={p.acao}
+                className={`inline-flex w-52 items-center justify-center gap-2 rounded-full border px-3 py-1.5 text-xs transition-colors ${
+                  on ? "border-line2 bg-panel2 text-ink" : "border-line bg-panel text-dim hover:border-line2 hover:text-ink"
                 }`}
               >
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
-                      p.n > 0 && p.key !== "publicado" ? "bg-ink text-canvas" : "bg-panel2 text-faint"
-                    }`}
-                  >
-                    {i + 1}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-xs font-medium text-ink">{p.titulo}</span>
-                  <span className={`shrink-0 text-sm font-semibold ${p.n > 0 ? "text-ink" : "text-faint"}`}>
-                    {p.n}
-                  </span>
-                </div>
-                <p className="mt-1.5 text-[11px] leading-snug text-faint">{p.acao}</p>
+                <span
+                  className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10px] font-semibold ${
+                    p.n > 0 && p.key !== "publicado" ? "bg-ink text-canvas" : "bg-panel2 text-faint"
+                  }`}
+                >
+                  {i + 1}
+                </span>
+                <span className="font-medium">{p.titulo}</span>
+                <span className={`font-semibold ${p.n > 0 ? "text-ink" : "text-faint"}`}>{p.n}</span>
               </button>
             </li>
           );

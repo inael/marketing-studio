@@ -15,7 +15,16 @@ const RITMOS = [
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-export function SerieForm({ marcas, rascunhos }: { marcas: Marca[]; rascunhos: Rascunho[] }) {
+type Agendado = { brand_id: string; scheduled_at: string };
+
+// um post conflita quando já há outro da mesma marca a menos de 1 hora dele
+const conflitaCom = (agenda: Agendado[], marca: string, quando: string) => {
+  if (!quando) return false;
+  const t = new Date(quando).getTime();
+  return agenda.some((a) => a.brand_id === marca && Math.abs(new Date(a.scheduled_at).getTime() - t) < 60 * 60 * 1000);
+};
+
+export function SerieForm({ marcas, rascunhos, agenda }: { marcas: Marca[]; rascunhos: Rascunho[]; agenda: Agendado[] }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [marca, setMarca] = useState(marcas[0]?.id ?? "");
@@ -186,6 +195,11 @@ export function SerieForm({ marcas, rascunhos }: { marcas: Marca[]; rascunhos: R
           <h2 className="text-sm font-semibold text-ink">Datas</h2>
           <span className="rounded-full bg-panel2 px-2.5 py-0.5 text-xs text-dim">{escolhidos.length}</span>
         </header>
+        {escolhidos.filter((id) => conflitaCom(agenda, marca, dataDe(id))).length > 0 && (
+          <p className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-xs text-bad">
+            {escolhidos.filter((id) => conflitaCom(agenda, marca, dataDe(id))).length} post(s) conflitam com outro desta marca. Ajuste as datas antes de agendar.
+          </p>
+        )}
         {escolhidos.length === 0 ? (
           <p className="flex items-center gap-2 rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs text-faint">
             Escolha os posts da marca para ver as datas aqui.
@@ -204,6 +218,9 @@ export function SerieForm({ marcas, rascunhos }: { marcas: Marca[]; rascunhos: R
                     onChange={(e) => setDatas((d) => ({ ...d, [id]: e.target.value }))}
                     className="min-h-11 rounded-lg border border-line bg-panel px-2 text-xs text-ink"
                   />
+                  {conflitaCom(agenda, marca, dataDe(id)) && (
+                    <span className="w-full text-[11px] font-medium text-bad">Conflito: já há outro post desta marca nessa hora.</span>
+                  )}
                 </li>
               );
             })}

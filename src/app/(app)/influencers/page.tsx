@@ -31,7 +31,7 @@ export default async function InfluencersPage({
       )}
 
       <div className="mb-8 grid gap-4 lg:grid-cols-2">
-        <form action={gerarComIA} className="space-y-3 rounded-xl border border-line bg-panel p-5">
+        <form action={gerarComIA} className="flex flex-col gap-3 rounded-xl border border-line bg-panel p-5">
           <div>
             <h2 className="text-sm font-semibold text-ink">Criar com IA</h2>
             <p className="mt-0.5 text-xs text-faint">
@@ -71,14 +71,23 @@ export default async function InfluencersPage({
               className={inputCls}
             />
           </div>
-          <button type="submit" className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-canvas">
+          <button type="submit" className="mt-auto inline-flex w-fit items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-canvas">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M3 20c.6-3.2 3-5 6-5s5.4 1.8 6 5" /><path d="M18 8v6M15 11h6" /></svg>
             Criar personagens
           </button>
         </form>
 
-        <details className="rounded-xl border border-line bg-panel p-5" open={novo === "1"}>
-          <summary className="cursor-pointer text-sm font-semibold text-ink">Cadastrar na mão</summary>
-          <form action={criarNaMao} className="mt-3 space-y-3">
+        <details className="flex flex-col rounded-xl border border-line bg-panel p-5" open={novo === "1"}>
+          <summary className="flex cursor-pointer list-none items-start justify-between gap-3">
+            <span>
+              <span className="block text-sm font-semibold text-ink">Cadastrar na mão</span>
+              <span className="mt-0.5 block text-xs text-faint">
+                Você digita a ficha de alguém que já existe ou que já tem em mente.
+              </span>
+            </span>
+            <span aria-hidden className="mt-0.5 text-xs text-faint">▾</span>
+          </summary>
+          <form action={criarNaMao} className="mt-4 flex flex-1 flex-col gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls}>Nome</label>
@@ -124,7 +133,8 @@ export default async function InfluencersPage({
               <label className={labelCls}>Voz</label>
               <input name="voz" className={inputCls} />
             </div>
-            <button type="submit" className="rounded-md bg-ink px-4 py-2 text-sm font-semibold text-canvas">
+            <button type="submit" className="mt-auto inline-flex w-fit items-center gap-2 rounded-md bg-ink px-4 py-2 text-sm font-semibold text-canvas">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 5v14M5 12h14" /></svg>
               Cadastrar
             </button>
           </form>

@@ -190,6 +190,8 @@ export function RelogioCiclo({
 
       {erro && <p role="alert" className="mt-2 text-[11px] text-bad">{erro}</p>}
 
+      {/* a barra so existe enquanto o ciclo roda: parada, parecia uma barra de rolagem */}
+      {rodando && (
       <div
         role="progressbar"
         aria-valuenow={pct}
@@ -202,9 +204,10 @@ export function RelogioCiclo({
           className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${
             !rodando ? "bg-line2" : atrasados > 0 ? "bg-bad" : "bg-ink"
           }`}
-          style={{ width: `${rodando ? pct : estado === "encerrado" ? 100 : 0}%` }}
+          style={{ width: `${pct}%` }}
         />
       </div>
+      )}
     </div>
   );
 }
