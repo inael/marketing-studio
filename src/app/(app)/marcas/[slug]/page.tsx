@@ -329,7 +329,12 @@ export default async function EditBrandPage({
                             <button
                               type="submit"
                               aria-label={`${dias[ordem.indexOf(wd)]} ${String(h).padStart(2, "0")}h ${marcado(wd, h) ? "marcado" : "livre"}`}
-                              className={`block h-5 w-full rounded transition-colors ${marcado(wd, h) ? "bg-info/70" : "bg-panel2 hover:bg-line2"}`}
+                              // A célula marcada também é clicável: é assim que
+                              // se desmarca um horário. Sem nenhuma reação ao
+                              // passar o mouse ela parece um selo, e não um
+                              // botão. O hover aqui clareia a própria cor, sem
+                              // voltar à película amarela que foi removida.
+                              className={`block h-5 w-full rounded transition-colors ${marcado(wd, h) ? "bg-info/70 hover:bg-info" : "bg-panel2 hover:bg-line2"}`}
                             />
                           </form>
                         </td>
