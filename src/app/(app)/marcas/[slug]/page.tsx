@@ -285,7 +285,7 @@ export default async function EditBrandPage({
                             <button
                               type="submit"
                               aria-label={`${dias[ordem.indexOf(wd)]} ${String(h).padStart(2, "0")}h ${marcado(wd, h) ? "marcado" : "livre"}`}
-                              className={`block h-5 w-full rounded transition-colors ${marcado(wd, h) ? "bg-info/70 hover:bg-info/40" : "bg-panel2 hover:bg-line2"}`}
+                              className={`block h-5 w-full rounded transition-colors ${marcado(wd, h) ? "bg-info/70" : "bg-panel2 hover:bg-line2"}`}
                             />
                           </form>
                         </td>
@@ -408,7 +408,7 @@ export default async function EditBrandPage({
                   target="_blank"
                   rel="noreferrer"
                   title="Abrir no Instagram"
-                  className="font-mono text-dim transition-colors hover:text-info hover:underline"
+                  className="font-mono text-dim transition-colors hover:underline"
                 >
                   @{s.value}
                 </a>

@@ -595,7 +595,7 @@ export function PostsView({
         <button
           onClick={(e) => { e.stopPropagation(); confirmarPublicar(p, () => act(publishPostAction, p.id, "Publicado no Instagram.")); }}
           disabled={pending}
-          className={acaoBtn + " hover:text-info hover:border-info/50"}
+          className={acaoBtn + " "}
         >
           Publicar
         </button>
@@ -963,7 +963,7 @@ export function PostsView({
                   </div>
                 </div>
                 <button type="button" onClick={gerarSelecionadas} disabled={pending || genId !== null}
-                  className="rounded-md border border-warn/40 px-3 py-1.5 text-xs text-warn transition-colors hover:bg-warn/10 disabled:opacity-50">
+                  className="rounded-md border border-warn/40 px-3 py-1.5 text-xs text-warn transition-colors  disabled:opacity-50">
                   Gerar imagens
                 </button>
                 <button type="button" onClick={approveSelected} disabled={pending || rascunhos === 0}
@@ -1097,7 +1097,7 @@ export function PostsView({
                       <button
                         onClick={() => gerarArte(p.id)}
                         disabled={genId !== null}
-                        className="rounded-md border border-warn/40 px-2.5 py-1 text-xs text-warn transition-colors hover:bg-warn/10 disabled:opacity-50"
+                        className="rounded-md border border-warn/40 px-2.5 py-1 text-xs text-warn transition-colors  disabled:opacity-50"
                       >
                         {genId === p.id ? "gerando…" : "Gerar imagem"}
                       </button>
@@ -1116,7 +1116,7 @@ export function PostsView({
                       <button
                         onClick={() => { confirmarPublicar(p, () => act(publishPostAction, p.id, "Publicado no Instagram.")); }}
                         disabled={pending}
-                        className="rounded-md border border-line px-2.5 py-1 text-xs text-dim transition-colors hover:border-info/50 hover:text-info disabled:opacity-50"
+                        className="rounded-md border border-line px-2.5 py-1 text-xs text-dim transition-colors  disabled:opacity-50"
                       >
                         Publicar
                       </button>
@@ -1500,7 +1500,7 @@ export function PostsView({
                   <button
                     onClick={() => gerarArte(open.id, promptDraft)}
                     disabled={genId !== null || !promptDraft.trim()}
-                    className="rounded-md border border-warn/40 px-3 py-1.5 text-xs text-warn transition-colors hover:bg-warn/10 disabled:opacity-40"
+                    className="rounded-md border border-warn/40 px-3 py-1.5 text-xs text-warn transition-colors  disabled:opacity-40"
                   >
                     {genId === open.id
                       ? "gerando… (leva ~40s)"
@@ -1624,7 +1624,7 @@ export function PostsView({
                   <button
                     onClick={() => { confirmarPublicar(open, () => act(publishPostAction, open.id, "Publicado no Instagram.")); }}
                     disabled={pending}
-                    className="rounded-md border border-line px-3 py-1.5 text-xs text-dim hover:border-info/50 hover:text-info disabled:opacity-50"
+                    className="rounded-md border border-line px-3 py-1.5 text-xs text-dim  disabled:opacity-50"
                   >
                     Publicar agora
                   </button>

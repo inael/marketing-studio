@@ -107,37 +107,6 @@ button:disabled,
   cursor: not-allowed;
 }
 
-/* ao passar o mouse, todo botão ganha uma película da cor de destaque (info) por cima do fundo atual */
-button,
-[role="button"],
-[role="tab"] {
-  transition: box-shadow 150ms ease;
-}
-/* a cor do hover segue o tipo de ação, pela cor que o próprio botão já usa:
-   verde (ok) para aprovar e salvar, âmbar (warn) para pendências, vermelho (bad) para remover;
-   o resto fica amarelo (info). A ordem importa: a última regra que casar vence. */
-/* cada botão recebe uma cor do rodízio de 6 (data-cor 0 a 5, marcado por CorBotoes).
-   Os links com cara de botão (borda + cantos) entram no mesmo rodízio. */
-:root {
-  --cor-0: #ffd400; /* amarelo */
-  --cor-1: #34d399; /* verde */
-  --cor-2: #60a5fa; /* azul */
-  --cor-3: #fb7185; /* vermelho */
-  --cor-4: #a78bfa; /* roxo */
-  --cor-5: #fb923c; /* laranja */
-}
-/* sem data-cor ainda (antes da marcação): amarelo padrão */
-button:not(:disabled):not([data-cor]):hover,
-[role="button"]:not([aria-disabled="true"]):not([data-cor]):hover,
-[role="tab"]:not([aria-disabled="true"]):not([data-cor]):hover {
-  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-0) 14%, transparent);
-}
-button[data-cor="0"]:not(:disabled):hover, [role="tab"][data-cor="0"]:hover, a[href][data-cor="0"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-0) 16%, transparent); }
-button[data-cor="1"]:not(:disabled):hover, [role="tab"][data-cor="1"]:hover, a[href][data-cor="1"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-1) 16%, transparent); }
-button[data-cor="2"]:not(:disabled):hover, [role="tab"][data-cor="2"]:hover, a[href][data-cor="2"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-2) 16%, transparent); }
-button[data-cor="3"]:not(:disabled):hover, [role="tab"][data-cor="3"]:hover, a[href][data-cor="3"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-3) 16%, transparent); }
-button[data-cor="4"]:not(:disabled):hover, [role="tab"][data-cor="4"]:hover, a[href][data-cor="4"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-4) 16%, transparent); }
-button[data-cor="5"]:not(:disabled):hover, [role="tab"][data-cor="5"]:hover, a[href][data-cor="5"]:hover { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--cor-5) 16%, transparent); }
 
 /* scrollbar discreta, coerente com o tema */
 * {

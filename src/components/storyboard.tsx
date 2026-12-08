@@ -329,7 +329,7 @@ export function Storyboard({ brands }: { brands: BrandLite[] }) {
                   <button type="button" onClick={() => gerarFrame(i)} disabled={sc.fBusy} className="rounded-md border border-line px-2.5 py-1 text-xs text-dim transition-colors hover:text-ink disabled:opacity-50">
                     {sc.fBusy ? "…" : sc.frameUrl ? "Refazer frame" : "Gerar frame"}
                   </button>
-                  <button type="button" onClick={() => gerarVideo(i)} disabled={!sc.frameUrl || sc.vBusy} className="rounded-md border border-line px-2.5 py-1 text-xs text-dim transition-colors hover:text-info disabled:opacity-40">
+                  <button type="button" onClick={() => gerarVideo(i)} disabled={!sc.frameUrl || sc.vBusy} className="rounded-md border border-line px-2.5 py-1 text-xs text-dim transition-colors disabled:opacity-40">
                     {sc.vBusy ? "gerando vídeo…" : "Gerar vídeo"}
                   </button>
                   {sc.videoUrl && (

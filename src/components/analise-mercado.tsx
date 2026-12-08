@@ -103,7 +103,7 @@ export function AnaliseMercadoPainel({ brandId, slug, temSite, jaCadastrados, in
               href={/^https?:\/\//i.test(c.site) ? c.site : `https://${c.site}`}
               target="_blank"
               rel="noreferrer"
-              className="truncate text-[11px] text-faint hover:text-info hover:underline"
+              className="truncate text-[11px] text-faint hover:underline"
             >
               {c.site.replace(/^https?:\/\//i, "")}
             </a>

@@ -103,11 +103,11 @@ export default async function ContasPage() {
       <div className="overflow-x-auto rounded-xl border border-line bg-panel">
         <table className="w-full table-fixed border-collapse text-sm">
           <colgroup>
-            <col className="w-[26%]" />
-            <col className="w-[15%]" />
-            <col className="w-[17%]" />
-            <col className="w-[22%]" />
+            <col className="w-[24%]" />
+            <col className="w-[14%]" />
+            <col className="w-[16%]" />
             <col className="w-[20%]" />
+            <col className="w-[26%]" />
           </colgroup>
           <thead>
             <tr className="border-b border-line bg-panel2/50 text-left text-[11px] font-bold uppercase tracking-[0.16em] text-faint">
@@ -143,8 +143,9 @@ export default async function ContasPage() {
                   </span>
                 </td>
                 <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
-                  <span className="flex items-center justify-end gap-3">
-                    <Link href={l.href} className="text-[11px] text-faint hover:text-dim">
+                  {/* grade: o botão ocupa sempre a mesma coluna à direita, então fica alinhado em todas as linhas */}
+                  <span className="grid grid-cols-[auto_8rem] items-center justify-end gap-3">
+                    <Link href={l.href} className="whitespace-nowrap text-[11px] text-faint hover:text-dim">
                       {l.verRotulo}
                     </Link>
                     {/* <a> cru, não <Link>: a rota responde com redirect para o
@@ -156,7 +157,7 @@ export default async function ContasPage() {
                           ? "Abre o LinkedIn para autorizar. A publicação só funciona depois que a Community Management API for aprovada."
                           : `Abre o ${l.rede} no navegador para autorizar a conta`
                       }
-                      className={`inline-flex min-h-9 w-32 items-center justify-center gap-1.5 rounded-md px-3 text-xs font-medium transition-opacity hover:opacity-90 ${
+                      className={`inline-flex min-h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-opacity hover:opacity-90 ${
                         l.ok ? "border border-line text-dim hover:text-ink" : "bg-ink text-canvas"
                       }`}
                     >
