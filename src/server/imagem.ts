@@ -1,89 +1,100 @@
-// Geração de imagem pelo mesmo proxy que o estúdio já usa para texto.
+// Geração de arte pela ASSINATURA da Higgsfield. Caminho único.
 //
-// Por que isto existe: a arte dependia da chave de API da Higgsfield, cuja
-// carteira é separada do plano do app web. Com a carteira zerada, nenhuma
-// imagem saía, e recarregá-la seria pagar duas vezes pelo mesmo serviço, já
-// que a assinatura do site já está paga e não abastece aquela chave.
+// POR QUE NÃO TEM ALTERNATIVA
 //
-// O proxy de texto (LiteLLM) expõe modelos de imagem pela rota padrão
-// `/images/generations`, com a credencial que já funciona. Medido em
-// 08/12/2026: `openrouter/google/gemini-2.5-flash-image` e
-// `openrouter/google/gemini-nano-banana-2.1` responderam 200 com imagem.
+// Já existiu aqui um desvio pelo proxy de texto (LiteLLM), que também gera
+// imagem. Ele saiu de propósito, por decisão do Inael em 08/12/2026: a
+// assinatura Higgsfield está paga, tem crédito que renova todo mês e tem os
+// modelos ilimitados. Pagar de novo por fora, ou cair em outro provedor quando
+// a Higgsfield falha, mistura duas estéticas na mesma marca e esconde o
+// problema real em vez de mostrá-lo.
 //
-// A Higgsfield continua disponível como alternativa para quem tiver saldo
-// nela; o que muda é que ela deixa de ser o único caminho.
+// Então aqui, quando a Higgsfield não responde, a geração FALHA e diz por quê.
+// Falhar alto é o comportamento desejado: a arte errada publicada é pior que a
+// arte que não saiu.
+//
+// COMO A ASSINATURA É ALCANÇADA
+//
+// Não é pela carteira de API (api.higgsfield.ai), que é cobrada à parte e está
+// zerada. É pelo gateway do próprio site, o mesmo que a CLI oficial usa, com
+// token OAuth renovável. Toda essa mecânica está em `higgsfield-assinatura.ts`.
 
-import { getAiConfig, getSettings } from "./settings";
+import { getSettings } from "./settings";
 import { uploadPublic } from "./r2";
+import { gerarPelaAssinatura } from "./higgsfield-assinatura";
 
-export const MODELO_IMAGEM_PADRAO = "openrouter/google/gemini-2.5-flash-image";
+/**
+ * Modelo padrão da arte.
+ *
+ * `nano_banana_pro_unlimited` é o ilimitado do plano: não consome crédito.
+ * O nome saiu do binário da CLI oficial, e é trocável em
+ * `app_settings.imagem_modelo` sem deploy. Para ver o que cada modelo aceita:
+ * `higgsfield model get <job_type>`.
+ */
+export const MODELO_IMAGEM_PADRAO = "nano_banana_pro_unlimited";
 
 export type ResultadoImagem = { ok: true; url: string } | { ok: false; erro: string };
-
-type RespostaImagem = {
-  data?: { b64_json?: string; url?: string; revised_prompt?: string }[];
-  error?: { message?: string };
-};
 
 /** 1:1 para post quadrado, 9:16 para reel e story */
 export type Formato = "quadrado" | "vertical";
 
-const TAMANHO: Record<Formato, string> = {
-  quadrado: "1024x1024",
-  vertical: "1024x1792",
+const PROPORCAO: Record<Formato, string> = {
+  quadrado: "1:1",
+  vertical: "9:16",
 };
 
 /**
- * Gera a imagem e guarda a cópia no R2.
+ * Gera a arte e guarda a cópia no R2.
  *
- * A cópia no R2 não é opcional: a URL que o provedor devolve é temporária, e
+ * A cópia no R2 não é opcional: a URL que a Higgsfield devolve é temporária, e
  * foi exatamente assim que as fotos das marcas morreram antes, salvas como
  * link assinado que expirou semanas depois. O que vai para o banco é sempre o
  * endereço da cópia.
  */
 export async function gerarImagem(
   prompt: string,
-  brandId: string,
-  formato: Formato = "quadrado"
+  /** null quando a peça não pertence a uma marca (retrato solto, teste) */
+  brandId: string | null,
+  formato: Formato = "quadrado",
 ): Promise<ResultadoImagem> {
   const texto = prompt.trim();
   if (!texto) return { ok: false, erro: "sem prompt para gerar a imagem" };
 
   const s = await getSettings();
-  const cfg = await getAiConfig(s);
-  if (!cfg) return { ok: false, erro: "IA não configurada: preencha o provedor em Config" };
-
   const modelo = s.imagem_modelo || MODELO_IMAGEM_PADRAO;
 
-  let resp: Response;
-  try {
-    resp = await fetch(`${cfg.baseUrl.replace(/\/$/, "")}/images/generations`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}` },
-      body: JSON.stringify({ model: modelo, prompt: texto, n: 1, size: TAMANHO[formato] }),
-    });
-  } catch (e) {
-    return { ok: false, erro: `não consegui falar com o provedor: ${(e as Error).message}` };
+  const r = await gerarPelaAssinatura(
+    modelo,
+    { prompt: texto, aspect_ratio: PROPORCAO[formato] },
+    { tipo: "images" },
+  );
+
+  if (!r.ok) {
+    // o conselho vem junto com o erro: sem ele a pessoa vê "recusado" e não
+    // tem como saber que o conserto é um login numa máquina com navegador
+    return {
+      ok: false,
+      erro: r.precisaLogin
+        ? `${r.erro}. Conecte a assinatura: \`higgsfield auth login\` e \`npm run hf:adotar\`.`
+        : r.erro,
+    };
   }
 
-  const dados = (await resp.json().catch(() => ({}))) as RespostaImagem;
-  if (!resp.ok) {
-    return { ok: false, erro: dados.error?.message ?? `o provedor respondeu ${resp.status}` };
-  }
-
-  const item = dados.data?.[0];
-  if (!item) return { ok: false, erro: "o provedor respondeu sem imagem" };
+  const origem = r.urls[0];
+  if (!origem) return { ok: false, erro: "a Higgsfield terminou o job sem devolver imagem" };
 
   try {
-    const bytes = item.b64_json
-      ? Buffer.from(item.b64_json, "base64")
-      : item.url
-        ? Buffer.from(await (await fetch(item.url)).arrayBuffer())
-        : null;
-    if (!bytes || bytes.length === 0) return { ok: false, erro: "a imagem veio vazia" };
+    const resp = await fetch(origem);
+    if (!resp.ok) {
+      return { ok: false, erro: `não consegui baixar a arte gerada (${resp.status})` };
+    }
+    const bytes = Buffer.from(await resp.arrayBuffer());
+    if (bytes.length === 0) return { ok: false, erro: "a imagem veio vazia" };
 
-    const chave = `marcas/${brandId}/arte/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.png`;
-    return { ok: true, url: await uploadPublic(bytes, chave, "image/png") };
+    const extensao = origem.match(/\.(png|jpe?g|webp)(?:\?|$)/i)?.[1]?.toLowerCase() ?? "png";
+    const tipo = extensao === "png" ? "image/png" : extensao === "webp" ? "image/webp" : "image/jpeg";
+    const chave = `marcas/${brandId ?? "sem-marca"}/arte/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extensao}`;
+    return { ok: true, url: await uploadPublic(bytes, chave, tipo) };
   } catch (e) {
     return { ok: false, erro: `a imagem veio, mas não consegui guardá-la: ${(e as Error).message}` };
   }

@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
-import { hfGenerate } from "@/server/higgsfield";
 import { saveRemoteMedia } from "@/server/media";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
+import { gerarPelaAssinatura } from "@/server/higgsfield-assinatura";
+import { MODELO_IMAGEM_PADRAO } from "@/server/imagem";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,15 +32,16 @@ export async function POST(req: NextRequest) {
   const prompt = body.prompt?.trim();
   if (!prompt) return NextResponse.json({ error: "descreva a imagem" }, { status: 400 });
 
-  const r = await hfGenerate(body.model || DEFAULT_IMAGE_MODEL, {
+  // Assinatura Higgsfield, caminho único (ver cabeçalho de imagem.ts).
+  const r = await gerarPelaAssinatura(body.model || MODELO_IMAGEM_PADRAO, {
     prompt,
     aspect_ratio: body.aspect_ratio || "1:1",
-    resolution: "1080p",
   });
-  if (r.error || !r.imageUrl) {
-    return NextResponse.json({ error: r.error ?? "sem imagem" }, { status: 502 });
+  if (!r.ok) {
+    // 401 quando é credencial, para o cliente distinguir de falha do modelo
+    return NextResponse.json({ error: r.erro }, { status: r.precisaLogin ? 401 : 502 });
   }
 
-  const url = await saveRemoteMedia(r.imageUrl, body.brand_id || null, "higgsfield");
+  const url = await saveRemoteMedia(r.urls[0], body.brand_id || null, "higgsfield");
   return NextResponse.json({ url });
 }

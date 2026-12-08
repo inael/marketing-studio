@@ -12,9 +12,7 @@ import {
   updateInfluencer,
 } from "@/server/influencers";
 import { criarInfluencersComIA } from "@/server/influencers-ia";
-import { hfGenerate } from "@/server/higgsfield";
-import { saveRemoteMedia } from "@/server/media";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
+import { gerarImagem } from "@/server/imagem";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -94,15 +92,12 @@ export async function gerarRetrato(id: string): Promise<{ ok: boolean; error?: s
     return { ok: false, error: "descreva a aparência com mais detalhe antes de gerar o retrato" };
   }
 
-  const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
-    prompt: promptRetrato(inf),
-    aspect_ratio: "1:1",
-    resolution: "1080p",
-  });
-  if (r.error || !r.imageUrl) return { ok: false, error: r.error ?? "a IA não devolveu imagem" };
+  // Pela assinatura da Higgsfield, como toda arte do estúdio. A cópia no R2
+  // já sai feita de dentro de gerarImagem.
+  const r = await gerarImagem(promptRetrato(inf), inf.brand_id, "quadrado");
+  if (!r.ok) return { ok: false, error: r.erro };
 
-  const url = await saveRemoteMedia(r.imageUrl, inf.brand_id, "influencer");
-  await updateInfluencer(id, { foto_url: url });
+  await updateInfluencer(id, { foto_url: r.url });
   revalidatePath("/influencers");
   return { ok: true };
 }

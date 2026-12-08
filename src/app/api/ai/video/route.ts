@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
-import { hfGenerate } from "@/server/higgsfield";
 import { saveRemoteMedia } from "@/server/media";
-import { DEFAULT_VIDEO_MODEL } from "@/lib/models";
+import { gerarPelaAssinatura, MODELO_VIDEO_PADRAO } from "@/server/higgsfield-assinatura";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -28,15 +27,16 @@ export async function POST(req: NextRequest) {
   const prompt = body.prompt?.trim();
   if (!prompt) return NextResponse.json({ error: "descreva o movimento" }, { status: 400 });
 
-  const r = await hfGenerate(
-    body.model || DEFAULT_VIDEO_MODEL,
+  // Assinatura Higgsfield, caminho único (ver cabeçalho de imagem.ts).
+  const r = await gerarPelaAssinatura(
+    body.model || MODELO_VIDEO_PADRAO,
     { image_url: body.image_url, prompt, duration: body.duration || 5 },
-    280_000
+    { tipo: "videos", timeoutMs: 280_000 }
   );
-  if (r.error || !r.videoUrl) {
-    return NextResponse.json({ error: r.error ?? "sem vídeo" }, { status: 502 });
+  if (!r.ok) {
+    return NextResponse.json({ error: r.erro }, { status: r.precisaLogin ? 401 : 502 });
   }
 
-  const url = await saveRemoteMedia(r.videoUrl, body.brand_id || null, "higgsfield-video");
+  const url = await saveRemoteMedia(r.urls[0], body.brand_id || null, "higgsfield-video");
   return NextResponse.json({ url });
 }

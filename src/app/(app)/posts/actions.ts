@@ -16,10 +16,7 @@ import { getSettings, setSettings } from "@/server/settings";
 import { exigirMarca, AcessoNegado, type Acao } from "@/server/permissoes";
 import { transicionar } from "@/server/post-estado";
 import { auditar } from "@/server/permissoes";
-import { hfGenerate } from "@/server/higgsfield";
 import { getInfluencer, promptComPersonagem, fotosDoInfluencer, locaisDaMarca } from "@/server/influencers";
-import { saveRemoteMedia } from "@/server/media";
-import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
 import { gerarImagem } from "@/server/imagem";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
@@ -169,26 +166,13 @@ export async function generatePostImage(
     : [[], []];
   const prompt = inf ? promptComPersonagem(inf, cena, vertical, { fotos, locais }) : cena;
 
-  // O proxy de texto, que já tem credencial funcionando, gera a imagem e
-  // guarda a cópia no R2. A Higgsfield fica como alternativa para quem tiver
-  // saldo na carteira de API dela, que é separada da assinatura do site.
+  // A assinatura da Higgsfield é o caminho único da arte: sem desvio para
+  // outro provedor, nem quando ela falha (o porquê está no cabeçalho de
+  // imagem.ts). Falhar alto aqui é intencional, porque trocar de gerador
+  // calado mudaria a estética da marca no meio da fila.
   const img = await gerarImagem(prompt, post.brand_id, vertical ? "vertical" : "quadrado");
-  let url: string;
-  if (img.ok) {
-    url = img.url;
-  } else {
-    const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
-      prompt,
-      aspect_ratio: vertical ? "9:16" : "1:1",
-      resolution: "1080p",
-    });
-    // os dois caminhos falharam: dizer os dois motivos, senão a pessoa
-    // conserta um e descobre o outro só na tentativa seguinte
-    if (r.error || !r.imageUrl) {
-      return { ok: false, error: `${img.erro}. Pela Higgsfield: ${r.error ?? "sem imagem"}` };
-    }
-    url = await saveRemoteMedia(r.imageUrl, post.brand_id, "higgsfield");
-  }
+  if (!img.ok) return { ok: false, error: img.erro };
+  const url = img.url;
   // carrossel acumula; imagem/reel tem uma peça só
   await setPostMedia(id, post.tipo === "carousel" ? [...post.media, url] : [url]);
   revalidatePath("/posts");
