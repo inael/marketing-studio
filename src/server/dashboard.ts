@@ -220,7 +220,8 @@ async function calcularDashboard(): Promise<DashboardData> {
       slug: b.slug,
       nome: b.nome,
       cor: b.cor_principal,
-      ig: Boolean(resolveIg(b)),
+      // mesmo criterio de /contas (sem o fallback META_ITBOOSTER_* do resolveIg, que valia para todas as marcas)
+      ig: Boolean(b.ig_user_id) || Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]),
       linkedin: Boolean(b.linkedin_org_id),
       picture: avatarOf(b),
     }));

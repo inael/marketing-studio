@@ -333,6 +333,24 @@ export function CreateForm({
     } catch {
       dim = {};
     }
+    // Imagem pequena sobe pelo servidor: não depende de CORS do R2 no navegador.
+    if (mime.startsWith("image/") && blob.size <= 4 * 1024 * 1024) {
+      onPct(0);
+      const fd = new FormData();
+      fd.append("arquivo", new File([blob], name, { type: mime }));
+      fd.append("brandId", brand?.id ?? "");
+      if (dim.largura) fd.append("largura", String(dim.largura));
+      if (dim.altura) fd.append("altura", String(dim.altura));
+      const r = await fetch("/api/media/servidor", { method: "POST", body: fd });
+      if (sessaoExpirou(r)) throw new Error("sessão expirada");
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const lista = (d.problemas as { motivo: string; correcao: string }[] | undefined) ?? [];
+        throw new Error(lista.length ? lista.map((p) => `${p.motivo} (${p.correcao})`).join("; ") : (d.error ?? "falha no envio"));
+      }
+      onPct(100);
+      return d.url as string;
+    }
     const pedido = await fetch("/api/media/presign", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
