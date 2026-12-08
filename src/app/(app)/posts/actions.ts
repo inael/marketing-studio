@@ -17,7 +17,7 @@ import { exigirMarca, AcessoNegado, type Acao } from "@/server/permissoes";
 import { transicionar } from "@/server/post-estado";
 import { auditar } from "@/server/permissoes";
 import { hfGenerate } from "@/server/higgsfield";
-import { getInfluencer, promptComPersonagem } from "@/server/influencers";
+import { getInfluencer, promptComPersonagem, fotosDoInfluencer, locaisDaMarca } from "@/server/influencers";
 import { saveRemoteMedia } from "@/server/media";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
 import { getLogtoContext } from "@/lib/auth-dev";
@@ -160,7 +160,13 @@ export async function generatePostImage(
   const vertical = post.tipo === "reel" || post.tipo === "story";
   const influencerId = (post as typeof post & { influencer_id?: string | null }).influencer_id ?? null;
   const inf = influencerId ? await getInfluencer(influencerId) : null;
-  const prompt = inf ? promptComPersonagem(inf, cena, vertical) : cena;
+  // A ficha de ângulos e as fotos do local entram junto: sem elas o gerador
+  // devolve um rosto parecido num escritório inventado, e a "mesma pessoa"
+  // deixa de ser reconhecível entre uma peça e outra.
+  const [fotos, locais] = inf
+    ? await Promise.all([fotosDoInfluencer(inf.id), locaisDaMarca(post.brand_id)])
+    : [[], []];
+  const prompt = inf ? promptComPersonagem(inf, cena, vertical, { fotos, locais }) : cena;
 
   const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
     prompt,

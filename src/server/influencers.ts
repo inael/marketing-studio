@@ -1,3 +1,4 @@
+import { trechoDaFicha, trechoDoLocal, type Foto, type Local } from "./ficha-visual";
 import { sql } from "./db";
 
 export type Influencer = {
@@ -67,11 +68,23 @@ export async function deleteInfluencer(id: string): Promise<void> {
  * rosto. O fecho é a receita de UGC: celular na mão, luz do ambiente, nada de
  * estúdio. Sem isso o modelo entrega publicidade de banco, não vídeo de gente.
  */
-export function promptComPersonagem(inf: Influencer, cena: string, vertical = false): string {
+export function promptComPersonagem(
+  inf: Influencer,
+  cena: string,
+  vertical = false,
+  // A ficha e o local são opcionais para quem chama sem eles continuar
+  // funcionando como antes. Quando existem, mudam o resultado de "uma pessoa
+  // plausível num escritório qualquer" para "esta pessoa, neste lugar".
+  extras: { fotos?: Foto[]; locais?: Local[] } = {}
+): string {
+  const ficha = extras.fotos?.length ? trechoDaFicha(extras.fotos, inf.nome) : "";
+  const local = extras.locais?.length ? trechoDoLocal(extras.locais) : "";
   const partes = [
     `Foto no estilo UGC (conteúdo de pessoa real, não publicidade).`,
     `PESSOA (sempre a mesma em todas as peças): ${inf.aparencia}`,
     inf.idade ? `Aparenta ${inf.idade} anos.` : "",
+    ficha,
+    local,
     `CENA: ${cena}`,
     `Registro: foto de celular, luz natural do ambiente, enquadramento ${vertical ? "vertical 9:16, selfie ou braço estendido" : "quadrado"}, textura real de pele, leve grão.`,
     `Proibido: aparência de banco de imagens, pose de estúdio, iluminação de anúncio, texto na imagem, marca d'água, roxo ou neon, cara de IA.`,
@@ -90,4 +103,41 @@ export function promptRetrato(inf: Influencer): string {
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** a ficha de ângulos de um influencer */
+export async function fotosDoInfluencer(influencerId: string): Promise<Foto[]> {
+  try {
+    return await sql<Foto[]>`
+      select angulo, url from influencer_fotos where influencer_id = ${influencerId}`;
+  } catch {
+    return [];
+  }
+}
+
+export async function salvarFotoDoInfluencer(
+  influencerId: string,
+  angulo: string,
+  url: string
+): Promise<void> {
+  await sql`
+    insert into influencer_fotos (influencer_id, angulo, url, updated_at)
+    values (${influencerId}, ${angulo}, ${url}, now())
+    on conflict (influencer_id, angulo) do update set url = excluded.url, updated_at = now()`;
+}
+
+export async function removerFotoDoInfluencer(influencerId: string, angulo: string): Promise<void> {
+  await sql`delete from influencer_fotos where influencer_id = ${influencerId} and angulo = ${angulo}`;
+}
+
+/** as fotos do local da empresa que estão ativas */
+export async function locaisDaMarca(brandId: string): Promise<Local[]> {
+  try {
+    return await sql<Local[]>`
+      select url, legenda from referencias_estilo
+      where brand_id = ${brandId} and tipo = 'local' and ativo
+      order by ordem, created_at`;
+  } catch {
+    return [];
+  }
 }
