@@ -1,7 +1,7 @@
 import { sql } from "./db";
 import { listAllBrands, avatarOf } from "./brands";
 import { getSettings } from "./settings";
-import { resolveIg } from "./planner";
+import { contaDaMarca } from "./planner";
 
 export type WeeklyCard = {
   key: string;
@@ -160,7 +160,7 @@ async function calcularDashboard(): Promise<DashboardData> {
       };
     });
   const semConexao: Pendencia[] = brands
-    .filter((b) => b.ativo && !resolveIg(b))
+    .filter((b) => b.ativo && !contaDaMarca(b))
     .map((b) => ({
       key: `conexao-${b.slug}`,
       tipo: "conexao" as const,
@@ -220,8 +220,11 @@ async function calcularDashboard(): Promise<DashboardData> {
       slug: b.slug,
       nome: b.nome,
       cor: b.cor_principal,
-      // mesmo criterio de /contas (sem o fallback META_ITBOOSTER_* do resolveIg, que valia para todas as marcas)
-      ig: Boolean(b.ig_user_id) || Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]),
+      // Sem o antigo recurso ao META_ITBOOSTER_*, que marcava as oito marcas
+      // como conectadas. O Nilton chegou a esta mesma conclusao no 536fdc9,
+      // escrevendo a regra aqui dentro; ficou a chamada a contaDaMarca para a
+      // regra existir num lugar so e nao voltar a divergir.
+      ig: Boolean(contaDaMarca(b)),
       linkedin: Boolean(b.linkedin_org_id),
       picture: avatarOf(b),
     }));

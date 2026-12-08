@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getLogtoContext } from "@logto/next/server-actions";
 import { logtoConfig } from "@/lib/logto";
 import { getBrand } from "@/server/brands";
-import { resolveIg } from "@/server/planner";
+import { tokenParaLeitura } from "@/server/planner";
 import { usernameInstagram } from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   }
 
   const brand = brandId ? await getBrand(brandId) : null;
-  const acc = brand ? resolveIg(brand) : null;
+  const acc = brand ? tokenParaLeitura(brand) : null;
   if (!acc) {
     // sem conta conectada dá pra adicionar assim mesmo; só não dá pra conferir
     return NextResponse.json({ username, semConta: true });
