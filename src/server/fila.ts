@@ -15,6 +15,8 @@ import { getAiConfig, getSettings } from "./settings";
 import { chatJson } from "./llm";
 import { getBrandById } from "./brands";
 import { contextoDaMarca } from "./dossie";
+import { marcaPublicavel } from "./publicavel-db";
+import { resumoDaFalta } from "./publicavel";
 import { logUsage } from "./usage";
 import type { Etapa } from "./etapas";
 
@@ -112,7 +114,7 @@ const MAX_TENTATIVAS = 3;
 export async function rodarJobsPendentes(
   limite = 5
 ): Promise<{ feitos: number; falhas: number; erros: string[] }> {
-  const res = { feitos: 0, falhas: 0, erros: [] as string[] };
+  const res = { feitos: 0, falhas: 0, esperando: 0, erros: [] as string[] };
 
   for (let i = 0; i < limite; i++) {
     let job: Job | undefined;
@@ -137,7 +139,16 @@ export async function rodarJobsPendentes(
     if (!job) break;
 
     try {
-      const erro = await executar(job);
+      const r = await executar(job);
+      // espera não queima tentativa: devolve o job à fila como estava, para
+      // ele voltar a rodar sozinho quando a marca for conectada
+      if (ehEspera(r)) {
+        res.esperando++;
+        await sql`update post_jobs set estado = 'pendente', erro = ${r.espera},
+          tentativas = greatest(tentativas - 1, 0), iniciado_em = null where id = ${job.id}`;
+        continue;
+      }
+      const erro = r.erro;
       if (erro) {
         res.falhas++;
         res.erros.push(`${job.etapa}: ${erro}`);
@@ -162,11 +173,25 @@ export async function rodarJobsPendentes(
   return res;
 }
 
-/** devolve a mensagem de erro, ou null quando deu certo */
-async function executar(job: Job): Promise<string | null> {
+/**
+ * Resultado de um job.
+ *
+ * `espera` existe para separar "não deu certo" de "ainda não dá". Marca sem
+ * canal conectado é espera: o job não gastou nada, e vai funcionar assim que
+ * alguém conectar a conta. Tratar isso como falha queimaria as três tentativas
+ * em 45 minutos e deixaria o card morto para sempre, mesmo depois de o
+ * problema ser resolvido.
+ */
+type ResultadoJob = { erro: string | null } | { espera: string };
+
+function ehEspera(r: ResultadoJob): r is { espera: string } {
+  return "espera" in r;
+}
+
+async function executar(job: Job): Promise<ResultadoJob> {
   if (job.etapa === "redacao") return escreverLegenda(job.post_id);
-  if (job.etapa === "design") return gerarArte(job.post_id);
-  return `não existe agente para a etapa ${job.etapa}`;
+  if (job.etapa === "design") return { erro: await gerarArte(job.post_id) };
+  return { erro: `não existe agente para a etapa ${job.etapa}` };
 }
 
 type LinhaPost = {
@@ -177,24 +202,30 @@ type LinhaPost = {
   tipo: string;
 };
 
-async function escreverLegenda(postId: string): Promise<string | null> {
+async function escreverLegenda(postId: string): Promise<ResultadoJob> {
   const linhas = await sql<LinhaPost[]>`
     select brand_id, legenda, assunto, justificativa, tipo from posts where id = ${postId}`;
   const p = linhas[0];
-  if (!p) return "o post sumiu antes de o agente começar";
+  if (!p) return { erro: "o post sumiu antes de o agente começar" };
 
   // já escrita (por alguém ou por uma rodada anterior): não gasta de novo
-  if ((p.legenda ?? "").trim().length >= 40) return null;
+  if ((p.legenda ?? "").trim().length >= 40) return { erro: null };
 
   const s = await getSettings();
   const cfg = await getAiConfig(s);
-  if (!cfg) return "IA de texto não configurada: preencha o provedor em Config";
+  if (!cfg) return { erro: "IA de texto não configurada: preencha o provedor em Config" };
 
   const brand = await getBrandById(p.brand_id);
-  if (!brand) return "marca do post não encontrada";
+  if (!brand) return { erro: "marca do post não encontrada" };
+
+  // Trava da spec R2 também aqui: a fila roda no cron, sem ninguém olhando, e
+  // é onde o crédito escorre em silêncio. O job falha com o motivo em vez de
+  // escrever uma legenda que não tem por onde sair.
+  const pode = await marcaPublicavel(p.brand_id);
+  if (!pode.ok) return { espera: `marca sem canal para publicar: ${resumoDaFalta(pode)}` };
 
   const pauta = [p.assunto?.trim(), p.justificativa?.trim()].filter(Boolean).join(" — ");
-  if (!pauta) return "o card chegou na redação sem assunto: escreva a pauta antes";
+  if (!pauta) return { erro: "o card chegou na redação sem assunto: escreva a pauta antes" };
 
   // O que a empresa é entra no prompt. Sem isto o redator escrevia sabendo
   // nome, cor e duas palavras de tom de voz, e saía legenda que serviria para
@@ -208,10 +239,10 @@ async function escreverLegenda(postId: string): Promise<string | null> {
   const user = `Tipo de post: ${p.tipo}. Pauta: ${pauta}.`;
 
   const r = await chatJson(cfg, cfg.model, sys, user, { temperature: 0.8, maxTokens: 400 });
-  if (r.erro) return r.erro;
+  if (r.erro) return { erro: r.erro };
 
   const legenda = String((r.parsed as { legenda?: unknown })?.legenda ?? "").trim();
-  if (legenda.length < 40) return "o modelo devolveu uma legenda curta demais para publicar";
+  if (legenda.length < 40) return { erro: "o modelo devolveu uma legenda curta demais para publicar" };
 
   await sql`update posts set legenda = ${legenda}, updated_at = now() where id = ${postId}`;
   try {
@@ -227,7 +258,7 @@ async function escreverLegenda(postId: string): Promise<string | null> {
   } catch {
     // a contabilidade não pode desfazer um trabalho que já foi entregue
   }
-  return null;
+  return { erro: null };
 }
 
 async function gerarArte(postId: string): Promise<string | null> {

@@ -8,10 +8,13 @@ export const dynamic = "force-dynamic";
 // O LinkedIn aparece como "aguarda aprovação" enquanto a conta da marca nao esta vinculada.
 export default async function ContasPage() {
   const marcas = await listAllBrands();
+  // o relógio é lido uma vez, e não a cada marca: assim todas as linhas da
+  // tabela contam os dias contra o mesmo instante
+  const agora = new Date().getTime();
   const linhas = marcas.flatMap((b) => {
     const igConectada = Boolean(b.ig_user_id) || Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]);
     const expira = (b as unknown as { ig_token_expira_em?: string | null }).ig_token_expira_em;
-    const diasIg = expira ? Math.ceil((new Date(expira).getTime() - Date.now()) / 86400000) : null;
+    const diasIg = expira ? Math.ceil((new Date(expira).getTime() - agora) / 86400000) : null;
     const liConectada = Boolean(b.linkedin_org_id);
     return [
       {

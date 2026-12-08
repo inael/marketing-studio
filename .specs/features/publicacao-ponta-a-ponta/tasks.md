@@ -6,27 +6,44 @@ crédito à toa.
 
 ## Bloco 1 — Parar o gasto (R2)
 
-- [ ] **1.1** `src/server/publicavel.ts`: `marcaPublicavel(brandId)` devolve
+- [x] **1.1** `src/server/publicavel.ts`: `marcaPublicavel(brandId)` devolve
       `{ ok, faltando: string[] }` conferindo credencial no banco, validade do
       token e existência de horário. Função pura sobre dados já carregados,
       com teste.
-- [ ] **1.2** Travar a geração automática: autopilot, cron de plano e fila de
+- [x] **1.2** Travar a geração automática: autopilot, cron de plano e fila de
       agentes consultam `marcaPublicavel` antes de gastar. Bloqueio registra o
       motivo.
-- [ ] **1.3** Geração manual avisa mas não impede (R2.4).
-- [ ] **1.4** Primeiros Passos mostra as marcas bloqueadas e o que falta.
-- [ ] **1.5** Teste: marca sem horário não gera; marca completa gera.
+- [x] **1.3** Geração manual avisa mas não impede (R2.4).
+- [x] **1.4** Primeiros Passos mostra as marcas bloqueadas e o que falta.
+- [x] **1.5** Teste: marca sem horário não gera; marca completa gera.
+
+> **Bloco 1 entregue em 08/12/2026.** Medido no banco logo depois: as 8 marcas
+> ativas ficaram travadas, inclusive a `itbooster`, que tem credencial por
+> variável de ambiente mas nenhum horário. Como `automacao_ativa` estava `on`,
+> o cron das 11h vinha gerando pauta para as 8 todo dia; é a origem dos 43
+> rascunhos. A trava zera esse gasto até alguém conectar e dar horário.
 
 ## Bloco 2 — Credenciais no banco (R1)
 
-- [ ] **2.1** Migration: colunas de validação (`ig_validado_em`,
-      `linkedin_validado_em`) e índice do que precisa reconferir.
+- [x] **2.1** ~~Migration: colunas de validação~~ **Não é preciso.** Revisando
+      as entregas do Nilton em 08/12/2026 descobri que `ig_token_expira_em` já
+      existe desde a migration 0009, e `src/server/token.ts` já renova os
+      tokens no cron de manutenção. Era duplicação: `publicavel.ts` passa a ler
+      essa coluna em vez de criar uma paralela.
 - [ ] **2.2** Leitura de credencial passa a preferir o banco; variável de
       ambiente vira fallback explícito e logado.
-- [ ] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
+- [x] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
       rodado uma vez, com conferência antes de gravar.
-- [ ] **2.4** Varredura diária que reconfere todas as credenciais e marca as
-      que falharem (R3.5). Entra no cron de manutenção que já existe.
+      `scripts/migrar-credencial-ig.mjs`. Rodado em 08/12/2026 para a
+      `itbooster`: a Meta confirmou `@itboosterglobal` (423 seguidores) antes da
+      gravação. O arquivo baixado com `vercel env pull` foi apagado em seguida.
+      A marca continua travada por falta de horário, não de credencial.
+- [ ] **2.4** Varredura diária. **Em boa parte já existe**
+      (`renovarTokensVencendo`, no cron de manutenção). Falta só marcar a marca
+      como pendente quando a renovação falhar, para a trava do R2 entrar em
+      vigor antes de a publicação quebrar.
+      Um bug foi corrigido no caminho: o módulo pedia `META_APP_ID`, que não
+      existe no Vercel, e a renovação sairia com `client_id` vazio.
 - [ ] **2.5** Conferir que nenhum token aparece em tela, log ou erro (R1.4).
 
 ## Bloco 3 — Horários (R4)

@@ -1,3 +1,5 @@
+import { marcasPublicaveis } from "./publicavel-db";
+import { resumoDaFalta } from "./publicavel";
 import { listBrands } from "./brands";
 import { cicloDeSettings } from "./ciclo";
 import { getAiConfig, getSettings } from "./settings";
@@ -25,7 +27,18 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
   const out: unknown[] = [];
   const alvo = cicloDeSettings(settings).postsPorCiclo;
 
+  // Trava da spec R2: marca sem canal publicável não recebe geração. Cada
+  // pauta gerada para uma marca sem saída é crédito de LLM gasto em conteúdo
+  // que não tem como ir ao ar. Em quatro meses isso rendeu 43 rascunhos e 1
+  // post publicado.
+  const estado = await marcasPublicaveis();
+
   for (const brand of brands) {
+    const pode = estado.get(brand.id);
+    if (pode && !pode.ok) {
+      out.push({ brand: brand.slug, bloqueado: resumoDaFalta(pode) });
+      continue;
+    }
     try {
       const { noticias, concorrentes } = await generateSuggestions(brand, cfg);
       // A meta por ciclo vem da config (antes era fixa em 3). Mantém a proporção
@@ -73,7 +86,17 @@ export async function managerAutopilot(): Promise<{ ok: boolean; skipped?: strin
   const out: unknown[] = [];
   const alvo = cicloDeSettings(settings).postsPorCiclo;
 
+  // Mesma trava do planMorning. Aqui ela evita algo pior que gasto: o gestor
+  // aprovaria e tentaria publicar num canal que não existe, deixando o post
+  // como falhado por um motivo que nada tem a ver com o conteúdo.
+  const estado = await marcasPublicaveis();
+
   for (const brand of brands) {
+    const pode = estado.get(brand.id);
+    if (pode && !pode.ok) {
+      out.push({ brand: brand.slug, bloqueado: resumoDaFalta(pode) });
+      continue;
+    }
     try {
       const drafts = await listTodayAutoDrafts(brand.id);
       const publishable = drafts.filter((d) => Array.isArray(d.media) && d.media.length > 0);

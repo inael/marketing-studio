@@ -17,6 +17,9 @@ export default async function NotificacoesPage({
   const { aba } = await searchParams;
   const atual = aba === "info" ? "info" : "acao";
   const [dash, posts, brands, avisos] = await Promise.all([dashboardSummary(), listPosts(), listAllBrands(), listarNotificacoes()]);
+  // lido uma vez, e nao dentro do map: assim o selo de "novo" usa o mesmo
+  // corte para toda a lista, em vez de um instante por item
+  const agora = new Date().getTime();
   const nomeMarca = new Map(brands.map((b) => [b.id, b.nome]));
 
   // B39: avisos gerados pelo sistema entram primeiro (falhas do job); depois as pendencias do painel
@@ -102,7 +105,7 @@ export default async function NotificacoesPage({
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-panel2 text-dim"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-4 w-4" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z" /><path d="M10 20.5h4" /></svg></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 truncate text-sm text-ink">
-                  {Date.now() - new Date(p.updated_at).getTime() < 86400000 && (
+                  {agora - new Date(p.updated_at).getTime() < 86400000 && (
                     <span className="h-2 w-2 shrink-0 rounded-full bg-info" role="img" aria-label="novo" />
                   )}
                   Publicado: {p.legenda?.trim() ? p.legenda.slice(0, 80) : "post sem legenda"}
