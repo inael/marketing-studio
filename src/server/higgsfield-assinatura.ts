@@ -39,7 +39,7 @@ const CLERK_TOKEN = "https://clerk.higgsfield.ai/oauth/token";
 const CHAVE = "higgsfield_oauth";
 
 /** do binário da CLI (vendor/hf.exe), ao lado da string "credentials.json" */
-const CLIENT_ID_CLI = "sRGCQJvvJkPrrtRj5gXwyIMviMKs44qj";
+const CLIENT_ID_CLI = "sRGCQJvvJkPrrtRj";
 
 /**
  * Modelo padrão de vídeo no gateway da assinatura.
@@ -61,6 +61,8 @@ type Credencial = {
   /** ISO. Ausente quando nunca renovou. */
   expira_em?: string;
   client_id?: string;
+  /** o gateway exige este id em cabeçalho; descoberto uma vez e guardado */
+  workspace_id?: string;
   /** ISO do último erro de renovação, se houver */
   erro_em?: string;
   erro?: string;
@@ -196,17 +198,45 @@ export async function tokenDaAssinatura(): Promise<string | null> {
   return renovar();
 }
 
+/**
+ * O id do workspace de cobrança, que o gateway exige em cabeçalho.
+ *
+ * Sem ele toda rota de conta e de geração responde 422, e a mensagem não
+ * deixa óbvio que a conta está certa e só falta dizer qual carteira.
+ *
+ * PEGADINHA: o 422 reclama de `X-Fnf-Workspace-Id`, mas mandar esse nome NÃO
+ * resolve. O gateway ignora os cabeçalhos `X-Fnf-*` do cliente de propósito
+ * (senão daria para falsificar o usuário) e os injeta ele mesmo, a partir de
+ * `hf-workspace-id` e do token. Então o nome que o erro pede é o do backend,
+ * não o que se envia. Isso custou meia hora: não troque de volta.
+ */
+async function workspaceId(token: string): Promise<string | null> {
+  const c = await ler();
+  if (c?.workspace_id) return c.workspace_id;
+
+  const r = await fetch(`${BASE}/developer/v2alpha/account/workspaces`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+  });
+  if (!r.ok) return null;
+  const d = (await r.json().catch(() => ({}))) as { items?: { id?: string }[] };
+  const id = d.items?.[0]?.id ?? null;
+  if (id && c) await gravar({ ...c, workspace_id: id });
+  return id;
+}
+
 async function chamar(
   rota: string,
   init?: { method?: string; body?: unknown },
 ): Promise<{ status: number; dados: unknown }> {
   const token = await tokenDaAssinatura();
   if (!token) return { status: 0, dados: null };
+  const ws = await workspaceId(token);
   const r = await fetch(`${BASE}${rota}`, {
     method: init?.method ?? "GET",
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/json",
+      ...(ws ? { "hf-workspace-id": ws } : {}),
       ...(init?.body ? { "Content-Type": "application/json" } : {}),
     },
     body: init?.body ? JSON.stringify(init.body) : undefined,
@@ -242,7 +272,10 @@ export async function saldoDaAssinatura(): Promise<SaldoAssinatura> {
     };
   }
 
-  const { status, dados } = await chamar("/developer/v2alpha/account/balance");
+  // A rota de workspaces já devolve crédito e plano juntos, e é a mesma que
+  // identifica a carteira. Uma chamada em vez de duas, e sem depender da
+  // ordem entre descobrir o workspace e perguntar o saldo.
+  const { status, dados } = await chamar("/developer/v2alpha/account/workspaces");
   if (status === 0 || status === 401) {
     return {
       creditos: null,
@@ -262,15 +295,11 @@ export async function saldoDaAssinatura(): Promise<SaldoAssinatura> {
     };
   }
 
-  const d = (dados ?? {}) as Record<string, unknown>;
-  const bruto = d.credits ?? d.balance ?? d.amount;
+  const lista = ((dados ?? {}) as { items?: Record<string, unknown>[] }).items ?? [];
+  const w = lista[0] ?? {};
+  const bruto = w.credits ?? w.balance ?? w.amount;
   const creditos = typeof bruto === "number" ? bruto : Number(bruto);
-  const plano =
-    typeof d.subscription_plan_type === "string"
-      ? d.subscription_plan_type
-      : typeof d.plan === "string"
-        ? d.plan
-        : null;
+  const plano = typeof w.plan_type === "string" ? w.plan_type : null;
 
   return {
     creditos: Number.isFinite(creditos) ? creditos : null,
@@ -301,9 +330,11 @@ export async function gerarPelaAssinatura(
   const tipo = opcoes.tipo ?? "images";
   const limite = opcoes.timeoutMs ?? 180_000;
 
-  const criado = await chamar(`/developer/v2alpha/${tipo}`, {
+  // A rota leva o job_type no caminho e o corpo é { params }. O nome saiu dos
+  // formatos de URL do binário da CLI: `/developer/v2alpha/images/%s/generations`.
+  const criado = await chamar(`/developer/v2alpha/${tipo}/${jobType}/generations`, {
     method: "POST",
-    body: { job_type: jobType, params },
+    body: { params },
   });
 
   if (criado.status === 0) {
@@ -321,13 +352,10 @@ export async function gerarPelaAssinatura(
     };
   }
 
-  const d = (criado.dados ?? {}) as Record<string, unknown>;
-  const jobId =
-    (typeof d.id === "string" && d.id) ||
-    (typeof d.job_id === "string" && d.job_id) ||
-    (Array.isArray(d.jobs) && typeof (d.jobs[0] as { id?: string })?.id === "string"
-      ? (d.jobs[0] as { id: string }).id
-      : null);
+  // A resposta da criação é { id, job_type, credits }: o custo já vem aqui,
+  // antes de o job rodar.
+  const d = (criado.dados ?? {}) as { id?: string; credits?: number };
+  const jobId = typeof d.id === "string" ? d.id : null;
 
   if (!jobId) {
     return { ok: false, erro: "a Higgsfield aceitou o pedido mas não devolveu id de job" };
@@ -342,13 +370,20 @@ export async function gerarPelaAssinatura(
     const status = String(job.status ?? "").toLowerCase();
 
     if (status === "completed" || status === "succeeded" || status === "success") {
-      const urls = extrairUrls(job);
+      // `result_url` é o arquivo em tamanho cheio; `min_result_url` é a prévia
+      // em webp. A varredura genérica fica como rede de segurança para modelos
+      // que devolvam a mídia em outro campo.
+      const direto = typeof job.result_url === "string" ? job.result_url : null;
+      const urls = direto ? [direto] : extrairUrls(job);
       return urls.length
         ? { ok: true, urls }
         : { ok: false, erro: "job terminou sem mídia na resposta" };
     }
     if (status === "failed" || status === "canceled" || status === "cancelled") {
-      const motivo = typeof job.error === "string" ? job.error : status;
+      const motivo =
+        typeof job.fail_reason === "string" && job.fail_reason
+          ? job.fail_reason
+          : status;
       return { ok: false, erro: `o job falhou: ${motivo}` };
     }
   }
@@ -375,4 +410,38 @@ function extrairUrls(job: Record<string, unknown>): string[] {
   };
   visitar(job.results ?? job.result ?? job.output ?? job.media ?? job);
   return [...new Set(achadas)];
+}
+
+export type EstadoSessao = {
+  ativa: boolean;
+  /** frase curta, para o title do indicador */
+  motivo: string;
+  /** ISO de vencimento do access_token, quando há um */
+  expiraEm: string | null;
+};
+
+/**
+ * Estado da sessão com a Higgsfield, para o indicador no cabeçalho.
+ *
+ * Não faz chamada de rede de propósito: isto roda em TODA página do app, e
+ * gastar uma ida à Higgsfield por navegação deixaria o estúdio lento para
+ * responder uma pergunta que o banco já responde.
+ *
+ * O access_token vencido NÃO conta como sessão caída: ele vale 24h e a
+ * renovação é automática. O que derruba o indicador é a credencial ausente ou
+ * uma renovação que foi recusada de verdade, e isso fica gravado em `erro`.
+ */
+export async function estadoDaSessao(): Promise<EstadoSessao> {
+  const c = await ler();
+  if (!c) {
+    return { ativa: false, motivo: "Higgsfield não conectada", expiraEm: null };
+  }
+  if (c.erro) {
+    return { ativa: false, motivo: c.erro, expiraEm: null };
+  }
+  return {
+    ativa: true,
+    motivo: "Higgsfield conectada: a arte pode ser gerada",
+    expiraEm: c.expira_em ?? null,
+  };
 }

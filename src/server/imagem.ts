@@ -24,14 +24,18 @@ import { uploadPublic } from "./r2";
 import { gerarPelaAssinatura } from "./higgsfield-assinatura";
 
 /**
- * Modelo padrão da arte.
+ * Modelo padrão da arte, conferido no catálogo real do plano em 08/12/2026.
  *
- * `nano_banana_pro_unlimited` é o ilimitado do plano: não consome crédito.
- * O nome saiu do binário da CLI oficial, e é trocável em
- * `app_settings.imagem_modelo` sem deploy. Para ver o que cada modelo aceita:
+ * Não é `nano_banana_pro_unlimited`: esse nome aparece no binário da CLI mas
+ * NÃO existe no catálogo do gateway, e usá-lo dava 400. Os 153 job_types do
+ * plano (61 de imagem) não expõem nenhum sufixo "unlimited"; o ilimitado é
+ * tratamento de cobrança no site, não um modelo à parte.
+ *
+ * Trocável em `app_settings.imagem_modelo` sem deploy. Para ver o catálogo e
+ * o que cada um aceita: `higgsfield model list --image` e
  * `higgsfield model get <job_type>`.
  */
-export const MODELO_IMAGEM_PADRAO = "nano_banana_pro_unlimited";
+export const MODELO_IMAGEM_PADRAO = "nano_banana_pro";
 
 export type ResultadoImagem = { ok: true; url: string } | { ok: false; erro: string };
 
@@ -42,6 +46,15 @@ const PROPORCAO: Record<Formato, string> = {
   quadrado: "1:1",
   vertical: "9:16",
 };
+
+/**
+ * 1k, não o 2k que o modelo usa por padrão.
+ *
+ * O custo em crédito varia com a resolução (é o único campo do cost_schema), e
+ * post de Instagram é entregue a 1080 px. Pedir 2k seria pagar mais por pixel
+ * que a rede descarta na compressão.
+ */
+const RESOLUCAO = "1k";
 
 /**
  * Gera a arte e guarda a cópia no R2.
@@ -65,7 +78,7 @@ export async function gerarImagem(
 
   const r = await gerarPelaAssinatura(
     modelo,
-    { prompt: texto, aspect_ratio: PROPORCAO[formato] },
+    { prompt: texto, aspect_ratio: PROPORCAO[formato], resolution: RESOLUCAO },
     { tipo: "images" },
   );
 

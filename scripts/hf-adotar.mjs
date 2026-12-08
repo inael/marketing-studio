@@ -20,7 +20,7 @@ import postgres from "postgres";
 
 const BASE = "https://fnf-api-gw.higgsfield.ai/fnf";
 const CLERK = "https://clerk.higgsfield.ai/oauth/token";
-const CLIENT_ID = "sRGCQJvvJkPrrtRj5gXwyIMviMKs44qj";
+const CLIENT_ID = "sRGCQJvvJkPrrtRj";
 const CHAVE = "higgsfield_oauth";
 
 const dbUrl = process.argv[2] ?? process.env.DATABASE_URL;
@@ -78,8 +78,10 @@ if (!tok.access_token) {
 const rotacionou = Boolean(tok.refresh_token && tok.refresh_token !== refresh);
 console.log(`renovacao ok, access_token vale ${tok.expires_in}s, rotacionou o refresh: ${rotacionou ? "sim" : "nao"}`);
 
-// 2. confere: o saldo responde
-const s = await fetch(`${BASE}/developer/v2alpha/account/balance`, {
+// 2. confere: o workspace responde. E esta rota, nao /account/balance, porque
+// e ela que traz credito e plano juntos e identifica a carteira que o gateway
+// exige em cabecalho (X-Fnf-Workspace-Id) nas outras chamadas.
+const s = await fetch(`${BASE}/developer/v2alpha/account/workspaces`, {
   headers: { Authorization: `Bearer ${tok.access_token}`, Accept: "application/json" },
 });
 if (!s.ok) {
@@ -87,8 +89,12 @@ if (!s.ok) {
   console.error("Nada foi gravado.");
   process.exit(1);
 }
-const saldo = await s.json();
-console.log("saldo da assinatura:", JSON.stringify(saldo));
+const ws = (await s.json()).items?.[0];
+if (!ws?.id) {
+  console.error("A conta nao tem workspace. Nada foi gravado.");
+  process.exit(1);
+}
+console.log(`assinatura: plano ${ws.plan_type}, ${ws.credits} creditos, workspace ${ws.id}`);
 
 // 3. grava o refresh MAIS NOVO: o antigo acabou de ser invalidado pela conferencia
 const sql = postgres(dbUrl, { max: 1, ssl: false });
@@ -97,12 +103,31 @@ const valor = JSON.stringify({
   access_token: tok.access_token,
   expira_em: new Date(Date.now() + (tok.expires_in ?? 3600) * 1000).toISOString(),
   client_id: cred.client_id ?? undefined,
+  workspace_id: ws.id,
 });
 await sql`
   insert into app_settings (key, value) values (${CHAVE}, ${valor})
   on conflict (key) do update set value = excluded.value`;
 await sql.end();
 console.log(`gravado em app_settings.${CHAVE}. A assinatura esta disponivel para o app.`);
+
+// Devolve o refresh novo ao arquivo da CLI.
+//
+// Sem isso a CLI local morre: o Clerk invalida o refresh antigo a cada troca,
+// e a conferencia acima acabou de trocar. O arquivo ficaria com um token morto
+// e o proximo `higgsfield` pediria login de novo, sem motivo aparente.
 if (rotacionou) {
-  console.log("Atencao: o refresh antigo morreu nesta conferencia. A CLI local pode pedir login de novo.");
+  try {
+    const atual = JSON.parse(fs.readFileSync(caminho, "utf8"));
+    atual.refresh_token = tok.refresh_token;
+    atual.access_token = tok.access_token;
+    if (atual.expires_at !== undefined) {
+      atual.expires_at = Math.floor(Date.now() / 1000) + (tok.expires_in ?? 3600);
+    }
+    fs.writeFileSync(caminho, JSON.stringify(atual, null, 2));
+    console.log("credencial local atualizada: a CLI continua funcionando nesta maquina.");
+  } catch (e) {
+    console.log(`AVISO: nao consegui atualizar ${caminho} (${e.message}).`);
+    console.log("A CLI local pode pedir login de novo. O app NAO e afetado: o token dele esta no banco.");
+  }
 }

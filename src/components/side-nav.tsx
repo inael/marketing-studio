@@ -164,6 +164,7 @@ export function AppShell({
   marcas = [],
   marcaAtiva = null,
   contagens = { aprovacao: 0, falhas: 0, notificacoes: 0 },
+  selo,
   children,
 }: {
   who: string;
@@ -171,6 +172,8 @@ export function AppShell({
   marcas?: MarcaOpcao[];
   marcaAtiva?: string | null;
   contagens?: ContagensMenu;
+  /** indicador de sessão externa (Higgsfield), montado no servidor */
+  selo?: ReactNode;
   children: ReactNode;
 }) {
   const marcaSel = marcas.find((m) => m.slug === marcaAtiva) ?? null;
@@ -378,6 +381,9 @@ export function AppShell({
               {/* filtro de marca no topo: é o controle que muda o painel inteiro,
                   então fica à vista, e não no pé do menu lateral. */}
               <BrandSwitcher marcas={marcas} atual={marcaSel?.slug ?? null} variante="cabecalho" />
+              {/* a sessão com a Higgsfield fica no topo porque, quando ela cai,
+                  nenhuma arte é gerada em nenhuma tela: é aviso global. */}
+              {selo}
               <Link
                 href="/notificacoes"
                 aria-label={contagens.notificacoes > 0 ? `Notificações (${contagens.notificacoes} não lidas)` : "Notificações"}
