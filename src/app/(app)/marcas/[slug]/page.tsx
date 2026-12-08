@@ -15,6 +15,8 @@ import { ultimaAnalise } from "@/server/mercado";
 import { EstudoDoSite } from "@/components/estudo-do-site";
 import { ConectarManual } from "@/components/conectar-manual";
 import { CARGO_DOSSIE } from "@/server/dossie";
+import { AvisoPublicavel } from "@/components/aviso-publicavel";
+import { marcaPublicavel } from "@/server/publicavel-db";
 
 export const dynamic = "force-dynamic";
 
@@ -143,6 +145,12 @@ export default async function EditBrandPage({
       <div className="mb-6 w-full">
         <label className={labelCls}>Logo da marca</label>
         <BrandLogo brandId={b.id} slug={b.slug} logo={b.logo_url} igPicture={b.ig_picture} cor={b.cor_principal} nome={b.nome} />
+      </div>
+
+      {/* A trava da spec R2 precisa ser visível justamente aqui, que é onde a
+          pessoa resolve o que falta. */}
+      <div className="mb-6 w-full">
+        <AvisoPublicavel pode={await marcaPublicavel(b.id)} slug={b.slug} marca={b.nome} />
       </div>
 
       {/* Fora do form de propósito: tem botões próprios e salva por conta,

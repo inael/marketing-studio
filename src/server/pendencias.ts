@@ -1,3 +1,4 @@
+import { marcasPublicaveis } from "./publicavel-db";
 import { listAllBrands } from "./brands";
 import { listTimeslots } from "./timeslots";
 import { listSources } from "./sources";
@@ -38,6 +39,13 @@ export async function levantarPendencias(): Promise<{
 }> {
   const [brands, settings, ciclo] = await Promise.all([listAllBrands(), getSettings(), getCiclo()]);
   const ativas = brands.filter((b) => b.ativo);
+
+  // Quais marcas a trava da spec R2 está segurando, pela mesma regra que os
+  // crons usam. Ler de outro lugar faria a tela discordar do que o sistema faz.
+  const estado = await marcasPublicaveis();
+  const travadas = ativas
+    .map((b) => ({ nome: b.nome, pode: estado.get(b.id) }))
+    .filter((x) => x.pode && !x.pode.ok);
 
   const [ia, iaReserva, hf] = await Promise.all([
     getAiConfig(settings),
@@ -98,6 +106,24 @@ export async function levantarPendencias(): Promise<{
       href: "/contas",
       acao: "Conectar contas",
       detalhe: semIg.length ? `falta em ${lista(semIg.map((m) => m.b.nome))}` : undefined,
+    },
+    {
+      // Passo novo, e o mais importante da lista: diz a CONSEQUÊNCIA dos dois
+      // passos acima. Conta e horário faltando não atrasam só a publicação;
+      // desde a trava da spec R2 eles impedem a marca de receber geração
+      // automática, para o crédito não escorrer em conteúdo sem saída.
+      chave: "geracao_travada",
+      titulo: "Liberar as marcas para gerar conteúdo",
+      porque:
+        "Marca sem conta conectada e sem horário não recebe geração automática. " +
+        "É proposital: evita gastar crédito de IA escrevendo post que não teria por onde sair.",
+      feito: ativas.length > 0 && travadas.length === 0,
+      essencial: true,
+      href: "/marcas",
+      acao: "Ver marcas travadas",
+      detalhe: travadas.length
+        ? `${travadas.length} de ${ativas.length} sem gerar: ${lista(travadas.map((t) => t.nome))}`
+        : undefined,
     },
     {
       chave: "horarios",

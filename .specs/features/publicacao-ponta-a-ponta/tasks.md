@@ -6,16 +6,22 @@ crédito à toa.
 
 ## Bloco 1 — Parar o gasto (R2)
 
-- [ ] **1.1** `src/server/publicavel.ts`: `marcaPublicavel(brandId)` devolve
+- [x] **1.1** `src/server/publicavel.ts`: `marcaPublicavel(brandId)` devolve
       `{ ok, faltando: string[] }` conferindo credencial no banco, validade do
       token e existência de horário. Função pura sobre dados já carregados,
       com teste.
-- [ ] **1.2** Travar a geração automática: autopilot, cron de plano e fila de
+- [x] **1.2** Travar a geração automática: autopilot, cron de plano e fila de
       agentes consultam `marcaPublicavel` antes de gastar. Bloqueio registra o
       motivo.
-- [ ] **1.3** Geração manual avisa mas não impede (R2.4).
-- [ ] **1.4** Primeiros Passos mostra as marcas bloqueadas e o que falta.
-- [ ] **1.5** Teste: marca sem horário não gera; marca completa gera.
+- [x] **1.3** Geração manual avisa mas não impede (R2.4).
+- [x] **1.4** Primeiros Passos mostra as marcas bloqueadas e o que falta.
+- [x] **1.5** Teste: marca sem horário não gera; marca completa gera.
+
+> **Bloco 1 entregue em 08/12/2026.** Medido no banco logo depois: as 8 marcas
+> ativas ficaram travadas, inclusive a `itbooster`, que tem credencial por
+> variável de ambiente mas nenhum horário. Como `automacao_ativa` estava `on`,
+> o cron das 11h vinha gerando pauta para as 8 todo dia; é a origem dos 43
+> rascunhos. A trava zera esse gasto até alguém conectar e dar horário.
 
 ## Bloco 2 — Credenciais no banco (R1)
 
