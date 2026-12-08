@@ -1,0 +1,84 @@
+# Tarefas: publicação ponta a ponta
+
+Ordem pensada para que cada bloco deixe o sistema utilizável, e não para
+terminar tudo antes de ver resultado. O bloco 1 sozinho já para o gasto de
+crédito à toa.
+
+## Bloco 1 — Parar o gasto (R2)
+
+- [ ] **1.1** `src/server/publicavel.ts`: `marcaPublicavel(brandId)` devolve
+      `{ ok, faltando: string[] }` conferindo credencial no banco, validade do
+      token e existência de horário. Função pura sobre dados já carregados,
+      com teste.
+- [ ] **1.2** Travar a geração automática: autopilot, cron de plano e fila de
+      agentes consultam `marcaPublicavel` antes de gastar. Bloqueio registra o
+      motivo.
+- [ ] **1.3** Geração manual avisa mas não impede (R2.4).
+- [ ] **1.4** Primeiros Passos mostra as marcas bloqueadas e o que falta.
+- [ ] **1.5** Teste: marca sem horário não gera; marca completa gera.
+
+## Bloco 2 — Credenciais no banco (R1)
+
+- [ ] **2.1** Migration: colunas de validação (`ig_validado_em`,
+      `linkedin_validado_em`) e índice do que precisa reconferir.
+- [ ] **2.2** Leitura de credencial passa a preferir o banco; variável de
+      ambiente vira fallback explícito e logado.
+- [ ] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
+      rodado uma vez, com conferência antes de gravar.
+- [ ] **2.4** Varredura diária que reconfere todas as credenciais e marca as
+      que falharem (R3.5). Entra no cron de manutenção que já existe.
+- [ ] **2.5** Conferir que nenhum token aparece em tela, log ou erro (R1.4).
+
+## Bloco 3 — Horários (R4)
+
+- [ ] **3.1** Proposta de horários iniciais ao conectar a primeira rede.
+- [ ] **3.2** Preencher os horários das 8 marcas. Trabalho de configuração,
+      não de código.
+
+## Bloco 4 — Estilo visual (R6)
+
+- [ ] **4.1** Coluna `ativo` em `referencias_estilo` e seleção na tela.
+- [ ] **4.2** `estiloDaMarca(brandId)` devolve o trecho de prompt da referência
+      ativa, no mesmo lugar onde mora `contextoDaMarca`.
+- [ ] **4.3** Ligar no gerador de imagem. **Este é o ponto que falta hoje:** a
+      referência existe no banco e nunca chega ao gerador.
+- [ ] **4.4** Avisar na marca quando não houver referência ativa (R6.3).
+- [ ] **4.5** Mostrar no post qual referência foi usada.
+
+## Bloco 5 — Rodízio de rostos (R5)
+
+Depende da decisão D1 (qual sistema de personagem fica).
+
+- [ ] **5.1** Resolver D1 e, se for o caso, migrar `personagens` para
+      `influencers` e remover o antigo.
+- [ ] **5.2** Marcar influencer como ativo para rodízio.
+- [ ] **5.3** `proximoInfluencer(brandId)`: o que apareceu há mais tempo.
+      Função testável.
+- [ ] **5.4** Aplicar a proporção configurável na geração automática.
+- [ ] **5.5** Mostrar o rosto escolhido no card do workflow.
+
+## Bloco 6 — Limpeza (R7)
+
+- [ ] **6.1** Arquivar rascunhos em lote por data.
+- [ ] **6.2** Arquivado sai da contagem de atrasados.
+- [ ] **6.3** Recontar prazo quando o ciclo mudar.
+- [ ] **6.4** Arquivar os 43 rascunhos antigos (decisão do Inael sobre a data
+      de corte).
+
+## Bloco 7 — Provar que fecha
+
+- [ ] **7.1** Deixar uma marca publicando sozinha por sete dias.
+- [ ] **7.2** Conferir no log de consumo que nenhuma geração rodou para marca
+      bloqueada.
+- [ ] **7.3** Registrar o resultado no fim da spec.
+
+## Bloqueios conhecidos
+
+- **Higgsfield sem saldo**: a geração de imagem está parada por falta de
+  crédito, e a recarga é em cloud.higgsfield.ai, carteira separada do app web.
+  Trava o bloco 4 na prática e o 5 inteiro.
+- **App da Meta em modo desenvolvimento** e com aviso de que o Login for
+  Business exige acesso avançado. Domínio e URI de redirecionamento já
+  cadastrados em 08/12/2026. Pode travar o bloco 2 para marcas que não sejam a
+  do Inael.
+- **LinkedIn**: publicar depende de aprovação da Community Management API.
