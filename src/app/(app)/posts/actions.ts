@@ -20,6 +20,7 @@ import { hfGenerate } from "@/server/higgsfield";
 import { getInfluencer, promptComPersonagem, fotosDoInfluencer, locaisDaMarca } from "@/server/influencers";
 import { saveRemoteMedia } from "@/server/media";
 import { DEFAULT_IMAGE_MODEL } from "@/lib/models";
+import { gerarImagem } from "@/server/imagem";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { revalidatePath } from "next/cache";
@@ -168,14 +169,26 @@ export async function generatePostImage(
     : [[], []];
   const prompt = inf ? promptComPersonagem(inf, cena, vertical, { fotos, locais }) : cena;
 
-  const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
-    prompt,
-    aspect_ratio: vertical ? "9:16" : "1:1",
-    resolution: "1080p",
-  });
-  if (r.error || !r.imageUrl) return { ok: false, error: r.error ?? "a IA não devolveu imagem" };
-
-  const url = await saveRemoteMedia(r.imageUrl, post.brand_id, "higgsfield");
+  // O proxy de texto, que já tem credencial funcionando, gera a imagem e
+  // guarda a cópia no R2. A Higgsfield fica como alternativa para quem tiver
+  // saldo na carteira de API dela, que é separada da assinatura do site.
+  const img = await gerarImagem(prompt, post.brand_id, vertical ? "vertical" : "quadrado");
+  let url: string;
+  if (img.ok) {
+    url = img.url;
+  } else {
+    const r = await hfGenerate(DEFAULT_IMAGE_MODEL, {
+      prompt,
+      aspect_ratio: vertical ? "9:16" : "1:1",
+      resolution: "1080p",
+    });
+    // os dois caminhos falharam: dizer os dois motivos, senão a pessoa
+    // conserta um e descobre o outro só na tentativa seguinte
+    if (r.error || !r.imageUrl) {
+      return { ok: false, error: `${img.erro}. Pela Higgsfield: ${r.error ?? "sem imagem"}` };
+    }
+    url = await saveRemoteMedia(r.imageUrl, post.brand_id, "higgsfield");
+  }
   // carrossel acumula; imagem/reel tem uma peça só
   await setPostMedia(id, post.tipo === "carousel" ? [...post.media, url] : [url]);
   revalidatePath("/posts");
