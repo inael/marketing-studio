@@ -22,6 +22,44 @@ describe.skipIf(!ligado)("assinatura Higgsfield, ao vivo", () => {
     expect(s.creditos).toBeGreaterThan(0);
   }, 60_000);
 
+  // O teste que responde "isso so funciona na minha maquina?": NAO.
+  //
+  // Finge que o access_token do banco venceu e pede o saldo. Para passar, o
+  // servidor tem de renovar sozinho contra o Clerk usando o refresh_token
+  // GRAVADO NO BANCO, sem navegador e sem o credentials.json da CLI. E
+  // exatamente o que o cron das tres da manha faz na Vercel.
+  it("renova sozinho a partir do banco, sem o arquivo da CLI", async () => {
+    const { sql } = await import("./db");
+    const [antes] = await sql<{ value: string }[]>`
+      select value from app_settings where key = 'higgsfield_oauth'`;
+    expect(antes?.value).toBeTruthy();
+
+    const cred = JSON.parse(antes.value);
+    const refreshAntigo = cred.refresh_token;
+    // vencido um minuto atras: forca o caminho de renovacao
+    cred.expira_em = new Date(Date.now() - 60_000).toISOString();
+    await sql`update app_settings set value = ${JSON.stringify(cred)} where key = 'higgsfield_oauth'`;
+
+    const s = await saldoDaAssinatura();
+    console.log("apos renovar do banco:", s.resumo);
+    expect(s.precisaLogin).toBe(false);
+    expect(s.creditos).toBeGreaterThan(0);
+
+    // e o token novo ficou gravado, senao a proxima chamada repetiria o trabalho
+    const [depois] = await sql<{ value: string }[]>`
+      select value from app_settings where key = 'higgsfield_oauth'`;
+    const nova = JSON.parse(depois.value);
+    expect(nova.access_token).toBeTruthy();
+    expect(new Date(nova.expira_em).getTime()).toBeGreaterThan(Date.now());
+    console.log(
+      "refresh rotacionado:",
+      nova.refresh_token !== refreshAntigo ? "sim (o do banco e o valido agora)" : "nao",
+    );
+    // NAO fechar a conexao aqui: `sql` e singleton do app, e encerra-la
+    // derrubaria os testes seguintes (o de geracao passou a dizer "assinatura
+    // nao conectada" por isso, e nao por falha de produto).
+  }, 120_000);
+
   it("gera uma imagem e devolve a URL", async () => {
     const r = await gerarPelaAssinatura(MODELO_IMAGEM_PADRAO, {
       prompt: "uma xicara de cafe sobre mesa de madeira, luz natural de manha",
