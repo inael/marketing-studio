@@ -1,4 +1,11 @@
 import { getHiggsfield } from "./settings";
+import { marcarSemSaldo, limparSemSaldo } from "./higgsfield-saldo";
+
+/** a recusa foi por falta de saldo? */
+function semSaldo(data: unknown): boolean {
+  const d = (data ?? {}) as { detail?: unknown };
+  return d.detail === "not_enough_credits";
+}
 
 /**
  * Traduz o erro da Higgsfield pra uma frase que diz o que fazer.
@@ -57,7 +64,13 @@ export async function hfGenerate(
       body: JSON.stringify(payload),
     });
     let data = await res.json().catch(() => ({}));
-    if (!res.ok) return { error: hfError(res.status, data) };
+    if (!res.ok) {
+      // A API não tem endpoint de saldo, então o único momento em que o
+      // sistema descobre que a conta secou é agora. Guardar isso é o que
+      // permite a tela dizer "sem saldo desde tal dia" em vez de calar.
+      if (semSaldo(data)) await marcarSemSaldo();
+      return { error: hfError(res.status, data) };
+    }
 
     let imageUrl: string | undefined = data?.images?.[0]?.url;
     let videoUrl: string | undefined = data?.video?.url;
@@ -77,6 +90,8 @@ export async function hfGenerate(
     if (!imageUrl && !videoUrl) {
       return { error: data?.status === "failed" ? "geração falhou" : "geração demorou, tente de novo" };
     }
+    // deu certo: logo existe saldo, e a marca de "sem saldo" não vale mais
+    await limparSemSaldo();
     return { imageUrl, videoUrl };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "falha ao chamar Higgsfield" };

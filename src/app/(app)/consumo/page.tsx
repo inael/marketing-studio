@@ -6,6 +6,8 @@ import { PageHeader } from "@/components/ui";
 import { listPosts } from "@/server/posts";
 import { getSettings } from "@/server/settings";
 import { salvarTeto } from "./actions";
+import { SaldoHiggsfield } from "@/components/saldo-higgsfield";
+import { estadoDaApi } from "@/server/higgsfield-saldo";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +45,12 @@ export default async function ConsumoPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Consumo" subtitle="Tokens e créditos de IA por funcionário" />
+
+      {/* O estado da conta de API fica junto do gasto, que e onde alguem vai
+          olhar quando a geracao parar de funcionar. */}
+      <div className="mb-6">
+        <SaldoHiggsfield estado={await estadoDaApi()} />
+      </div>
 
       <div className="mb-6 inline-flex flex-wrap overflow-hidden rounded-md border border-line">
         {[7, 30, 90].map((x) => (
