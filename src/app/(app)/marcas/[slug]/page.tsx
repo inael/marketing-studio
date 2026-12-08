@@ -17,6 +17,9 @@ import { ConectarManual } from "@/components/conectar-manual";
 import { CARGO_DOSSIE } from "@/server/dossie";
 import { AvisoPublicavel } from "@/components/aviso-publicavel";
 import { marcaPublicavel } from "@/server/publicavel-db";
+import { PilaresMarca } from "@/components/pilares-marca";
+import { pilaresDaMarca, distribuicaoReal } from "@/server/pilares-db";
+import { getCiclo } from "@/server/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -151,6 +154,18 @@ export default async function EditBrandPage({
           pessoa resolve o que falta. */}
       <div className="mb-6 w-full">
         <AvisoPublicavel pode={await marcaPublicavel(b.id)} slug={b.slug} marca={b.nome} />
+      </div>
+
+      {/* O esqueleto de conteúdo, logo abaixo do dossiê: um diz o que a
+          empresa é, o outro diz sobre o que ela fala. */}
+      <div className="mb-6 w-full">
+        <PilaresMarca
+          brandId={b.id}
+          slug={b.slug}
+          iniciais={await pilaresDaMarca(b.id)}
+          postsPorCiclo={(await getCiclo()).postsPorCiclo}
+          real={await distribuicaoReal(b.id, 30)}
+        />
       </div>
 
       {/* Fora do form de propósito: tem botões próprios e salva por conta,

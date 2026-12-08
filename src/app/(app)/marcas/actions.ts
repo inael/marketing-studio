@@ -13,6 +13,8 @@ import { cacheAvatar } from "@/server/media";
 import { atualizarFotosDasMarcas } from "@/server/avatars";
 import { usernameInstagram } from "@/lib/instagram";
 import { estudarSite } from "@/server/dossie";
+import { conferirPilares, type Pilar } from "@/server/pilares";
+import { salvarPilares } from "@/server/pilares-db";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -279,4 +281,29 @@ export async function conectarLinkedinManual(
   await auditar("marca.linkedin-manual", id, brandId);
   revalidatePath(`/marcas/${slug}`);
   return { ok: true };
+}
+
+/**
+ * Salva os pilares de conteúdo da marca.
+ *
+ * Recusa o conjunto sem nenhum pilar ativo: sem pilar não há como decidir
+ * sobre o que escrever, e gravar isso deixaria a marca num estado em que o
+ * planejamento não teria resposta. Avisos (como passar de cinco) não impedem,
+ * porque são questão de gosto editorial, não de funcionamento.
+ */
+export async function salvarPilaresAction(
+  brandId: string,
+  slug: string,
+  pilares: Pilar[]
+): Promise<{ ok: boolean; erro?: string; avisos?: string[] }> {
+  await exigirMarca(brandId, "editar", "salvarPilares");
+
+  const problemas = conferirPilares(pilares);
+  const erro = problemas.find((p) => p.nivel === "erro");
+  if (erro) return { ok: false, erro: erro.texto };
+
+  await salvarPilares(brandId, pilares);
+  await auditar("marca.pilares", `${pilares.filter((p) => p.ativo).length} ativos`, brandId);
+  revalidatePath(`/marcas/${slug}`);
+  return { ok: true, avisos: problemas.map((p) => p.texto) };
 }
