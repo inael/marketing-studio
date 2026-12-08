@@ -25,8 +25,11 @@ crédito à toa.
 
 ## Bloco 2 — Credenciais no banco (R1)
 
-- [ ] **2.1** Migration: colunas de validação (`ig_validado_em`,
-      `linkedin_validado_em`) e índice do que precisa reconferir.
+- [x] **2.1** ~~Migration: colunas de validação~~ **Não é preciso.** Revisando
+      as entregas do Nilton em 08/12/2026 descobri que `ig_token_expira_em` já
+      existe desde a migration 0009, e `src/server/token.ts` já renova os
+      tokens no cron de manutenção. Era duplicação: `publicavel.ts` passa a ler
+      essa coluna em vez de criar uma paralela.
 - [ ] **2.2** Leitura de credencial passa a preferir o banco; variável de
       ambiente vira fallback explícito e logado.
 - [x] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
@@ -35,8 +38,12 @@ crédito à toa.
       `itbooster`: a Meta confirmou `@itboosterglobal` (423 seguidores) antes da
       gravação. O arquivo baixado com `vercel env pull` foi apagado em seguida.
       A marca continua travada por falta de horário, não de credencial.
-- [ ] **2.4** Varredura diária que reconfere todas as credenciais e marca as
-      que falharem (R3.5). Entra no cron de manutenção que já existe.
+- [ ] **2.4** Varredura diária. **Em boa parte já existe**
+      (`renovarTokensVencendo`, no cron de manutenção). Falta só marcar a marca
+      como pendente quando a renovação falhar, para a trava do R2 entrar em
+      vigor antes de a publicação quebrar.
+      Um bug foi corrigido no caminho: o módulo pedia `META_APP_ID`, que não
+      existe no Vercel, e a renovação sairia com `client_id` vazio.
 - [ ] **2.5** Conferir que nenhum token aparece em tela, log ou erro (R1.4).
 
 ## Bloco 3 — Horários (R4)
