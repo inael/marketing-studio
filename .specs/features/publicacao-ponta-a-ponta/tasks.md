@@ -29,8 +29,12 @@ crédito à toa.
       `linkedin_validado_em`) e índice do que precisa reconferir.
 - [ ] **2.2** Leitura de credencial passa a preferir o banco; variável de
       ambiente vira fallback explícito e logado.
-- [ ] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
+- [x] **2.3** Script único de migração das `META_ITBOOSTER_*` para o banco,
       rodado uma vez, com conferência antes de gravar.
+      `scripts/migrar-credencial-ig.mjs`. Rodado em 08/12/2026 para a
+      `itbooster`: a Meta confirmou `@itboosterglobal` (423 seguidores) antes da
+      gravação. O arquivo baixado com `vercel env pull` foi apagado em seguida.
+      A marca continua travada por falta de horário, não de credencial.
 - [ ] **2.4** Varredura diária que reconfere todas as credenciais e marca as
       que falharem (R3.5). Entra no cron de manutenção que já existe.
 - [ ] **2.5** Conferir que nenhum token aparece em tela, log ou erro (R1.4).
