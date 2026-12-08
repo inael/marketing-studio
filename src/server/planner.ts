@@ -45,12 +45,38 @@ type RawIdea = {
   hashtags?: string[];
 };
 
-export function resolveIg(brand: Brand): { igUserId: string; token: string } | null {
+/**
+ * A conta de Instagram QUE É desta marca. Sem empréstimo.
+ *
+ * Use quando a resposta representa a identidade da marca: a foto de perfil,
+ * o selo de "conectada", os números do próprio perfil. Uma marca sem conta
+ * devolve null, e null é a resposta certa: dizer que ela tem conta por existir
+ * um token de outra empresa no ambiente é mentira com consequência.
+ *
+ * Foi exatamente o que aconteceu: todas as marcas ficaram exibindo a foto de
+ * @itboosterglobal como se fosse a delas.
+ */
+export function contaDaMarca(brand: Brand): { igUserId: string; token: string } | null {
   if (brand.ig_user_id && brand.ig_token) return { igUserId: brand.ig_user_id, token: brand.ig_token };
   const p = brand.slug.toUpperCase();
   if (process.env[`META_${p}_IG_USER_ID`] && process.env[`META_${p}_ACCESS_TOKEN`]) {
     return { igUserId: process.env[`META_${p}_IG_USER_ID`]!, token: process.env[`META_${p}_ACCESS_TOKEN`]! };
   }
+  return null;
+}
+
+/**
+ * Um token qualquer que sirva para LER dados públicos de OUTRAS contas
+ * (business_discovery: posts de concorrente, perfil de concorrente).
+ *
+ * Aqui o empréstimo é legítimo e por isso a função tem nome próprio: o token é
+ * só a chave da API, e a resposta não fala sobre a marca que o emprestou. O
+ * `igUserId` devolvido é o de quem emprestou, e não deve ser usado como
+ * identidade de ninguém.
+ */
+export function tokenParaLeitura(brand: Brand): { igUserId: string; token: string } | null {
+  const propria = contaDaMarca(brand);
+  if (propria) return propria;
   if (process.env.META_ITBOOSTER_IG_USER_ID && process.env.META_ITBOOSTER_ACCESS_TOKEN) {
     return { igUserId: process.env.META_ITBOOSTER_IG_USER_ID, token: process.env.META_ITBOOSTER_ACCESS_TOKEN };
   }
@@ -158,7 +184,7 @@ export async function generateSuggestions(
           : "TWEETS: (sem dados; proponha com base no nicho da marca)");
     } else {
       const comps = sources.filter((s) => s.kind === "competitor").slice(0, 5);
-      const acc = resolveIg(brand);
+      const acc = tokenParaLeitura(brand);
       let compPosts: CompPost[] = [];
       if (acc && comps.length) {
         const batches = await Promise.all(

@@ -1,6 +1,6 @@
 import { listAllBrands, updateBrand } from "./brands";
 import { cacheAvatar } from "./media";
-import { resolveIg } from "./planner";
+import { contaDaMarca } from "./planner";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -26,7 +26,7 @@ export async function atualizarFotosDasMarcas(): Promise<{
 
   const fotos = await Promise.all(
     brands.map(async (b): Promise<ResultadoFoto> => {
-      const acc = resolveIg(b);
+      const acc = contaDaMarca(b);
       if (!acc) return { marca: b.slug, estado: "sem_ig" };
       try {
         const r = await fetch(`${GRAPH}/${acc.igUserId}?fields=profile_picture_url&access_token=${acc.token}`);

@@ -1,7 +1,7 @@
 import { sql } from "./db";
 import { getBrandById } from "./brands";
 import { listSources } from "./sources";
-import { resolveIg } from "./planner";
+import { tokenParaLeitura } from "./planner";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -168,7 +168,7 @@ export function deriveMarket(report: Report): MarketMetric[] {
 export async function competitorReport(brandId: string, days = 30, force = false): Promise<Report | { error: string }> {
   const brand = await getBrandById(brandId);
   if (!brand) return { error: "marca inválida" };
-  const acc = resolveIg(brand);
+  const acc = tokenParaLeitura(brand);
   if (!acc) return { error: "sem conta Instagram conectada nesta marca" };
 
   if (!force) {

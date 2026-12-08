@@ -11,7 +11,7 @@ import { saveConfig } from "./actions";
 import { TwitterConnect } from "@/components/twitter-connect";
 import { twitterConnected } from "@/server/signals";
 import { listAllBrands, avatarOf } from "@/server/brands";
-import { resolveIg } from "@/server/planner";
+import { contaDaMarca } from "@/server/planner";
 import {
   PageHeader,
   SectionHead,
@@ -94,7 +94,7 @@ export default async function ConfigPage({
       nome: b.nome,
       cor: b.cor_principal,
       picture: avatarOf(b),
-      ig: Boolean(resolveIg(b)),
+      ig: Boolean(contaDaMarca(b)),
       linkedin: Boolean(b.linkedin_org_id),
     }));
   const igOn = contas.filter((c) => c.ig).length;
