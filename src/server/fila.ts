@@ -14,6 +14,7 @@ import { sql } from "./db";
 import { getAiConfig, getSettings } from "./settings";
 import { chatJson } from "./llm";
 import { getBrandById } from "./brands";
+import { contextoDaMarca } from "./dossie";
 import { logUsage } from "./usage";
 import type { Etapa } from "./etapas";
 
@@ -195,10 +196,12 @@ async function escreverLegenda(postId: string): Promise<string | null> {
   const pauta = [p.assunto?.trim(), p.justificativa?.trim()].filter(Boolean).join(" — ");
   if (!pauta) return "o card chegou na redação sem assunto: escreva a pauta antes";
 
+  // O que a empresa é entra no prompt. Sem isto o redator escrevia sabendo
+  // nome, cor e duas palavras de tom de voz, e saía legenda que serviria para
+  // qualquer empresa do mundo.
   const sys =
-    `Você é redator de social media da ${brand.nome}${brand.site_url ? ` (${brand.site_url})` : ""}. ` +
-    `Escreva legendas de Instagram em português do Brasil. ` +
-    `Tom de voz: ${brand.tom_voz || "profissional, claro e direto"}. ` +
+    `Você é redator de social media desta marca. Escreva legendas de Instagram em ` +
+    `português do Brasil.\n\n${contextoDaMarca(brand)}\n\n` +
     `Tamanho: 2 a 3 frases. Regras: no máximo 1 emoji; NÃO inclua hashtags; ` +
     `nunca use travessão; termine com um CTA leve. ` +
     `Responda em JSON: {"legenda": "..."}`;
