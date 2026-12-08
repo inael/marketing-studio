@@ -80,21 +80,23 @@ export function AvisoPendencias({ resumo }: { resumo: ResumoPendencias }) {
           </div>
         </header>
 
-        <ol className="space-y-3 px-6 py-5">
+        {/* cada item é separado por uma linha fina e tem o mesmo espaço em cima e embaixo */}
+        <ol className="divide-y divide-line2 px-6">
           {resumo.proximos.map((p, i) => (
-            <li key={p.chave} className="flex items-start gap-3">
-              <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-warn text-[11px] font-bold text-canvas">
+            <li key={p.chave} className="flex items-start gap-4 py-4 first:pt-5 last:pb-5">
+              <span aria-hidden className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-warn text-[11px] font-bold text-canvas">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-medium text-ink">{p.titulo}</div>
-                <p className="mt-0.5 text-xs leading-relaxed text-faint">{p.porque}</p>
-                {p.detalhe && <p className="mt-0.5 text-xs text-dim">Falta: {p.detalhe}</p>}
+                <p className="mt-1 text-xs leading-relaxed text-faint">{p.porque}</p>
+                {p.detalhe && <p className="mt-2 text-xs leading-relaxed text-dim">Falta: {p.detalhe}</p>}
               </div>
+              {/* botão com largura fixa: fica na mesma coluna em todos os itens */}
               <Link
                 href={p.href}
                 onClick={() => setAberto(false)}
-                className="shrink-0 rounded-md border border-line px-2.5 py-1 text-[11px] text-dim transition-colors hover:text-ink"
+                className="mt-0.5 inline-flex h-8 w-36 shrink-0 items-center justify-center rounded-md border border-line text-xs text-dim transition-colors hover:text-ink"
               >
                 {p.acao}
               </Link>
