@@ -9,6 +9,7 @@ import { adaptar, REDES, type RedeId } from "@/lib/variantes";
 import type { Post, Analytics } from "@/server/posts";
 import {
   approvePost,
+  desaprovarPost,
   publishPostAction,
   removePost,
   generatePostImage,
@@ -1627,6 +1628,16 @@ export function PostsView({
                     className="rounded-md border border-line px-3 py-1.5 text-xs text-dim  disabled:opacity-50"
                   >
                     Publicar agora
+                  </button>
+                )}
+                {(open.status === "approved" || open.status === "scheduled") && (
+                  <button
+                    onClick={() => act(desaprovarPost, open.id, "Aprovação desfeita. O post voltou a rascunho.")}
+                    disabled={pending}
+                    title="tira a aprovação e devolve o post para rascunho"
+                    className="rounded-md border border-line px-3 py-1.5 text-xs text-dim hover:text-ink disabled:opacity-50"
+                  >
+                    Voltar para rascunho
                   </button>
                 )}
                 <Link href="/criar" className="rounded-md border border-line px-3 py-1.5 text-xs text-dim hover:text-ink">

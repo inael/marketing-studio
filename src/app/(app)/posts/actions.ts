@@ -65,6 +65,23 @@ export async function approvePost(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
+// Desfaz a aprovação: aprovado ou agendado volta a rascunho (a transição fica no log do post)
+export async function desaprovarPost(id: string): Promise<ActionResult> {
+  await requireAuth();
+  const p = await getPost(id);
+  if (!p) return { ok: false, error: "post não encontrado" };
+  const neg = await negadoSePreciso(p.brand_id, "aprovar", "desaprovarPost");
+  if (neg) return neg;
+  if (p.status !== "approved" && p.status !== "scheduled") {
+    return { ok: false, error: "só dá pra voltar a rascunho um post aprovado ou agendado" };
+  }
+  const t = await transicionar(id, "draft", null, "aprovação desfeita: voltou a rascunho");
+  if (!t.ok) return { ok: false, error: t.motivo };
+  revalidatePath("/posts");
+  revalidatePath("/aprovacao");
+  return { ok: true };
+}
+
 export async function publishPostAction(id: string): Promise<ActionResult> {
   await requireAuth();
   const alvo = await getPost(id);
