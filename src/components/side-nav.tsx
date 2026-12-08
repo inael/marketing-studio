@@ -14,6 +14,7 @@ import { Avisos, AvisoDaUrl } from "@/components/avisos";
 import { RetornoSessao } from "@/components/retorno-sessao";
 import { BrandSwitcher, type MarcaOpcao } from "@/components/brand-switcher";
 import type { ContagensMenu } from "@/server/menu-contagens";
+import { AvisoDeNavegacao } from "@/components/carregando";
 
 type Item = { href: string; label: string; hint?: string };
 type Section = { key: string; label: string; icon: ReactNode; items: Item[] };
@@ -267,6 +268,10 @@ export function AppShell({
                         aria-current={on ? "page" : undefined}
                         className={`relative flex items-center gap-2.5 rounded-md px-2.5 transition-colors ${recolhido ? "justify-center px-0 py-1.5" : "py-2"} ${on ? "bg-warn/10 text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"}`}
                       >
+                        {/* O aviso de carregamento precisa morar dentro do
+                            Link: é assim que useLinkStatus enxerga a navegação
+                            daquele link. Ele mesmo decide quando aparecer. */}
+                        <AvisoDeNavegacao />
                         {on && <span aria-hidden className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-warn" />}
                         <span className={on ? "text-warn" : "text-faint"}>{ICONES[it.icone] ?? ICONE_SUBTELA[it.href]}</span>
                         <span className={`min-w-0 flex-1 ${recolhido ? "hidden" : ""}`}>

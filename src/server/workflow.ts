@@ -3,6 +3,7 @@ import { ETAPAS as _ETAPAS, TRILHAS as _TRILHAS, type Etapa, type Trilha } from 
 import { getPost } from "./posts";
 import { auditar, usuarioAtual } from "./permissoes";
 import { transicionar } from "./post-estado";
+import { enfileirar } from "./fila";
 
 // Workflow da operação com agentes e supervisão humana (docs/fluxo-workflow.md).
 // A etapa vale só enquanto o post é rascunho (status draft). O status de publicação segue o de sempre.
@@ -185,6 +186,12 @@ export async function moverEtapa(
   } catch {
     // o registro não pode impedir a mudança já gravada
   }
+
+  // A etapa deixou de ser só um rótulo: entrar numa etapa com agente cria o
+  // trabalho de verdade. Sem isto o card chegava na Redação e ficava parado
+  // sem que ninguém, nem a tela, soubesse dizer se havia alguém trabalhando.
+  await enfileirar(postId, r.para);
+
   await auditar(`workflow.${acao}`, `${de} -> ${r.para}`, p.brand_id);
   return { ok: true, para: r.para };
 }
@@ -275,4 +282,50 @@ export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
 /** só as etapas em que alguém de carne e osso precisa decidir */
 export function esperaHumano(etapa: Etapa): boolean {
   return etapa === "aprovacao_copy" || etapa === "aprovacao_arte";
+}
+
+export type PassoHistorico = {
+  de: string;
+  para: string;
+  quem: string | null;
+  motivo: string | null;
+  quando: string;
+};
+
+/**
+ * Por onde o card já passou: quem moveu, para onde e por quê.
+ *
+ * É daqui que sai a prova de que uma etapa anterior foi concluída. O card só
+ * saiu de Adaptação porque alguém o mandou sair, e esse alguém está gravado.
+ * Qualquer outro "concluído" seria chute.
+ */
+export async function historicoDoCard(postId: string): Promise<PassoHistorico[]> {
+  try {
+    return await sql<PassoHistorico[]>`
+      select de, para, quem, motivo, created_at as quando
+      from post_etapa_log where post_id = ${postId} order by created_at asc`;
+  } catch {
+    return [];
+  }
+}
+
+/** o histórico de vários cards de uma vez, para a tela do quadro */
+export async function historicoDosCards(
+  postIds: string[]
+): Promise<Map<string, PassoHistorico[]>> {
+  const mapa = new Map<string, PassoHistorico[]>();
+  if (postIds.length === 0) return mapa;
+  try {
+    const linhas = await sql<(PassoHistorico & { post_id: string })[]>`
+      select post_id, de, para, quem, motivo, created_at as quando
+      from post_etapa_log where post_id = any(${postIds}) order by created_at asc`;
+    for (const l of linhas) {
+      const lista = mapa.get(l.post_id) ?? [];
+      lista.push({ de: l.de, para: l.para, quem: l.quem, motivo: l.motivo, quando: l.quando });
+      mapa.set(l.post_id, lista);
+    }
+  } catch {
+    // sem histórico a tela só mostra a etapa atual
+  }
+  return mapa;
 }

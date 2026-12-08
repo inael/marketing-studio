@@ -6,6 +6,7 @@ import { moverEtapaAction } from "@/app/(app)/workflow/actions";
 import { fmtDate } from "@/lib/ui";
 import type { AcaoEtapa } from "@/server/workflow";
 import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
+import type { EtapaCheck } from "@/server/checklist";
 
 export type CardWorkflow = {
   id: string;
@@ -38,6 +39,23 @@ export type CardWorkflow = {
   /** de onde veio o sinal que originou a pauta */
   fonte: { label: string | null; url: string | null } | null;
   aprovacao: { por: string; quando: string; tipo: string | null } | null;
+  /**
+   * O que o agente desta etapa está fazendo, lido da fila.
+   *
+   * null quer dizer que não há agente nesta etapa (revisão e aprovação são de
+   * gente) ou que nenhum job foi criado. Nos dois casos a tela diz isso com
+   * todas as letras, em vez de girar uma roda por cima de nada.
+   */
+  job: {
+    agente: string;
+    tarefa: string;
+    estado: "pendente" | "rodando" | "feito" | "falhou";
+    erro: string | null;
+  } | null;
+  /** o que esta etapa precisa ter pronto, e o que já tem */
+  checklist: EtapaCheck;
+  /** o mesmo checklist das etapas já vencidas, com quem as passou adiante */
+  anteriores: { check: EtapaCheck; quem: string | null; quando: string | null; motivo: string | null }[];
 };
 
 /** "2h 05" / "18 min" / "3 d" — compacto, porque cabe num card estreito */
@@ -182,6 +200,11 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
       </p>
       <p className="mt-0.5 text-sm font-semibold leading-snug text-ink">{card.resumo}</p>
 
+      {/* A faixa de andamento fica sempre visível, fechada ou aberta: a
+          pergunta "isso está andando ou travou?" é a primeira que alguém faz
+          ao olhar o quadro, e não deve exigir um clique para ser respondida. */}
+      <Andamento job={card.job} check={card.checklist} />
+
       <button
         type="button"
         onClick={() => setAberto((v) => !v)}
@@ -205,6 +228,12 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
       {aberto && (
         <div className="mt-2 space-y-2 rounded-md border border-line bg-panel2/60 p-2.5">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Por onde passou</p>
+            <div className="mt-1">
+              <Historico anteriores={card.anteriores} />
+            </div>
+          </div>
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Legenda</p>
             <p className="mt-0.5 whitespace-pre-wrap text-[11px] leading-relaxed text-dim">
@@ -436,5 +465,138 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
       {erro && <p role="alert" className="mt-2 text-[11px] text-bad">{erro}</p>}
     </li>
+  );
+}
+
+/** um tique verde quando feito, um círculo vazio quando não */
+function Tique({ feito }: { feito: boolean }) {
+  return feito ? (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="mt-[3px] h-3 w-3 shrink-0 text-ok" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m5 12.5 4 4 10-10" />
+    </svg>
+  ) : (
+    <span aria-hidden className="mt-[4px] h-2.5 w-2.5 shrink-0 rounded-full border border-line2" />
+  );
+}
+
+/**
+ * O que está acontecendo com este card agora.
+ *
+ * Três situações diferentes que antes eram um silêncio só: o agente está na
+ * fila, está rodando, falhou. E a quarta, a mais comum: não há agente nenhum
+ * nesta etapa e o card espera uma pessoa. Dizer qual das quatro é o ponto
+ * inteiro desta faixa.
+ */
+function Andamento({ job, check }: { job: CardWorkflow["job"]; check: EtapaCheck }) {
+  const cor =
+    job?.estado === "falhou"
+      ? "text-bad"
+      : job?.estado === "rodando"
+        ? "text-info"
+        : check.pct === 100
+          ? "text-ok"
+          : "text-dim";
+
+  const texto = job
+    ? job.estado === "pendente"
+      ? `${job.agente} recebeu o card e está na fila`
+      : job.estado === "rodando"
+        ? `${job.agente} está ${job.tarefa}`
+        : job.estado === "falhou"
+          ? `${job.agente} não conseguiu: ${job.erro ?? "sem motivo registrado"}`
+          : `${job.agente} terminou`
+    : check.total === 0
+      ? "esta etapa é de gente: nenhum agente trabalha aqui"
+      : check.pct === 100
+        ? "tudo pronto nesta etapa, esperando seguir adiante"
+        : "parado: nenhum agente foi acionado para este card";
+
+  return (
+    <div className="mt-2 rounded-md border border-line bg-panel2/60 px-2.5 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-[11px] leading-snug ${cor}`}>
+          {job?.estado === "rodando" && (
+            <span
+              aria-hidden
+              className="mr-1.5 inline-block h-2.5 w-2.5 animate-spin rounded-full border-[1.5px] border-info border-t-transparent align-[-1px]"
+            />
+          )}
+          {texto}
+        </p>
+        {check.total > 0 && (
+          <span className="shrink-0 text-[11px] tabular-nums text-faint">{check.pct}%</span>
+        )}
+      </div>
+      {check.total > 0 && (
+        <div
+          role="progressbar"
+          aria-valuenow={check.pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-label={`${check.feitos} de ${check.total} itens da etapa ${check.label}`}
+          className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-line"
+        >
+          <div
+            className={`h-full rounded-full transition-[width] duration-500 ${
+              check.pct === 100 ? "bg-ok" : "bg-info"
+            }`}
+            style={{ width: `${check.pct}%` }}
+          />
+        </div>
+      )}
+      {check.itens.length > 0 && (
+        <ul className="mt-2 space-y-1">
+          {check.itens.map((i) => (
+            <li key={i.chave} className="flex items-start gap-1.5 text-[11px] leading-snug">
+              <Tique feito={i.feito} />
+              <span className={i.feito ? "text-dim line-through decoration-line2" : "text-ink"}>
+                {i.label}
+                {!i.feito && i.comoFazer && (
+                  <span className="text-faint"> — {i.comoFazer}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** por onde o card já passou, com o checklist de cada etapa vencida */
+function Historico({ anteriores }: { anteriores: CardWorkflow["anteriores"] }) {
+  if (anteriores.length === 0) {
+    return <p className="text-[11px] text-faint">este card ainda não saiu da primeira etapa</p>;
+  }
+  return (
+    <ol className="space-y-2">
+      {anteriores.map((a) => (
+        <li key={a.check.etapa} className="border-l border-line pl-2.5">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="text-[11px] font-semibold text-dim">{a.check.label}</span>
+            {a.quando && <span className="text-[10px] text-faint">{fmtDate(a.quando)}</span>}
+          </div>
+          {a.quem && <p className="text-[10px] text-faint">passou adiante por {a.quem}</p>}
+          {a.motivo && (
+            <p className="mt-0.5 text-[10px] italic text-warn">devolvido: {a.motivo}</p>
+          )}
+          {a.check.itens.length > 0 ? (
+            <ul className="mt-1 space-y-0.5">
+              {a.check.itens.map((i) => (
+                <li key={i.chave} className="flex items-start gap-1.5 text-[10px] leading-snug">
+                  <Tique feito={i.feito} />
+                  <span className={i.feito ? "text-faint" : "text-warn"}>
+                    {i.label}
+                    {!i.feito && " (seguiu sem isto)"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-0.5 text-[10px] text-faint">sem item a conferir nesta etapa</p>
+          )}
+        </li>
+      ))}
+    </ol>
   );
 }
