@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { rodarJob } from "@/server/publicacao-job";
 import { avaliarCardsVencidos } from "@/server/avaliador";
+import { rodarJobsPendentes } from "@/server/fila";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +17,10 @@ export async function GET(req: NextRequest) {
   // publica: nessa ordem, um card que acabou de ser aprovado já sai na mesma
   // rodada, em vez de esperar os próximos 15 minutos.
   const avaliacao = await avaliarCardsVencidos();
+  // Os agentes trabalham antes de o job publicar: a legenda escrita agora
+  // entra na mesma rodada. O limite existe porque cada job é uma chamada de
+  // LLM, e o cron tem 300s para tudo, publicação incluída.
+  const fila = await rodarJobsPendentes(5);
   const job = await rodarJob();
-  return NextResponse.json({ ...job, avaliacao });
+  return NextResponse.json({ ...job, avaliacao, fila });
 }

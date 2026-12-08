@@ -18,7 +18,11 @@ import {
   type Etapa,
   type Trilha,
   ETAPAS,
+  historicoDosCards,
+  type PassoHistorico,
 } from "@/server/workflow";
+import { checarEtapa, etapasAnteriores, type DadosDoCard } from "@/server/checklist";
+import { jobsDosCards, TAREFA_DA_ETAPA, type Job } from "@/server/fila";
 import { getCiclo, getSettings } from "@/server/settings";
 import { horaLocal, marcosDaJanela, prazoDoCard } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
@@ -48,6 +52,62 @@ const COLUNAS: { key: ColunaWorkflow; label: string; dot: string; passo: string;
 
 function trilhaValida(v: string | undefined): Trilha | null {
   return (TRILHAS as readonly string[]).includes(v ?? "") ? (v as Trilha) : null;
+}
+
+/**
+ * O estado real do card: quem está trabalhando nele, o que falta nesta etapa e
+ * o que ficou para trás.
+ *
+ * Os itens são conferidos nos dados do próprio post, não num campo de
+ * "progresso" que alguém teria de lembrar de atualizar. Dado que não existe no
+ * banco não vira tique.
+ */
+function andamentoDo(
+  p: Post & { assunto?: string | null; justificativa?: string | null },
+  etapa: Etapa,
+  emRascunho: boolean,
+  job: Job | undefined,
+  historico: PassoHistorico[]
+): Pick<CardWorkflow, "job" | "checklist" | "anteriores"> {
+  const dados: DadosDoCard = {
+    assunto: p.assunto ?? null,
+    justificativa: p.justificativa ?? null,
+    fonte: p.fonte_label ?? p.fonte_url ?? null,
+    legenda: p.legenda ?? "",
+    temArte: (p.media ?? []).length > 0,
+    aprovadoPor: p.aprovado_por ?? null,
+    agendadoPara: p.scheduled_at ?? null,
+  };
+
+  // quem moveu o card para FORA de cada etapa: é a prova de que ela terminou
+  const saidaDe = new Map<string, PassoHistorico>();
+  for (const h of historico) if (!saidaDe.has(h.de)) saidaDe.set(h.de, h);
+
+  const anteriores = emRascunho
+    ? etapasAnteriores(etapa).map((e) => {
+        const saida = saidaDe.get(e);
+        return {
+          check: checarEtapa(e, dados),
+          quem: saida?.quem ?? null,
+          quando: saida?.quando ?? null,
+          motivo: saida?.motivo ?? null,
+        };
+      })
+    : [];
+
+  // Só mostra o job se ele for DESTA etapa: um job de Redação que ficou para
+  // trás não diz nada sobre um card que já está em Design.
+  const jobDaEtapa =
+    job && job.etapa === etapa
+      ? {
+          agente: job.agente,
+          tarefa: TAREFA_DA_ETAPA[etapa] ?? "trabalhando",
+          estado: job.estado,
+          erro: job.erro,
+        }
+      : null;
+
+  return { job: jobDaEtapa, checklist: checarEtapa(etapa, dados), anteriores };
 }
 
 /**
@@ -120,6 +180,12 @@ export default async function WorkflowPage({
 
   const porColuna = new Map<ColunaWorkflow, CardWorkflow[]>(COLUNAS.map((c) => [c.key, []]));
   const ordenados = [...visiveis].sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+
+  // Duas consultas para o quadro inteiro, não uma por card: o estado real do
+  // agente e por onde cada card já passou.
+  const ids = ordenados.map((p) => p.id);
+  const [jobs, historicos] = await Promise.all([jobsDosCards(ids), historicoDosCards(ids)]);
+
   for (const p of ordenados as (Post & {
     etapa?: string;
     etapa_motivo?: string | null;
@@ -162,6 +228,7 @@ export default async function WorkflowPage({
       aprovacao: p.aprovado_por && p.aprovado_em
         ? { por: p.aprovado_por, quando: p.aprovado_em, tipo: p.aprovacao_tipo ?? null }
         : null,
+      ...andamentoDo(p, etapa, emRascunho, jobs.get(p.id), historicos.get(p.id) ?? []),
     };
     porColuna.get(coluna)?.push(card);
   }

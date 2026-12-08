@@ -12,6 +12,9 @@ import { BrandLogo } from "@/components/brand-logo";
 import { ConcorrenteBusca } from "@/components/concorrente-busca";
 import { AnaliseMercadoPainel } from "@/components/analise-mercado";
 import { ultimaAnalise } from "@/server/mercado";
+import { EstudoDoSite } from "@/components/estudo-do-site";
+import { ConectarManual } from "@/components/conectar-manual";
+import { CARGO_DOSSIE } from "@/server/dossie";
 
 export const dynamic = "force-dynamic";
 
@@ -142,6 +145,20 @@ export default async function EditBrandPage({
         <BrandLogo brandId={b.id} slug={b.slug} logo={b.logo_url} igPicture={b.ig_picture} cor={b.cor_principal} nome={b.nome} />
       </div>
 
+      {/* Fora do form de propósito: tem botões próprios e salva por conta,
+          e um Enter no textarea não pode disparar o salvamento da identidade. */}
+      <div className="mb-6 w-full">
+        <EstudoDoSite
+          brandId={b.id}
+          slug={b.slug}
+          site={b.site_url ?? ""}
+          descricao={b.descricao ?? null}
+          dossie={b.dossie ?? null}
+          quando={b.dossie_em ?? null}
+          cargo={CARGO_DOSSIE}
+        />
+      </div>
+
       <form id="identidade" action={action} className="w-full space-y-6">
         {/* D23: identidade com previa ao vivo e checagem de contraste */}
         <BrandIdentity
@@ -160,6 +177,17 @@ export default async function EditBrandPage({
           <legend className="px-2 text-xs font-medium uppercase tracking-wide text-faint">
             Instagram
           </legend>
+          {/* O botão e, do lado, a saída para quando ele não completa. O OAuth
+              da Meta depende de configuração no painel do app, e quando algo
+              ali está fora do lugar o botão falha sem explicar. */}
+          <ConectarManual
+            brandId={b.id}
+            slug={b.slug}
+            rede="instagram"
+            marca={b.nome}
+            href={`/marcas/${b.slug}/conectar`}
+            conectado={igConnected}
+          />
           {igEnv && (
             <p className="text-xs text-ok">
               Conta já resolvida por variável de ambiente (META_{b.slug.toUpperCase()}_*). Preencha
@@ -199,6 +227,14 @@ export default async function EditBrandPage({
           <legend className="px-2 text-xs font-medium uppercase tracking-wide text-faint">
             LinkedIn
           </legend>
+          <ConectarManual
+            brandId={b.id}
+            slug={b.slug}
+            rede="linkedin"
+            marca={b.nome}
+            href={`/marcas/${b.slug}/conectar`}
+            conectado={linkedinConnected}
+          />
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label className={labelCls} htmlFor="linkedin_org_id">

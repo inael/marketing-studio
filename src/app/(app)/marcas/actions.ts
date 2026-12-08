@@ -12,6 +12,7 @@ import { getOauthSession, deleteOauthSession } from "@/server/oauth";
 import { cacheAvatar } from "@/server/media";
 import { atualizarFotosDasMarcas } from "@/server/avatars";
 import { usernameInstagram } from "@/lib/instagram";
+import { estudarSite } from "@/server/dossie";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -173,4 +174,109 @@ export async function toggleSlot(brandId: string, slug: string, weekday: number,
   if (achado) await removeTimeslot(achado.id);
   else await addTimeslot(brandId, weekday, hour, 0);
   revalidatePath(`/marcas/${slug}`);
+}
+
+/**
+ * Lê o site da marca e grava o dossiê que vira contexto dos agentes.
+ *
+ * Devolve o erro em vez de redirecionar: a pessoa precisa ver na tela por que
+ * não deu certo (site fora do ar, página vazia, IA não configurada), senão
+ * clica de novo achando que o botão não funcionou.
+ */
+export async function estudarSiteAction(
+  brandId: string,
+  slug: string
+): Promise<{ ok: boolean; erro?: string }> {
+  await exigirMarca(brandId, "editar", "estudarSite");
+  const r = await estudarSite(brandId);
+  if (!r.ok) return { ok: false, erro: r.erro };
+  await auditar("marca.estudar-site", r.cargo, brandId);
+  revalidatePath(`/marcas/${slug}`);
+  return { ok: true };
+}
+
+/** salva a descrição corrigida à mão, sem reescrever o dossiê inteiro */
+export async function salvarDescricaoAction(
+  brandId: string,
+  slug: string,
+  descricao: string
+): Promise<{ ok: boolean; erro?: string }> {
+  await exigirMarca(brandId, "editar", "salvarDescricao");
+  const texto = descricao.trim();
+  if (texto.length > 0 && texto.length < 20) {
+    return { ok: false, erro: "escreva pelo menos uma frase inteira" };
+  }
+  await updateBrand(brandId, { descricao: texto || null } as BrandPatch);
+  await auditar("marca.descricao", "editada à mão", brandId);
+  revalidatePath(`/marcas/${slug}`);
+  return { ok: true };
+}
+
+/**
+ * Conexão manual, para quando o botão do OAuth não completa.
+ *
+ * Existe porque o fluxo do Facebook depende de configuração no painel da Meta
+ * (domínio do app, URI de redirecionamento, modo do app, acesso avançado) e
+ * qualquer um desses itens fora do lugar derruba o botão sem dizer o porquê.
+ * Nesse caso a pessoa busca o id e o token por fora e cola aqui.
+ *
+ * O token é conferido contra a Graph API antes de ser gravado: gravar um token
+ * inválido faria a marca aparecer como conectada e só falhar na hora de
+ * publicar, que é o pior momento para descobrir.
+ */
+export async function conectarInstagramManual(
+  brandId: string,
+  slug: string,
+  igId: string,
+  token: string
+): Promise<{ ok: boolean; erro?: string; conta?: string }> {
+  await exigirMarca(brandId, "editar", "conectarInstagramManual");
+  const id = igId.trim();
+  const tk = token.trim();
+  if (!/^\d{5,}$/.test(id)) return { ok: false, erro: "o ID da conta do Instagram é só números" };
+  if (tk.length < 40) return { ok: false, erro: "esse token parece curto demais para ser válido" };
+
+  try {
+    const r = await fetch(
+      `https://graph.facebook.com/v21.0/${id}?fields=username,profile_picture_url&access_token=${encodeURIComponent(tk)}`
+    );
+    const j = (await r.json()) as {
+      username?: string;
+      profile_picture_url?: string;
+      error?: { message?: string };
+    };
+    if (!r.ok || j.error) {
+      return { ok: false, erro: j.error?.message ?? `a Meta respondeu ${r.status}` };
+    }
+    // a foto da Meta é URL assinada e expira: só a cópia no R2 sobrevive
+    const fixa = j.profile_picture_url ? await cacheAvatar(j.profile_picture_url, brandId) : null;
+    await updateBrand(brandId, {
+      ig_user_id: id,
+      ig_token: tk,
+      ig_picture: fixa?.url ?? null,
+    });
+    await auditar("marca.instagram-manual", j.username ?? id, brandId);
+    revalidatePath(`/marcas/${slug}`);
+    return { ok: true, conta: j.username ?? id };
+  } catch (e) {
+    return { ok: false, erro: `não consegui falar com a Meta: ${(e as Error).message}` };
+  }
+}
+
+/** o mesmo caminho manual, para o LinkedIn */
+export async function conectarLinkedinManual(
+  brandId: string,
+  slug: string,
+  orgId: string,
+  token: string
+): Promise<{ ok: boolean; erro?: string }> {
+  await exigirMarca(brandId, "editar", "conectarLinkedinManual");
+  const id = orgId.trim();
+  const tk = token.trim();
+  if (!id) return { ok: false, erro: "informe o ID da organização" };
+  if (tk.length < 40) return { ok: false, erro: "esse token parece curto demais para ser válido" };
+  await updateBrand(brandId, { linkedin_org_id: id, linkedin_token: tk });
+  await auditar("marca.linkedin-manual", id, brandId);
+  revalidatePath(`/marcas/${slug}`);
+  return { ok: true };
 }

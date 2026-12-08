@@ -18,6 +18,12 @@ export type Brand = {
   site_url: string;
   cidade: string | null;
   ativo: boolean;
+  // B19: o que a empresa é, estudado a partir do site. Opcionais porque antes
+  // da migração 0019 as colunas não existem.
+  descricao?: string | null;
+  dossie?: import("./dossie").Dossie | null;
+  dossie_em?: string | null;
+  dossie_fonte?: string | null;
 };
 
 /** avatar da marca: logo enviada manualmente > foto do Instagram > nada. */

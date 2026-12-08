@@ -56,7 +56,7 @@ export async function ultimaAnalise(brandId: string): Promise<AnaliseSalva | nul
  * marca e tabela de produtos não dizem em que mercado ela briga. Script, style
  * e comentários saem antes porque enchiam o prompt de ruído.
  */
-async function textoDoSite(url: string): Promise<string> {
+export async function textoDoSite(url: string): Promise<string> {
   try {
     const alvo = /^https?:\/\//i.test(url) ? url : `https://${url}`;
     const r = await fetch(alvo, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MarketingStudio/1.0)" } });
