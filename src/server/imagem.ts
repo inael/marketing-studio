@@ -37,7 +37,16 @@ import { gerarPelaAssinatura } from "./higgsfield-assinatura";
  */
 export const MODELO_IMAGEM_PADRAO = "nano_banana_pro";
 
-export type ResultadoImagem = { ok: true; url: string } | { ok: false; erro: string };
+/**
+ * `gastou` diz se a Higgsfield já cobrou, e existe por um erro que custou
+ * crédito em 09/12/2026: a arte é paga na geração, mas a cópia no R2 vem
+ * depois. Com o bucket mal configurado, sete imagens foram geradas e perdidas,
+ * e quem chamou achou que nada tinha sido gasto, porque o retorno era só
+ * `ok: false`. Teto de crédito que não conta o gasto malsucedido não é teto.
+ */
+export type ResultadoImagem =
+  | { ok: true; url: string; gastou: true }
+  | { ok: false; erro: string; gastou: boolean };
 
 /** 1:1 para post quadrado, 9:16 para reel e story */
 export type Formato = "quadrado" | "vertical";
@@ -71,7 +80,7 @@ export async function gerarImagem(
   formato: Formato = "quadrado",
 ): Promise<ResultadoImagem> {
   const texto = prompt.trim();
-  if (!texto) return { ok: false, erro: "sem prompt para gerar a imagem" };
+  if (!texto) return { ok: false, erro: "sem prompt para gerar a imagem", gastou: false };
 
   const s = await getSettings();
   const modelo = s.imagem_modelo || MODELO_IMAGEM_PADRAO;
@@ -90,25 +99,26 @@ export async function gerarImagem(
       erro: r.precisaLogin
         ? `${r.erro}. Conecte a assinatura: \`higgsfield auth login\` e \`npm run hf:adotar\`.`
         : r.erro,
+      gastou: false,
     };
   }
 
   const origem = r.urls[0];
-  if (!origem) return { ok: false, erro: "a Higgsfield terminou o job sem devolver imagem" };
+  if (!origem) return { ok: false, erro: "a Higgsfield terminou o job sem devolver imagem", gastou: true };
 
   try {
     const resp = await fetch(origem);
     if (!resp.ok) {
-      return { ok: false, erro: `não consegui baixar a arte gerada (${resp.status})` };
+      return { ok: false, erro: `não consegui baixar a arte gerada (${resp.status})`, gastou: true };
     }
     const bytes = Buffer.from(await resp.arrayBuffer());
-    if (bytes.length === 0) return { ok: false, erro: "a imagem veio vazia" };
+    if (bytes.length === 0) return { ok: false, erro: "a imagem veio vazia", gastou: true };
 
     const extensao = origem.match(/\.(png|jpe?g|webp)(?:\?|$)/i)?.[1]?.toLowerCase() ?? "png";
     const tipo = extensao === "png" ? "image/png" : extensao === "webp" ? "image/webp" : "image/jpeg";
     const chave = `marcas/${brandId ?? "sem-marca"}/arte/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extensao}`;
-    return { ok: true, url: await uploadPublic(bytes, chave, tipo) };
+    return { ok: true, url: await uploadPublic(bytes, chave, tipo), gastou: true };
   } catch (e) {
-    return { ok: false, erro: `a imagem veio, mas não consegui guardá-la: ${(e as Error).message}` };
+    return { ok: false, erro: `a imagem veio, mas não consegui guardá-la: ${(e as Error).message}`, gastou: true };
   }
 }

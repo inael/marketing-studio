@@ -6,7 +6,10 @@ import { getAiConfig, getSettings } from "./settings";
 import { generateSuggestions, gerarPelaCasa, type Idea } from "./planner";
 import { pilaresDaMarca } from "./pilares-db";
 import { distribuir } from "./pilares";
-import { createPost, listTodayAutoDrafts, setPostStatus, type Post } from "./posts";
+import { createPost, listTodayAutoDrafts, setPostStatus, setPostMedia, type Post } from "./posts";
+import { gerarImagem } from "./imagem";
+import { saldoDaAssinatura } from "./higgsfield-assinatura";
+import { orcamentoDeArte, cabeOutraImagem, CREDITO_POR_IMAGEM, type Orcamento } from "./arte-orcamento";
 import { publishPost } from "./publish";
 import { marcarAprovacao } from "./posts";
 
@@ -18,6 +21,78 @@ const asTipo = (f?: string): Post["tipo"] => (TIPOS.includes(f as Post["tipo"]) 
  * viram RASCUNHOS (origem=auto), prontos pra você aprovar. Opt-in via
  * app_settings.automacao_ativa = "on". Não publica nada — só cria rascunho.
  */
+/**
+ * Lê saldo e configuração e devolve o orçamento desta execução.
+ *
+ * A aritmética do limite mora em `arte-orcamento.ts`, testada sem banco. Aqui
+ * fica só a parte que precisa de rede: consultar o saldo da assinatura.
+ */
+async function orcamentoDaArte(settings: Record<string, string>): Promise<Orcamento> {
+  const ligada = settings.arte_automatica === "on";
+  const teto = settings.arte_teto_creditos;
+  const piso = settings.arte_piso_saldo;
+  if (!ligada) return orcamentoDeArte({ ligada, saldo: null, teto, piso });
+
+  const s = await saldoDaAssinatura();
+  return orcamentoDeArte({
+    ligada,
+    saldo: s.creditos,
+    precisaLogin: s.precisaLogin,
+    teto,
+    piso,
+  });
+}
+
+/**
+ * Gera a arte dos posts recém-criados até o orçamento acabar.
+ *
+ * Para no primeiro erro que não seja de prompt vazio: se a assinatura caiu ou
+ * o modelo sumiu, tentar nos outros nove posts só rende nove falhas iguais e
+ * nove esperas de meio minuto. Falha de um post é registrada e a fila segue.
+ */
+async function gerarArteDoLote(
+  posts: Post[],
+  orcamento: Orcamento,
+): Promise<{ feitas: number; gastos: number; pulados?: string; erros?: string[] } | null> {
+  if (!posts.length) return null;
+  if (orcamento.restante <= 0) return { feitas: 0, gastos: 0, pulados: orcamento.motivo };
+
+  let gastos = 0;
+  let feitas = 0;
+  const erros: string[] = [];
+
+  for (const p of posts) {
+    if (!cabeOutraImagem(orcamento.restante - gastos)) {
+      return { feitas, gastos, pulados: "teto de crédito da execução", ...(erros.length ? { erros } : {}) };
+    }
+    // o prompt do analista é melhor que a legenda: ele já foi escrito pensando
+    // na imagem, e a legenda é texto para ler, não para desenhar
+    const prompt = (p.imagem_prompt ?? p.legenda ?? "").trim();
+    if (!prompt) continue;
+
+    const vertical = p.tipo === "reel" || p.tipo === "story";
+    const r = await gerarImagem(prompt, p.brand_id, vertical ? "vertical" : "quadrado");
+
+    // O crédito é cobrado na geração, antes da cópia no R2. Descontar só no
+    // sucesso deixaria o teto cego justamente no caso que mais queima: a arte
+    // sai, a guarda falha, e o laço segue gastando achando que não gastou.
+    if (r.gastou) gastos += CREDITO_POR_IMAGEM;
+
+    if (!r.ok) {
+      erros.push(r.erro);
+      // Falha que já custou crédito é falha de infraestrutura, não daquele
+      // post: assinatura caída, bucket mal configurado, rede fora. Nos outros
+      // nove posts o resultado seria idêntico, com nove cobranças a mais.
+      if (r.gastou) break;
+      continue;
+    }
+    await setPostMedia(p.id, [r.url]);
+    feitas++;
+  }
+
+  return { feitas, gastos, ...(erros.length ? { erros } : {}) };
+}
+
 export async function planMorning(): Promise<{ ok: boolean; skipped?: string; brands?: unknown[] }> {
   const settings = await getSettings();
   if (settings.automacao_ativa !== "on") return { ok: true, skipped: "automacao_ativa desligada" };
@@ -28,6 +103,7 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
   const brands = await listBrands();
   const out: unknown[] = [];
   const alvo = cicloDeSettings(settings).postsPorCiclo;
+  const orcamento = await orcamentoDaArte(settings);
 
   // Trava da spec R2: marca sem canal publicável não recebe geração. Cada
   // pauta gerada para uma marca sem saída é crédito de LLM gasto em conteúdo
@@ -68,6 +144,7 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
 
       let n = 0;
       const vazios: string[] = [];
+      const criados: Post[] = [];
       for (const { pilar, vagas: quantas } of vagas) {
         for (let i = 0; i < quantas; i++) {
           const idea =
@@ -78,28 +155,48 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
             vazios.push(pilar.chave);
             continue;
           }
-          await createPost({
+          const post = await createPost({
             brand_id: brand.id,
             tipo: asTipo(idea.formato),
             formato: "sem_personagem",
             legenda: idea.legenda,
             assunto: idea.titulo ?? null,
             justificativa: idea.justificativa ?? null,
-            hashtags: [],
+            hashtags: Array.isArray(idea.hashtags) ? idea.hashtags : [],
             media: [],
             status: "draft",
             origem: "auto",
             // o card passa a dizer de qual pilar ele veio; a coluna existe
             // desde a migration 0020 e também nunca tinha sido preenchida
             pilar: pilar.chave,
+            // O analista escrevia o prompt da imagem em toda pauta e ele era
+            // jogado fora aqui, junto com as hashtags. Quem clicava em "gerar
+            // arte" depois montava um prompt do zero a partir da legenda, sem
+            // saber que já existia um escrito para aquele post.
+            analista: idea.analista ?? null,
+            imagem_prompt: idea.imagem_prompt ?? null,
+            fonte_url: idea.ref_url ?? null,
+            fonte_label: idea.ref_label ?? null,
           });
           n++;
+          criados.push(post);
         }
       }
+      // A arte dos rascunhos recém-criados, enquanto houver orçamento. O teto é
+      // da EXECUÇÃO, não de cada marca: o que a primeira marca gastar falta
+      // para as seguintes, senão oito marcas multiplicariam o teto por oito.
+      const arte = await gerarArteDoLote(criados, orcamento);
+      if (arte) orcamento.restante -= arte.gastos;
+
       // Vaga não preenchida é informação, não silêncio: pilar fixo sem dossiê e
       // pilar dinâmico sem sinal falham por motivos diferentes, e quem lê o
       // retorno do cron precisa saber qual dos dois foi.
-      out.push({ brand: brand.slug, drafts: n, ...(vazios.length ? { semPauta: vazios } : {}) });
+      out.push({
+        brand: brand.slug,
+        drafts: n,
+        ...(vazios.length ? { semPauta: vazios } : {}),
+        ...(arte ? { arte } : {}),
+      });
     } catch (e) {
       out.push({ brand: brand.slug, error: e instanceof Error ? e.message : "erro" });
     }
