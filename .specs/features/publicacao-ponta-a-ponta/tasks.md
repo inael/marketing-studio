@@ -76,8 +76,16 @@ Depende da decisão D1 (qual sistema de personagem fica).
 
 ## Bloco 6 — Limpeza (R7)
 
-- [ ] **6.1** Arquivar rascunhos em lote por data.
-- [ ] **6.2** Arquivado sai da contagem de atrasados.
+- [x] **6.1** Arquivar rascunhos em lote por data. `arquivarRascunhosAntesDe` e
+      `contarRascunhosArquivaveis` em `posts.ts`, migration 0022 com o status
+      `archived`, `arquivado_em` e `arquivado_por`. Rodado em 09/12/2026.
+- [x] **6.2** Arquivado sai da contagem de atrasados. Veio de graca: toda
+      consulta do app filtra `status = 'draft'`, entao trocar o status basta.
+
+> **Bloco 6 entregue em 09/12/2026.** O numero que motivou o bloco estava
+> errado: eu contei 823 rascunhos sem midia sem filtrar `deleted_at`, e 790
+> deles ja estavam excluidos. Rascunho VIVO eram 42, coerente com os 43 do
+> bloco 1. O arquivamento pegou 2 posts, nao centenas.
 - [ ] **6.3** Recontar prazo quando o ciclo mudar.
 - [ ] **6.4** Arquivar os 43 rascunhos antigos (decisão do Inael sobre a data
       de corte).
@@ -99,3 +107,37 @@ Depende da decisão D1 (qual sistema de personagem fica).
   cadastrados em 08/12/2026. Pode travar o bloco 2 para marcas que não sejam a
   do Inael.
 - **LinkedIn**: publicar depende de aprovação da Community Management API.
+
+
+## Bloco 8 — Arte automatica (nasceu em 09/12/2026)
+
+Nao estava na spec original porque a arte era clique humano. Entrou quando o
+gestor automatico foi ligado: ele so publica rascunho COM midia, entao sem arte
+automatica o gestor nunca teria o que publicar.
+
+- [x] **8.1** `arte-orcamento.ts`: regra pura do limite, 10 testes. Teto por
+      EXECUCAO (nao por marca) e piso de saldo que a automacao nao encosta.
+      Desligada por padrao em `app_settings.arte_automatica`.
+- [x] **8.2** `planMorning` gera a arte do lote que acabou de criar.
+- [x] **8.3** `ResultadoImagem.gastou`: o credito e cobrado na geracao e a
+      copia no R2 vem depois. Sem esse campo, falha pos-geracao nao era
+      descontada do teto. Descoberto na pratica, custou 7 imagens perdidas.
+- [ ] **8.4** Registrar o gasto de credito numa tabela, para o teto poder ser
+      diario de verdade em vez de por execucao. Hoje duas execucoes no mesmo
+      dia gastam o teto duas vezes.
+- [ ] **8.5** Mostrar em Config os campos de teto e piso. Hoje so por SQL.
+
+## Bloco 9 — O que o dia 09/12/2026 revelou
+
+- [x] **9.1** Dono das tabelas `brand_pilares`, `influencer_fotos` e
+      `post_jobs` corrigido de `postgres` para `ms_app`. Tres telas davam
+      `permission denied` em producao.
+- [x] **9.2** `scripts/migrate.mjs` reescrito: aplicava so a 0001.
+- [x] **9.3** Pilares ligados ao `planMorning` por `distribuir`, que existia
+      testada e nunca tinha sido chamada.
+- [x] **9.4** Dossie da `itbooster` lido do site. O botao ja existia na tela e
+      ninguem tinha clicado.
+- [ ] **9.5** Colunas `ig_validado_em` e `ig_invalido`: `publicavel-db.ts` le
+      as duas e nenhuma migration as cria. O `catch` cai no caminho degradado
+      em toda chamada.
+- [ ] **9.6** Conectar o Instagram das outras sete marcas. Configuracao.
