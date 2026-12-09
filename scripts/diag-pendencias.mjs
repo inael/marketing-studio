@@ -1,0 +1,45 @@
+// Diagnostico: o que falta para o estudio publicar sozinho hoje.
+//
+// Le o banco de producao e responde, por marca: tem credencial do Instagram?
+// tem horario? quantos rascunhos esperam mídia? E, no geral: a automacao esta
+// ligada? Nenhum token e impresso, so presenca e validade.
+//
+// Rode: node scripts/diag-pendencias.mjs <DATABASE_URL>
+
+import postgres from "postgres";
+
+const url = process.argv[2] ?? process.env.DATABASE_URL;
+if (!url) { console.error("uso: node scripts/diag-pendencias.mjs <DATABASE_URL>"); process.exit(1); }
+const sql = postgres(url, { ssl: "prefer", max: 1 });
+
+const marcas = await sql`
+  select b.slug, b.ativo,
+         (b.ig_user_id is not null and b.ig_token is not null) as ig_banco,
+         b.ig_token_expira_em,
+         b.linkedin_org_id is not null as li,
+         (select count(*) from brand_timeslots t where t.brand_id = b.id) as horarios,
+         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft') as rascunhos,
+         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft'
+            and (p.media is null or cardinality(p.media) = 0)) as sem_midia
+  from brands b where b.ativo order by b.slug`;
+
+console.log("marca            | IG | horarios | rascunhos | sem midia | trava");
+for (const m of marcas) {
+  const falta = [];
+  if (!m.ig_banco) falta.push("sem credencial IG");
+  if (m.ig_token_expira_em && new Date(m.ig_token_expira_em) < new Date()) falta.push("token vencido");
+  if (Number(m.horarios) === 0) falta.push("SEM HORARIO");
+  console.log(
+    `${m.slug.padEnd(16)} | ${m.ig_banco ? "ok" : "--"} | ${String(m.horarios).padStart(8)} | ` +
+    `${String(m.rascunhos).padStart(9)} | ${String(m.sem_midia).padStart(9)} | ${falta.join(", ") || "pronta"}`,
+  );
+}
+
+const s = await sql`select key, value from app_settings where key in
+  ('automacao_ativa','automacao_gestor','posts_por_ciclo','higgsfield_oauth')`;
+console.log("\nsettings:");
+for (const r of s) console.log(`  ${r.key} = ${r.key === "higgsfield_oauth" ? "(credencial presente)" : r.value}`);
+
+const est = await sql`select status, count(*) from posts group by status order by 2 desc`;
+console.log("\nposts por status:", est.map((r) => `${r.status}=${r.count}`).join("  "));
+await sql.end();
