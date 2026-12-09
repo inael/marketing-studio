@@ -100,6 +100,8 @@ export async function createPost(i: {
   influencer_id?: string | null;
   assunto?: string | null;
   justificativa?: string | null;
+  /** de qual pilar de conteúdo a pauta veio (migration 0020) */
+  pilar?: string | null;
 }): Promise<Post> {
   const row = {
     brand_id: i.brand_id,
@@ -122,6 +124,8 @@ export async function createPost(i: {
     // consegue criar post, apenas sem o recurso
     ...(i.influencer_id ? { influencer_id: i.influencer_id } : {}),
     ...(i.idempotency_key ? { idempotency_key: i.idempotency_key } : {}),
+    // mesma razão do influencer_id: banco sem a 0020 cria o post sem o pilar
+    ...(i.pilar ? { pilar: i.pilar } : {}),
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [p] = await sql<Post[]>`insert into posts ${sql(row as any)} returning *`;

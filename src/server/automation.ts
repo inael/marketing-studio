@@ -3,7 +3,9 @@ import { resumoDaFalta } from "./publicavel";
 import { listBrands } from "./brands";
 import { cicloDeSettings } from "./ciclo";
 import { getAiConfig, getSettings } from "./settings";
-import { generateSuggestions, type Idea } from "./planner";
+import { generateSuggestions, gerarPelaCasa, type Idea } from "./planner";
+import { pilaresDaMarca } from "./pilares-db";
+import { distribuir } from "./pilares";
 import { createPost, listTodayAutoDrafts, setPostStatus, type Post } from "./posts";
 import { publishPost } from "./publish";
 import { marcarAprovacao } from "./posts";
@@ -40,31 +42,64 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
       continue;
     }
     try {
-      const { noticias, concorrentes } = await generateSuggestions(brand, cfg);
-      // A meta por ciclo vem da config (antes era fixa em 3). Mantém a proporção
-      // de 2 notícias para 1 concorrente, que equilibra pauta quente e disputa
-      // direta; com meta 1 sobra a notícia, que é a que costuma render mais.
-      const deConcorrentes = Math.floor(alvo / 3);
-      const deNoticias = alvo - deConcorrentes;
-      const picks: Idea[] = [...noticias.slice(0, deNoticias), ...concorrentes.slice(0, deConcorrentes)];
+      // A pauta passa a ser distribuída pelos PILARES da marca, e não mais na
+      // proporção fixa de 2 notícias para 1 concorrente.
+      //
+      // O que isso corrige: a proporção antiga só conhecia fonte externa, então
+      // os três pilares da casa (Serviço, Prova, Bastidor) nunca saíam. Os
+      // rascunhos da `itbooster` em 09/12/2026 provam o efeito: "Xiaomi lança",
+      // "SUV elétrico da BYD", "BYD lidera vendas". A marca pagava LLM para
+      // falar de outras empresas, e o pilar que diz o que ela vende ficava
+      // eternamente vazio. `distribuir` já existia em pilares.ts, testada, e
+      // nunca tinha sido chamada por ninguém.
+      const pilares = await pilaresDaMarca(brand.id);
+      const vagas = distribuir(pilares, alvo);
+
+      // As fontes externas são buscadas uma vez só, mesmo que dois pilares
+      // dinâmicos peçam vaga: a chamada de RSS e de concorrente é a parte cara.
+      const precisaDeFora = vagas.some((v) => v.pilar.tipo === "dinamico" && v.vagas > 0);
+      const externas = precisaDeFora
+        ? await generateSuggestions(brand, cfg)
+        : { noticias: [] as Idea[], concorrentes: [] as Idea[] };
+      const fila: Record<string, Idea[]> = {
+        noticia: [...externas.noticias],
+        concorrente: [...externas.concorrentes],
+      };
+
       let n = 0;
-      for (const idea of picks) {
-        if (!idea.legenda) continue;
-        await createPost({
-          brand_id: brand.id,
-          tipo: asTipo(idea.formato),
-          formato: "sem_personagem",
-          legenda: idea.legenda,
-          assunto: idea.titulo ?? null,
-          justificativa: idea.justificativa ?? null,
-          hashtags: [],
-          media: [],
-          status: "draft",
-          origem: "auto",
-        });
-        n++;
+      const vazios: string[] = [];
+      for (const { pilar, vagas: quantas } of vagas) {
+        for (let i = 0; i < quantas; i++) {
+          const idea =
+            pilar.tipo === "dinamico"
+              ? (fila[pilar.chave] ?? []).shift()
+              : await gerarPelaCasa(brand, cfg, pilar);
+          if (!idea?.legenda) {
+            vazios.push(pilar.chave);
+            continue;
+          }
+          await createPost({
+            brand_id: brand.id,
+            tipo: asTipo(idea.formato),
+            formato: "sem_personagem",
+            legenda: idea.legenda,
+            assunto: idea.titulo ?? null,
+            justificativa: idea.justificativa ?? null,
+            hashtags: [],
+            media: [],
+            status: "draft",
+            origem: "auto",
+            // o card passa a dizer de qual pilar ele veio; a coluna existe
+            // desde a migration 0020 e também nunca tinha sido preenchida
+            pilar: pilar.chave,
+          });
+          n++;
+        }
       }
-      out.push({ brand: brand.slug, drafts: n });
+      // Vaga não preenchida é informação, não silêncio: pilar fixo sem dossiê e
+      // pilar dinâmico sem sinal falham por motivos diferentes, e quem lê o
+      // retorno do cron precisa saber qual dos dois foi.
+      out.push({ brand: brand.slug, drafts: n, ...(vazios.length ? { semPauta: vazios } : {}) });
     } catch (e) {
       out.push({ brand: brand.slug, error: e instanceof Error ? e.message : "erro" });
     }

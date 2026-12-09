@@ -5,6 +5,7 @@ import { listAnalysts, type Persona } from "./personas";
 import { fetchRss, competitorTopPosts, twitterSignals, twitterTrends, googleTrends, type CompetitorPost, type RssItem } from "./signals";
 import { logUsage } from "./usage";
 import { chatJson } from "./llm";
+import { contextoDaMarca } from "./dossie";
 
 // Núcleo de geração de sugestões, compartilhado entre a rota /api/ai/suggest
 // (uso manual, por fonte) e os crons de automação (uso hands-off, ambas).
@@ -234,6 +235,74 @@ export async function generateSuggestions(
     twitters,
     analysts: analysts.map((a) => ({ nome: a.nome, modelo: a.modelo || cfg.model })),
     meta,
+  };
+}
+
+/**
+ * Pauta de pilar FIXO: a que nasce da própria marca, sem fonte externa.
+ *
+ * Por que isto não existia e precisava existir: até aqui o planner só sabia
+ * gerar a partir de sinal de fora (RSS, concorrente, X). Os cinco pilares
+ * padrão são Serviço, Prova, Bastidor, Notícia e Concorrente, e os dois
+ * últimos são os únicos com fonte. Resultado medido em 09/12/2026 nos
+ * rascunhos da `itbooster`: "Xiaomi lança", "SUV elétrico da BYD", "BYD lidera
+ * vendas". Notícia de tecnologia, nenhuma linha sobre o que a IT Booster faz.
+ * A marca pagava LLM para falar de outras empresas.
+ *
+ * O sinal aqui é o dossiê da marca, pelo mesmo `contextoDaMarca` que a fila de
+ * agentes usa. Uma versão só do "quem é esta marca" para todo mundo.
+ *
+ * Devolve null quando não há matéria-prima: marca sem descrição e sem dossiê
+ * não rende pauta de Serviço, e inventar o que a empresa vende é pior que não
+ * postar. Quem chama trata o null como vaga não preenchida, e o motivo aparece
+ * no retorno do cron.
+ */
+export async function gerarPelaCasa(
+  brand: Brand,
+  cfg: AiConfig,
+  pilar: { chave: string; nome: string; descricao: string },
+): Promise<Idea | null> {
+  const contexto = contextoDaMarca(brand);
+  // sem oferta nem descrição o contexto vira só nome e tom de voz: duas linhas
+  const magro = contexto.split("\n").length <= 2;
+  if (magro) return null;
+
+  const [analystsRaw] = await Promise.all([listAnalysts()]);
+  const a: Persona =
+    analystsRaw[0] ??
+    ({ id: "", nome: "Analista", papel: "analista", tracos: "", instrucoes: "", modelo: "", skills: "", ativo: true } as Persona);
+  const model = a.modelo || cfg.model;
+
+  const sys =
+    `Você é ${a.nome}, analista de mídias sociais da ${brand.nome}. ${a.instrucoes ?? ""} ` +
+    `Proponha 1 POST COMPLETO do pilar "${pilar.nome}": ${pilar.descricao}. ` +
+    `Use SOMENTE o que o dossiê abaixo afirma sobre a empresa. ` +
+    `É proibido inventar número, cliente, prêmio, caso de sucesso ou depoimento: ` +
+    `se o dossiê não traz, não existe. Nada de notícia de terceiros nem de outras empresas. ` +
+    `Regras: legenda pronta em pt-BR, 1 a 3 frases, sem travessão; de 3 a 6 HASHTAGS (sem #); ` +
+    `em "imagem_prompt" escreva EM PORTUGUÊS um prompt curto e realista (foto editorial, sem texto, ` +
+    `sem cara de IA, nada de roxo/neon). Em "titulo" o assunto em até 8 palavras. ` +
+    `Em "justificativa" defenda a escolha em 1 ou 2 frases, para o gerente aprovar ou devolver. ` +
+    `Responda SOMENTE JSON: {"titulo":"","angulo":"","justificativa":"","legenda":"",` +
+    `"formato":"image|carousel|reel","imagem_prompt":"","hashtags":["",""]}.`;
+
+  const { parsed, usage } = await chatJson(cfg, model, sys, contexto);
+  await logUsage({ persona: a.nome, tipo: "sugestao", model, brand_id: brand.id, ...usage });
+  const idea = parsed as RawIdea | null;
+  if (!idea?.legenda) return null;
+
+  return {
+    titulo: idea.titulo,
+    angulo: idea.angulo,
+    justificativa: idea.justificativa,
+    legenda: idea.legenda,
+    formato: idea.formato,
+    analista: a.nome,
+    hashtags: Array.isArray(idea.hashtags) ? idea.hashtags : [],
+    // pauta da casa não tem link de origem: a fonte é a própria marca
+    ref_url: null,
+    ref_label: `pilar: ${pilar.nome}`,
+    imagem_prompt: idea.imagem_prompt ?? null,
   };
 }
 
