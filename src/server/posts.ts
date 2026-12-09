@@ -1,6 +1,10 @@
 import { sql } from "./db";
 
-export type PostStatus = "draft" | "approved" | "scheduled" | "published" | "failed";
+// 'archived' é o rascunho que ninguém vai publicar e que também não se quer
+// apagar: a pauta fica legível, mas sai das contagens e da fila. Como todas as
+// consultas do app filtram por status = 'draft', basta trocar o status para o
+// post desaparecer dos atrasados sem uma coluna nova em cada lugar.
+export type PostStatus = "draft" | "approved" | "scheduled" | "published" | "failed" | "archived";
 
 export type Post = {
   id: string;
@@ -139,6 +143,59 @@ export async function listTodayAutoDrafts(brandId: string): Promise<Post[]> {
       and deleted_at is null
       and created_at >= date_trunc('day', now() at time zone 'America/Sao_Paulo')
     order by created_at asc`;
+}
+
+/**
+ * Arquiva em lote os rascunhos criados ANTES de uma data, com a opção de pegar
+ * só os que estão sem mídia.
+ *
+ * Nasceu de um número: em 09/12/2026 o banco tinha 834 posts, dos quais 823
+ * eram rascunho sem mídia, a maioria de setembro, gerados todo dia para 8
+ * marcas que não tinham canal para publicar. Esse monte não é histórico útil,
+ * é entulho: atravessa a fila, infla os atrasados e seria o primeiro alvo de
+ * qualquer automação de arte, queimando crédito em pauta de três meses atrás.
+ *
+ * Arquivar e não apagar é de propósito. A legenda que o robô escreveu ainda
+ * serve de material, e `deleted_at` continua querendo dizer outra coisa:
+ * exclusão feita por uma pessoa, que a tela de analytics conta à parte.
+ *
+ * Devolve quantos foram arquivados, para a tela poder dizer o número em vez de
+ * um "pronto" que não prova nada.
+ */
+export async function arquivarRascunhosAntesDe(
+  antesDe: string,
+  opcoes: { apenasSemMidia?: boolean; brandId?: string; quem?: string } = {},
+): Promise<number> {
+  const { apenasSemMidia = true, brandId, quem = "limpeza" } = opcoes;
+  const linhas = await sql<{ id: string }[]>`
+    update posts set
+      status = 'archived',
+      arquivado_em = now(),
+      arquivado_por = ${quem},
+      updated_at = now()
+    where status = 'draft'
+      and deleted_at is null
+      and created_at < ${antesDe}
+      ${brandId ? sql`and brand_id = ${brandId}` : sql``}
+      ${apenasSemMidia ? sql`and (media is null or cardinality(media) = 0)` : sql``}
+    returning id`;
+  return linhas.length;
+}
+
+/** quantos rascunhos o arquivamento pegaria, para a tela confirmar antes */
+export async function contarRascunhosArquivaveis(
+  antesDe: string,
+  opcoes: { apenasSemMidia?: boolean; brandId?: string } = {},
+): Promise<number> {
+  const { apenasSemMidia = true, brandId } = opcoes;
+  const [r] = await sql<{ n: number }[]>`
+    select count(*)::int as n from posts
+    where status = 'draft'
+      and deleted_at is null
+      and created_at < ${antesDe}
+      ${brandId ? sql`and brand_id = ${brandId}` : sql``}
+      ${apenasSemMidia ? sql`and (media is null or cardinality(media) = 0)` : sql``}`;
+  return r?.n ?? 0;
 }
 
 /** posts agendados cujo horário já venceu (pro cron publicar) */

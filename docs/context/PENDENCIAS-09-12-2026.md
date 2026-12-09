@@ -1,57 +1,67 @@
 # O que falta para o estudio publicar sozinho
 
 Levantado em 09/12/2026 com `scripts/diag-pendencias.mjs` contra o banco de
-producao. Nao e opiniao: cada linha abaixo saiu de uma consulta.
+producao. Nao e opiniao: cada linha saiu de uma consulta.
 
-## Estado medido
+## Estado medido, depois do trabalho de hoje
 
-| marca | credencial IG | horarios | rascunhos | sem midia |
+| marca | credencial IG | horarios | rascunhos vivos | sem midia |
 |---|---|---|---|---|
-| assinaagora | nao | 0 | 106 | 105 |
-| darkemail | nao | 0 | 104 | 103 |
-| freelancego | nao | 0 | 104 | 102 |
-| itbooster | **sim** | 0 | 104 | 102 |
-| jetsend | nao | 0 | 105 | 103 |
-| recapitule | nao | 0 | 104 | 104 |
-| simpleszap | nao | 0 | 104 | 102 |
-| usetokia | nao | 0 | 103 | 102 |
+| assinaagora | nao | 0 | 5 | 4 |
+| darkemail | nao | 0 | 5 | 4 |
+| freelancego | nao | 0 | 6 | 4 |
+| itbooster | **sim** | **6** | 6 | 4 |
+| jetsend | nao | 0 | 5 | 4 |
+| recapitule | nao | 0 | 4 | 4 |
+| simpleszap | nao | 0 | 6 | 4 |
+| usetokia | nao | 0 | 5 | 4 |
 
-- `brand_timeslots` esta **vazia no sistema inteiro**: zero horarios.
-- 834 posts no banco: 834 rascunhos, 1 publicado, 1 falhado. 823 sem midia.
-- `automacao_ativa = on`. A chave `automacao_gestor` **nao existe**, logo o
-  gestor automatico esta desligado e nao publicaria nem com midia pronta.
-- A credencial da Higgsfield esta no banco (`higgsfield_oauth`), e a renovacao
-  server-to-server esta provada.
+A `itbooster` esta **pronta para publicar**. As outras sete seguem travadas por
+falta de credencial do Instagram, que e trabalho de conectar conta, nao de
+codigo.
 
-## O bloqueio real
+## Correcao de um numero que eu dei errado
 
-Nenhuma marca tem horario. Pela trava do bloco 1 (`marcaPublicavel`), marca sem
-horario nao gera e nao publica. Entao hoje o estudio esta parado de proposito,
-e nao por defeito: a trava esta fazendo o trabalho dela.
+A primeira versao desta pagina dizia 823 rascunhos sem midia. Era a contagem
+sem filtrar `deleted_at`: 790 daqueles rascunhos ja estavam excluidos (exclusao
+reversivel), e apareciam so porque a linha continua no banco para a
+contabilidade de "excluidos". Rascunho VIVO eram 42, nao 823, numero coerente
+com os 43 que a spec do bloco 1 registrou em 08/12.
 
-A trava tambem se confirma pelos numeros: 16 rascunhos criados em 07/12, 17 em
-08/12 (dia em que a trava entrou), e **nenhum em 09/12**.
+Consequencia pratica: a decisao de arquivar foi tomada com o numero errado, e o
+arquivamento pegou 2 posts em vez de centenas. Nada se perdeu, porque arquivar
+nao apaga. O script ja filtra `deleted_at`.
 
-## Caminho minimo para um post publicado hoje
+## O que foi feito hoje
 
-1. Dar horario a `itbooster`, a unica com credencial. E clique na tela da
-   marca; a UI existe (`marcas/[slug]`, acoes em `marcas/actions.ts`).
-2. Gerar a arte de um rascunho do dia: 2 creditos, ~5 segundos.
-3. Aprovar. O cron `/api/cron/publish` roda a cada 15 minutos e publica.
+1. **Tres telas voltaram a funcionar.** `brand_pilares`, `influencer_fotos` e
+   `post_jobs` tinham dono `postgres` em vez de `ms_app`, e o app recebia
+   `permission denied` nos pilares da marca, nas fotos do influencer e na fila
+   de agentes do workflow. Os commits de pilares (`fe79f7e`) e de ficha de
+   angulos (`bcdd4e9`) nunca rodaram de verdade no ar.
+2. **O migrate deixou de mentir.** A versao antiga tinha a lista de arquivos
+   escrita a mao e aplicava so a `0001`; as migrations 0002 a 0021 nunca
+   passaram por ela. Agora le o diretorio, aplica em ordem o que falta e
+   registra em `schema_migrations`. As 22 estao registradas.
+3. **Arquivamento de rascunho** (bloco 6.1 e 6.2), com `archived` na maquina de
+   estados: arquivado volta so para rascunho, nunca direto para publicado.
+4. **Horarios da `itbooster`**: seg, qua e sex, 9h e 18h, fuso America/Sao_Paulo.
 
-## Pendencias de codigo, em ordem de valor
+## O que falta, em ordem de valor
 
-1. **Bloco 4.3** - a referencia de estilo existe no banco e nunca chega ao
-   gerador de imagem. A spec ja marcava como "o ponto que falta hoje".
-2. **Arte automatica com teto** - fechar o laco no `planMorning`, com limite
-   diario de creditos. Sem teto, 8 marcas x rascunhos/dia queimam o plano.
-3. **Bloco 6.1** - arquivar os 823 rascunhos sem midia. Sem isso, qualquer
-   automacao de arte tem um campo minado de lixo de setembro na frente.
-4. **Bloco 2.2 / 2.4 / 2.5** - credencial do banco com fallback logado, marcar
-   marca como pendente quando a renovacao falhar, e varredura de token em tela.
-5. **Colunas ausentes** - `publicavel-db.ts` pede `ig_invalido` e
-   `ig_validado_em`, que nao existem no banco; o `catch` do arquivo cai no
-   caminho degradado toda vez. Funciona, mas por acidente.
+1. **Bloco 4.3** - a referencia de estilo existe no banco, tem coluna `ativo`
+   desde a migration 0021, e nunca chega ao gerador de imagem.
+2. **Arte automatica com teto de creditos** - fechar o laco no `planMorning`.
+   Hoje a arte e um clique humano por post. Sem teto, nao se liga isso.
+3. **Bloco 2.2 / 2.4 / 2.5** - credencial do banco com fallback logado, marcar
+   a marca como pendente quando a renovacao do token falhar, e varredura para
+   garantir que nenhum token aparece em tela ou log.
+4. **Colunas `ig_validado_em` e `ig_invalido`** - `publicavel-db.ts` le as duas,
+   e NENHUMA migration as cria. O `catch` do arquivo cai no caminho degradado
+   em toda chamada. Funciona por acidente, nao por desenho.
+5. **Conectar o Instagram das outras sete marcas** - trabalho de configuracao.
+6. **`MODELO_VIDEO_PADRAO`** - `seedance_2_0` nunca foi conferido contra o
+   catalogo ao vivo. Video continua sem caminho automatico.
 
 ## O que o Nilton entregou em 08/12
 
@@ -61,4 +71,4 @@ A trava tambem se confirma pelos numeros: 16 rascunhos criados em 07/12, 17 em
 - `b5db179` remove o hover amarelo e o componente `cor-botoes`.
 - `dcc3c52` logo novo e painel de primeiros passos organizado.
 
-Nada dele esta pendente de merge: `master` local e `origin/master` sao iguais.
+Nada dele esta pendente de merge: `master` local e `origin/master` conferem.

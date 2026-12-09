@@ -18,8 +18,8 @@ const marcas = await sql`
          b.ig_token_expira_em,
          b.linkedin_org_id is not null as li,
          (select count(*) from brand_timeslots t where t.brand_id = b.id) as horarios,
-         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft') as rascunhos,
-         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft'
+         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft' and p.deleted_at is null) as rascunhos,
+         (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft' and p.deleted_at is null
             and (p.media is null or cardinality(p.media) = 0)) as sem_midia
   from brands b where b.ativo order by b.slug`;
 

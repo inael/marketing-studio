@@ -4,11 +4,19 @@ import { invalidarDashboard } from "./dashboard";
 
 // B10: um ponto de entrada para mudar o estado. Transicao invalida nao grava nada.
 const TRANSICOES: Record<PostStatus, PostStatus[]> = {
-  draft: ["approved", "scheduled"],
+  draft: ["approved", "scheduled", "archived"],
   approved: ["scheduled", "published", "draft"],
   scheduled: ["published", "failed", "approved", "draft"],
   failed: ["scheduled", "approved", "draft", "published"],
   published: [],
+  // Arquivado só volta para rascunho: desarquivar devolve o post à fila de quem
+  // decide, e nunca direto para aprovado ou publicado. Um post guardado há três
+  // meses não deve poder ir ao ar sem passar por uma pessoa de novo.
+  //
+  // E só se arquiva a partir de draft. Post aprovado, agendado ou publicado tem
+  // caminho próprio (voltar para rascunho primeiro), senão arquivar viraria um
+  // atalho silencioso para cancelar algo que já foi decidido.
+  archived: ["draft"],
 };
 
 export type ResultadoEstado = { ok: true } | { ok: false; codigo: 409 | 422; motivo: string; atual?: PostStatus };
