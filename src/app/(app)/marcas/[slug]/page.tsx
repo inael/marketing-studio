@@ -22,6 +22,7 @@ import { pilaresDaMarca, distribuicaoReal } from "@/server/pilares-db";
 import { getCiclo } from "@/server/settings";
 import { listInfluencers } from "@/server/influencers";
 import { InfluencersPanel } from "@/components/influencers-panel";
+import { PassoAPassoMarca } from "@/components/passo-a-passo-marca";
 
 export const dynamic = "force-dynamic";
 
@@ -161,6 +162,7 @@ export default async function EditBrandPage({
         <AvisoPublicavel pode={await marcaPublicavel(b.id)} slug={b.slug} marca={b.nome} />
       </div>
 
+      <PassoAPassoMarca igConectado={igConnected} temHorario={slots.length > 0} />
       {/* O esqueleto de conteúdo, logo abaixo do dossiê: um diz o que a
           empresa é, o outro diz sobre o que ela fala. */}
       <div className="mb-6 w-full">
