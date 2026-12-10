@@ -82,13 +82,11 @@ const GRUPOS: GrupoMenu[] = [
     { href: "/serie", label: "Em série", icone: "serie", desc: "vários posts com intervalo" },
     { href: "/lote", label: "Lote", icone: "lote", desc: "distribuir rascunhos no mês" },
     { href: "/storyboard", label: "Storyboard", icone: "storyboard", desc: "roteiro de reel" },
-    { href: "/influencers", label: "Influenciadores", icone: "time", desc: "personagens das peças de UGC" },
     { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
   ] },
   { titulo: "Gestão", itens: [
     { href: "/comecar", label: "Primeiros passos", icone: "aprovar", desc: "o que falta configurar" },
     { href: "/marcas", label: "Marcas", icone: "marcas", desc: "identidade e horários" },
-    { href: "/contas", label: "Contas", icone: "contas", desc: "conexão com as redes" },
     { href: "/time", label: "Time", icone: "time", desc: "pessoas e funções" },
     { href: "/relatorios", label: "Relatórios", icone: "relatorios", desc: "concorrentes e resultados" },
     { href: "/consumo", label: "Consumo de IA", icone: "consumo", desc: "uso e limite do mês" },
@@ -133,7 +131,7 @@ const SECTIONS: Section[] = [
     { href: "/biblioteca", label: "Biblioteca", hint: "imagens já geradas" },
   ] },
   { key: "marcas", label: "Marcas", icon: I(<><circle cx="12" cy="12" r="8" strokeWidth="1.6" /><circle cx="12" cy="12" r="2.5" strokeWidth="1.6" /></>), items: [
-      { href: "/contas", label: "Contas", hint: "estado de cada conta, por marca" },{ href: "/marcas", label: "Marcas" }] },
+      { href: "/marcas", label: "Marcas", hint: "identidade, horários, contas e influenciadores" }] },
   { key: "relatorios", label: "Relatórios", icon: I(<><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6" strokeWidth="1.6" strokeLinecap="round" /></>), items: [
     { href: "/relatorios", label: "Concorrentes" },
     { href: "/consumo", label: "Consumo" },

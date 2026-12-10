@@ -4,6 +4,7 @@ import { listTimeslots } from "@/server/timeslots";
 import { PageHeader, btnGhost } from "@/components/ui";
 import { Avatar } from "@/components/avatar";
 import { refreshBrandPhotos } from "./actions";
+import { ContasVisao } from "@/components/contas-visao";
 import { postsAnalytics, listPosts } from "@/server/posts";
 
 export const dynamic = "force-dynamic";
@@ -67,6 +68,12 @@ export default async function MarcasPage({
           </form>
         }
       />
+
+      {/* contas de todas as marcas: a visão consolidada que antes era a tela /contas */}
+      <section id="contas" className="mb-8 scroll-mt-8">
+        <h2 className="mb-3 text-sm font-semibold text-ink">Contas conectadas</h2>
+        <ContasVisao marcas={brands} />
+      </section>
 
       <div className="mb-5 flex flex-wrap gap-2">
         {chip("Todas", brands.length, !filtro, "/marcas")}

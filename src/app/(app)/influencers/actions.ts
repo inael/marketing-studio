@@ -11,6 +11,7 @@ import {
   promptRetrato,
   updateInfluencer,
 } from "@/server/influencers";
+import { getBrandById } from "@/server/brands";
 import { criarInfluencersComIA } from "@/server/influencers-ia";
 import { gerarImagem } from "@/server/imagem";
 
@@ -21,6 +22,15 @@ async function requireAuth() {
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
+// Os personagens moram dentro da ficha da marca (#influenciadores). Sem marca, volta à visão geral.
+// O destino é sempre montado aqui, a partir do slug da marca: nunca um caminho vindo do formulário.
+async function destinoDe(brandId: string | null, erro?: string): Promise<string> {
+  const marca = brandId ? await getBrandById(brandId) : null;
+  const base = marca ? `/marcas/${marca.slug}` : "/marcas";
+  const query = erro ? `?erro=${encodeURIComponent(erro)}` : "";
+  return `${base}${query}#influenciadores`;
+}
+
 export async function gerarComIA(formData: FormData): Promise<void> {
   await requireAuth();
   const brandId = str(formData, "brand_id") || null;
@@ -29,16 +39,17 @@ export async function gerarComIA(formData: FormData): Promise<void> {
     quantidade: Number(str(formData, "quantidade")) || 1,
     briefing: str(formData, "briefing") || undefined,
   });
-  revalidatePath("/influencers");
-  redirect(r.ok ? "/influencers" : `/influencers?erro=${encodeURIComponent(r.error)}`);
+  revalidatePath("/marcas", "layout");
+  redirect(await destinoDe(brandId, r.ok ? undefined : r.error));
 }
 
 export async function criarNaMao(formData: FormData): Promise<void> {
   await requireAuth();
   const nome = str(formData, "nome");
-  if (!nome) redirect("/influencers?erro=" + encodeURIComponent("o personagem precisa de um nome"));
+  const brandId = str(formData, "brand_id") || null;
+  if (!nome) redirect(await destinoDe(brandId, "o personagem precisa de um nome"));
   await createInfluencer({
-    brand_id: str(formData, "brand_id") || null,
+    brand_id: brandId,
     nome,
     arroba: str(formData, "arroba").replace(/^@+/, "").toLowerCase() || null,
     genero: str(formData, "genero") || null,
@@ -49,12 +60,13 @@ export async function criarNaMao(formData: FormData): Promise<void> {
     aparencia: str(formData, "aparencia"),
     voz: str(formData, "voz") || null,
   });
-  revalidatePath("/influencers");
-  redirect("/influencers");
+  revalidatePath("/marcas", "layout");
+  redirect(await destinoDe(brandId));
 }
 
 export async function salvarInfluencer(id: string, formData: FormData): Promise<void> {
   await requireAuth();
+  const atual = await getInfluencer(id);
   await updateInfluencer(id, {
     nome: str(formData, "nome"),
     arroba: str(formData, "arroba").replace(/^@+/, "").toLowerCase() || null,
@@ -66,15 +78,16 @@ export async function salvarInfluencer(id: string, formData: FormData): Promise<
     voz: str(formData, "voz") || null,
     ativo: formData.get("ativo") === "on",
   });
-  revalidatePath("/influencers");
-  redirect("/influencers");
+  revalidatePath("/marcas", "layout");
+  redirect(await destinoDe(atual?.brand_id ?? null));
 }
 
 export async function removerInfluencer(id: string): Promise<void> {
   await requireAuth();
+  const atual = await getInfluencer(id);
   await deleteInfluencer(id);
-  revalidatePath("/influencers");
-  redirect("/influencers");
+  revalidatePath("/marcas", "layout");
+  redirect(await destinoDe(atual?.brand_id ?? null));
 }
 
 /**
@@ -98,6 +111,6 @@ export async function gerarRetrato(id: string): Promise<{ ok: boolean; error?: s
   if (!r.ok) return { ok: false, error: r.erro };
 
   await updateInfluencer(id, { foto_url: r.url });
-  revalidatePath("/influencers");
+  revalidatePath("/marcas", "layout");
   return { ok: true };
 }

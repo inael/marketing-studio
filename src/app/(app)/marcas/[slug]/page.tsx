@@ -20,6 +20,8 @@ import { marcaPublicavel } from "@/server/publicavel-db";
 import { PilaresMarca } from "@/components/pilares-marca";
 import { pilaresDaMarca, distribuicaoReal } from "@/server/pilares-db";
 import { getCiclo } from "@/server/settings";
+import { listInfluencers } from "@/server/influencers";
+import { InfluencersPanel } from "@/components/influencers-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -29,10 +31,13 @@ const hhmm = (h: number, m: number) =>
 
 export default async function EditBrandPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ erro?: string; novo?: string }>;
 }) {
   const { slug } = await params;
+  const { erro, novo } = await searchParams;
   const b = await getBrand(slug);
   if (!b) notFound();
 
@@ -419,6 +424,20 @@ export default async function EditBrandPage({
             linkedinConnected={linkedinConnected}
           />
         </div>
+      </section>
+
+      <section id="influenciadores" className="mt-10 w-full scroll-mt-8 border-t border-line pt-8">
+        <h2 className="text-sm font-semibold text-ink">Influenciadores</h2>
+        <p className="mt-0.5 mb-5 text-xs text-faint">
+          Personagens de UGC desta marca. A ficha de aparência mantém a mesma pessoa de um post para o outro.
+        </p>
+        <InfluencersPanel
+          lista={(await listInfluencers(b.id))}
+          brands={[{ id: b.id, nome: b.nome, cor_principal: b.cor_principal, ativo: b.ativo }]}
+          fixa={{ id: b.id, nome: b.nome }}
+          erro={erro}
+          novo={novo}
+        />
       </section>
 
       <section id="fontes" className="mt-10 w-full scroll-mt-8 border-t border-line pt-8">

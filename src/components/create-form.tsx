@@ -640,7 +640,7 @@ export function CreateForm({
                 {disponiveis.length === 0 ? (
                   <p className="text-xs text-warn">
                     Nenhum influenciador cadastrado para esta marca.{" "}
-                    <a href="/influencers" className="underline hover:text-ink">
+                    <a href="/marcas" className="underline hover:text-ink">
                       Criar um
                     </a>
                     .
