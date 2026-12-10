@@ -4,6 +4,7 @@ import { logtoConfig } from "@/lib/logto";
 import { getAiConfig } from "@/server/settings";
 import { generateSuggestionsById } from "@/server/planner";
 import { addSuggestions } from "@/server/suggestions";
+import { iaPausadaPara } from "@/server/ia-guarda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -22,6 +23,8 @@ export async function POST(req: NextRequest) {
     fonte?: "noticia" | "concorrente" | "twitter";
   };
   if (!body.brand_id) return NextResponse.json({ error: "marca inválida" }, { status: 400 });
+  const pausada = await iaPausadaPara(body.brand_id);
+  if (pausada) return NextResponse.json({ error: pausada }, { status: 409 });
 
   const result = await generateSuggestionsById(body.brand_id, cfg, {
     fonte: body.fonte,

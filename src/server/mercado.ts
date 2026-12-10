@@ -4,6 +4,7 @@ import { listAnalysts } from "./personas";
 import { getAiConfig, getAiConfigReserva } from "./settings";
 import { chatJson } from "./llm";
 import { logUsage } from "./usage";
+import { iaPausadaPara } from "./ia-guarda";
 
 /** cargo de quem assina a análise; fica junto do nome em toda a tela */
 export const CARGO_ANALISE = "Analista de Inteligência Competitiva";
@@ -166,6 +167,8 @@ export async function analisarMercado(
   if (!brand.site_url?.trim()) {
     return { ok: false, error: "cadastre o site da marca primeiro: a análise parte dele" };
   }
+  const pausada = await iaPausadaPara(brand.id);
+  if (pausada) return { ok: false, error: pausada };
 
   const cfg = (await getAiConfig()) ?? (await getAiConfigReserva());
   if (!cfg) return { ok: false, error: "nenhuma IA de texto configurada em /config" };

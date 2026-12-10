@@ -16,6 +16,7 @@ import { getAiConfig, getSettings } from "./settings";
 import { chatJson } from "./llm";
 import { textoDoSite } from "./mercado";
 import { logUsage } from "./usage";
+import { iaPausadaPara } from "./ia-guarda";
 
 export const CARGO_DOSSIE = "Analista de Marca";
 
@@ -68,6 +69,8 @@ export type ResultadoEstudo =
 export async function estudarSite(brandId: string): Promise<ResultadoEstudo> {
   const brand = await getBrandById(brandId);
   if (!brand) return { ok: false, erro: "marca não encontrada" };
+  const pausada = await iaPausadaPara(brand.id);
+  if (pausada) return { ok: false, erro: pausada };
 
   const site = (brand.site_url ?? "").trim();
   if (!site) return { ok: false, erro: "esta marca ainda não tem site cadastrado" };

@@ -4,6 +4,8 @@ import { logtoConfig } from "@/lib/logto";
 import { saveRemoteMedia } from "@/server/media";
 import { gerarPelaAssinatura } from "@/server/higgsfield-assinatura";
 import { MODELO_IMAGEM_PADRAO } from "@/server/imagem";
+import { logUsage } from "@/server/usage";
+import { iaPausadaPara } from "@/server/ia-guarda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,6 +33,8 @@ export async function POST(req: NextRequest) {
   };
   const prompt = body.prompt?.trim();
   if (!prompt) return NextResponse.json({ error: "descreva a imagem" }, { status: 400 });
+  const pausada = await iaPausadaPara(body.brand_id);
+  if (pausada) return NextResponse.json({ error: pausada }, { status: 409 });
 
   // Assinatura Higgsfield, caminho único (ver cabeçalho de imagem.ts).
   const r = await gerarPelaAssinatura(body.model || MODELO_IMAGEM_PADRAO, {
@@ -43,5 +47,7 @@ export async function POST(req: NextRequest) {
   }
 
   const url = await saveRemoteMedia(r.urls[0], body.brand_id || null, "higgsfield");
+  // créditos ficam zerados: a API não devolve custo confiável, mas a contagem por marca vale
+  await logUsage({ persona: null, tipo: "imagem", model: body.model || MODELO_IMAGEM_PADRAO, brand_id: body.brand_id || null });
   return NextResponse.json({ url });
 }

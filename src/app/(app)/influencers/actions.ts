@@ -14,6 +14,7 @@ import {
 import { getBrandById } from "@/server/brands";
 import { criarInfluencersComIA } from "@/server/influencers-ia";
 import { gerarImagem } from "@/server/imagem";
+import { iaPausadaPara } from "@/server/ia-guarda";
 
 async function requireAuth() {
   const { isAuthenticated } = await getLogtoContext(logtoConfig);
@@ -104,6 +105,9 @@ export async function gerarRetrato(id: string): Promise<{ ok: boolean; error?: s
   if (inf.aparencia.trim().length < 20) {
     return { ok: false, error: "descreva a aparência com mais detalhe antes de gerar o retrato" };
   }
+
+  const pausada = await iaPausadaPara(inf.brand_id);
+  if (pausada) return { ok: false, error: pausada };
 
   // Pela assinatura da Higgsfield, como toda arte do estúdio. A cópia no R2
   // já sai feita de dentro de gerarImagem.

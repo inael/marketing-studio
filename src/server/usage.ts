@@ -2,7 +2,7 @@ import { sql } from "./db";
 
 export type UsageRow = {
   persona?: string | null;
-  tipo: "sugestao" | "legenda" | "gestao" | "insight" | "imagem" | "descricao";
+  tipo: "sugestao" | "legenda" | "gestao" | "insight" | "imagem" | "video" | "descricao";
   model?: string | null;
   brand_id?: string | null;
   prompt_tokens?: number;

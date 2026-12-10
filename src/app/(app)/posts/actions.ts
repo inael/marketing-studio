@@ -17,7 +17,9 @@ import { exigirMarca, AcessoNegado, type Acao } from "@/server/permissoes";
 import { transicionar } from "@/server/post-estado";
 import { auditar } from "@/server/permissoes";
 import { getInfluencer, promptComPersonagem, fotosDoInfluencer, locaisDaMarca } from "@/server/influencers";
-import { gerarImagem } from "@/server/imagem";
+import { gerarImagem, MODELO_IMAGEM_PADRAO } from "@/server/imagem";
+import { iaPausadaPara } from "@/server/ia-guarda";
+import { logUsage } from "@/server/usage";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { revalidatePath } from "next/cache";
@@ -147,6 +149,8 @@ export async function generatePostImage(
   await requireAuth();
   const post = await getPost(id);
   if (!post) return { ok: false, error: "post não encontrado" };
+  const pausada = await iaPausadaPara(post.brand_id);
+  if (pausada) return { ok: false, error: pausada };
 
   const cena = (promptOverride ?? post.imagem_prompt ?? "").trim();
   if (!cena) return { ok: false, error: "escreva um prompt pra imagem antes de gerar" };
@@ -173,6 +177,7 @@ export async function generatePostImage(
   const img = await gerarImagem(prompt, post.brand_id, vertical ? "vertical" : "quadrado");
   if (!img.ok) return { ok: false, error: img.erro };
   const url = img.url;
+  await logUsage({ persona: null, tipo: "imagem", model: MODELO_IMAGEM_PADRAO, brand_id: post.brand_id });
   // carrossel acumula; imagem/reel tem uma peça só
   await setPostMedia(id, post.tipo === "carousel" ? [...post.media, url] : [url]);
   revalidatePath("/posts");

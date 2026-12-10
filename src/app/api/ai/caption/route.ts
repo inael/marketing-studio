@@ -3,6 +3,7 @@ import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { getAiConfig, getAiConfigReserva } from "@/server/settings";
 import { getBrandById } from "@/server/brands";
+import { iaPausadaPara } from "@/server/ia-guarda";
 import { logUsage, usageFrom } from "@/server/usage";
 import { checarLimite } from "@/lib/limite";
 
@@ -46,6 +47,8 @@ export async function POST(req: NextRequest) {
   if (!brand) {
     return NextResponse.json({ error: "marca inválida" }, { status: 400 });
   }
+  const pausada = await iaPausadaPara(brand.id);
+  if (pausada) return NextResponse.json({ error: pausada }, { status: 409 });
 
   const TOM: Record<string, string> = {
     direto: "direto e objetivo, sem rodeios",

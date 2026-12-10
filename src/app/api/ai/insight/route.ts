@@ -3,6 +3,7 @@ import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { getAiConfig } from "@/server/settings";
 import { getBrandById } from "@/server/brands";
+import { iaPausadaPara } from "@/server/ia-guarda";
 import { logUsage, usageFrom } from "@/server/usage";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
   };
   const brand = b.brand_id ? await getBrandById(b.brand_id) : null;
   if (!brand || !b.metrica) return NextResponse.json({ error: "dados inválidos" }, { status: 400 });
+  const pausada = await iaPausadaPara(brand.id);
+  if (pausada) return NextResponse.json({ error: pausada }, { status: 409 });
 
   const sys = `Você é consultor de marketing de conteúdo da ${brand.nome} (${brand.site_url}). Fale direto com o gestor, em pt-BR, 2 a 3 frases práticas, sem travessão, sem enrolação. Foque em o que fazer pra melhorar a métrica.`;
   const user = `Métrica: ${b.metrica}. Nosso valor: ${b.self}. Média do mercado (concorrentes): ${b.market}. Dê uma recomendação prática e específica pra essa métrica.`;

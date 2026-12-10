@@ -107,3 +107,12 @@ export function resumoDaFalta(p: Publicavel): string {
   if (p.ok) return "pronta para publicar";
   return p.faltando.map((f) => f.texto).join("; ");
 }
+
+/**
+ * Texto para quem tentou gastar IA numa marca sem produção (ia-guarda.ts).
+ * Null quando a marca está pronta e a IA pode rodar.
+ */
+export function mensagemDePausa(p: Publicavel): string | null {
+  if (p.ok) return null;
+  return `IA pausada para esta marca até concluir a produção: ${resumoDaFalta(p)}. Veja o passo a passo na ficha da marca.`;
+}

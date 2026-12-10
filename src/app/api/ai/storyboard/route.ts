@@ -3,6 +3,7 @@ import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { getAiConfig } from "@/server/settings";
 import { getBrandById } from "@/server/brands";
+import { iaPausadaPara } from "@/server/ia-guarda";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -51,6 +52,8 @@ export async function POST(req: NextRequest) {
   };
   const brand = body.brand_id ? await getBrandById(body.brand_id) : null;
   if (!brand) return NextResponse.json({ error: "marca inválida" }, { status: 400 });
+  const pausada = await iaPausadaPara(brand.id);
+  if (pausada) return NextResponse.json({ error: pausada }, { status: 409 });
   const brief = body.brief?.trim();
   if (!brief) return NextResponse.json({ error: "escreva a ideia do vídeo" }, { status: 400 });
   const n = Math.min(Math.max(Number(body.n) || 4, 2), 8);

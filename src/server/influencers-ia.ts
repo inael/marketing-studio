@@ -3,6 +3,7 @@ import { chatJson } from "./llm";
 import { getAiConfig, getAiConfigReserva } from "./settings";
 import { logUsage } from "./usage";
 import { createInfluencer, type Influencer } from "./influencers";
+import { iaPausadaPara } from "./ia-guarda";
 
 const texto = (v: unknown, max = 600): string => String(v ?? "").trim().slice(0, max);
 
@@ -24,6 +25,8 @@ export async function criarInfluencersComIA(input: {
   if (!cfg) return { ok: false, error: "nenhuma IA de texto configurada em /config" };
 
   const brand = input.brandId ? await getBrandById(input.brandId) : null;
+  const pausada = await iaPausadaPara(input.brandId);
+  if (pausada) return { ok: false, error: pausada };
 
   const sys = `Você cria personagens de UGC (gente comum que grava vídeo e foto com o celular) para marcas brasileiras. Devolva ${quantidade} ${quantidade === 1 ? "personagem" : "personagens"} diferentes entre si.
 
