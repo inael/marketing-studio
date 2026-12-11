@@ -16,7 +16,7 @@ import { getAiConfig, getSettings } from "./settings";
 import { chatJson } from "./llm";
 import { textoDoSite } from "./mercado";
 import { logUsage } from "./usage";
-import { iaPausadaPara } from "./ia-guarda";
+import { precisaEstudar } from "./dossie-auto";
 
 export const CARGO_DOSSIE = "Analista de Marca";
 
@@ -69,8 +69,20 @@ export type ResultadoEstudo =
 export async function estudarSite(brandId: string): Promise<ResultadoEstudo> {
   const brand = await getBrandById(brandId);
   if (!brand) return { ok: false, erro: "marca não encontrada" };
-  const pausada = await iaPausadaPara(brand.id);
-  if (pausada) return { ok: false, erro: pausada };
+
+  // Aqui NÃO entra a guarda de IA (`iaPausadaPara`), e isso é deliberado.
+  //
+  // A guarda existe para produção: gerar pauta, legenda e arte todo dia para
+  // uma marca que não publica é custo sem saída. Ler o site é o oposto disso.
+  // É preparação, acontece uma vez por marca e é pré-requisito de tudo o mais:
+  // sem dossiê o gerador se recusa a escrever, de propósito.
+  //
+  // Com a guarda aqui, o sistema entrava num laço fechado: a marca não produz
+  // porque não tem dossiê, e não ganha dossiê porque não produz. Medido em
+  // 11/12/2026: sete marcas com site cadastrado, dossiê vazio e IA pausada.
+  //
+  // O gasto repetido, que a guarda protegia, agora é barrado por
+  // `precisaEstudar` (dossie-auto.ts): dossiê em dia não é relido.
 
   const site = (brand.site_url ?? "").trim();
   if (!site) return { ok: false, erro: "esta marca ainda não tem site cadastrado" };
@@ -180,4 +192,83 @@ export function contextoDaMarca(b: {
   if (d?.evitar?.length) partes.push(`Não use: ${d.evitar.join(", ")}.`);
   partes.push(`Tom de voz: ${b.tom_voz || "profissional, claro e direto"}.`);
   return partes.join("\n");
+}
+
+/**
+ * Lê o site da marca SE valer a pena, e nunca derruba quem chamou.
+ *
+ * É este o ponto que o cadastro e o cron usam. A decisão de ler fica em
+ * `precisaEstudar`, que é pura e testada; aqui mora só o efeito. O retorno
+ * conta o que aconteceu porque a tela precisa dizer "li o site agora" ou
+ * "não li, e o motivo é este", em vez de ficar em silêncio.
+ *
+ * Nunca lança: o estudo é um extra na hora de salvar uma marca, e falhar a
+ * leitura do site não pode impedir o cadastro de ser gravado.
+ */
+export async function garantirDossie(
+  brandId: string,
+): Promise<{ estudou: boolean; motivo: string; erro?: string }> {
+  try {
+    const brand = await getBrandById(brandId);
+    if (!brand) return { estudou: false, motivo: "marca não encontrada" };
+
+    const b = brand as unknown as {
+      site_url?: string | null;
+      dossie?: unknown;
+      dossie_em?: Date | string | null;
+      dossie_fonte?: string | null;
+    };
+    const decisao = precisaEstudar({
+      site_url: b.site_url,
+      temDossie: Boolean(b.dossie),
+      dossie_em: b.dossie_em,
+      dossie_fonte: b.dossie_fonte,
+    });
+    if (!decisao.estudar) return { estudou: false, motivo: decisao.motivo };
+
+    const r = await estudarSite(brandId);
+    if (!r.ok) return { estudou: false, motivo: decisao.motivo, erro: r.erro };
+    return { estudou: true, motivo: decisao.motivo };
+  } catch (e) {
+    return { estudou: false, motivo: "falha inesperada", erro: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/**
+ * Varre as marcas ativas e lê o site das que precisam.
+ *
+ * É a rede que pega o que o cadastro não pegou: marca criada por script, por
+ * seed, ou cadastrada antes deste comportamento existir. Roda na manutenção
+ * diária, e como `precisaEstudar` não relê dossiê em dia, o custo em regime
+ * normal é zero: só marca nova ou site trocado consome modelo.
+ *
+ * O limite por execução existe para a manutenção não virar uma rodada cara
+ * no dia em que alguém cadastrar vinte marcas de uma vez. O que sobrar é
+ * lido na manutenção seguinte.
+ */
+export async function estudarSitesPendentes(
+  limite = 10,
+): Promise<{ lidas: string[]; falhas: { slug: string; erro: string }[] }> {
+  const lidas: string[] = [];
+  const falhas: { slug: string; erro: string }[] = [];
+
+  try {
+    const marcas = await sql<{ id: string; slug: string }[]>`
+      select id, slug from brands
+       where ativo = true
+         and coalesce(trim(site_url), '') <> ''
+         and dossie is null
+       order by slug
+       limit ${limite}`;
+
+    for (const m of marcas) {
+      const r = await garantirDossie(m.id);
+      if (r.estudou) lidas.push(m.slug);
+      else if (r.erro) falhas.push({ slug: m.slug, erro: r.erro });
+    }
+  } catch (e) {
+    falhas.push({ slug: "(consulta)", erro: e instanceof Error ? e.message : String(e) });
+  }
+
+  return { lidas, falhas };
 }

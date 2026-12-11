@@ -12,7 +12,7 @@ import { getOauthSession, deleteOauthSession } from "@/server/oauth";
 import { cacheAvatar } from "@/server/media";
 import { atualizarFotosDasMarcas } from "@/server/avatars";
 import { usernameInstagram } from "@/lib/instagram";
-import { estudarSite } from "@/server/dossie";
+import { estudarSite, garantirDossie } from "@/server/dossie";
 import { conferirPilares, type Pilar } from "@/server/pilares";
 import { salvarPilares } from "@/server/pilares-db";
 
@@ -47,6 +47,14 @@ export async function saveBrand(id: string, formData: FormData) {
   if (lkTok) patch.linkedin_token = lkTok;
 
   await updateBrand(id, patch);
+
+  // Salvar a marca com um site JÁ É o pedido de leitura do site. O desenho
+  // antigo tinha um botão para isso e dependia de alguém lembrar de clicar;
+  // ninguém lembrava, e em 11/12/2026 sete marcas estavam com site cadastrado
+  // e dossiê vazio. `garantirDossie` não relê o que está em dia e nunca lança,
+  // então salvar uma marca continua funcionando mesmo com o site fora do ar.
+  await garantirDossie(id);
+
   revalidatePath("/marcas");
   redirect("/marcas");
 }

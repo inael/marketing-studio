@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { conciliarEstado, limparMidiaOrfa } from "@/server/manutencao";
 import { renovarTokensVencendo } from "@/server/token";
 import { atualizarFotosDasMarcas } from "@/server/avatars";
+import { estudarSitesPendentes } from "@/server/dossie";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,5 +20,8 @@ export async function GET(req: NextRequest) {
   // a foto de perfil do IG é uma URL assinada que expira: renovar aqui todo dia
   // é o que impede o avatar das marcas de quebrar sozinho com o tempo.
   const avatares = await atualizarFotosDasMarcas();
-  return NextResponse.json({ ...conc, ...orf, tokens: tok, avatares });
+  // marca com site e sem dossiê é marca que não consegue produzir nada: ler o
+  // site aqui é o que impede uma marca de ficar parada esperando um clique
+  const dossies = await estudarSitesPendentes();
+  return NextResponse.json({ ...conc, ...orf, tokens: tok, avatares, dossies });
 }
