@@ -362,7 +362,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
       {/* A defesa é o que o gerente lê para aprovar ou devolver. Sem ela o card
           era uma foto e um prazo, e a decisão virava chute. */}
       {card.justificativa && (
-        <div className="mt-2.5 rounded-md border-l-2 border-line2 bg-panel2/60 py-1.5 pl-2.5 pr-2">
+        <div className="mt-2.5 rounded-md border-l border-line2 bg-panel2/60 py-1.5 pl-2.5 pr-2">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Por que esta pauta</p>
           <p className="mt-0.5 text-[11px] leading-relaxed text-dim">{card.justificativa}</p>
           {card.fonte?.label && (
