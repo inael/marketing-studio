@@ -3,9 +3,11 @@ import { resumoDaFalta } from "./publicavel";
 import { listBrands } from "./brands";
 import { cicloDeSettings } from "./ciclo";
 import { getAiConfig, getSettings } from "./settings";
-import { generateSuggestions, gerarPelaCasa, type Idea } from "./planner";
+import { generateSuggestions, gerarPelaCasa, gerarSobreProduto, type Idea } from "./planner";
 import { pilaresDaMarca } from "./pilares-db";
 import { distribuir } from "./pilares";
+import { CHAVE_PORTFOLIO, produtosDaCasa, ultimaVezPorProduto } from "./portfolio-db";
+import { proximosProdutos } from "./rodizio-produtos";
 import { createPost, listTodayAutoDrafts, setPostStatus, setPostMedia, type Post } from "./posts";
 import { gerarImagem } from "./imagem";
 import { saldoDaAssinatura } from "./higgsfield-assinatura";
@@ -142,15 +144,35 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
         concorrente: [...externas.concorrentes],
       };
 
+      // O portfólio da casa: quando a marca tem o pilar, ela fala de um produto
+      // por vez, do que está calado há mais tempo. A fila é montada antes do
+      // laço para que duas vagas no mesmo dia não caiam no mesmo produto.
+      const vagasPortfolio = vagas.find((v) => v.pilar.chave === CHAVE_PORTFOLIO)?.vagas ?? 0;
+      const filaProdutos =
+        vagasPortfolio > 0
+          ? proximosProdutos(
+              await produtosDaCasa(brand.id),
+              await ultimaVezPorProduto(brand.id),
+              vagasPortfolio,
+            )
+          : [];
+
       let n = 0;
       const vazios: string[] = [];
       const criados: Post[] = [];
       for (const { pilar, vagas: quantas } of vagas) {
         for (let i = 0; i < quantas; i++) {
+          // o produto desta vaga, quando a vaga é de portfólio; sai da fila
+          // para que a próxima vaga do mesmo dia pegue outro produto
+          const produto = pilar.chave === CHAVE_PORTFOLIO ? filaProdutos.shift() : undefined;
           const idea =
             pilar.tipo === "dinamico"
               ? (fila[pilar.chave] ?? []).shift()
-              : await gerarPelaCasa(brand, cfg, pilar);
+              : pilar.chave === CHAVE_PORTFOLIO
+                ? produto
+                  ? await gerarSobreProduto(brand, cfg, pilar, produto)
+                  : null
+                : await gerarPelaCasa(brand, cfg, pilar);
           if (!idea?.legenda) {
             vazios.push(pilar.chave);
             continue;
@@ -169,6 +191,7 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
             // o card passa a dizer de qual pilar ele veio; a coluna existe
             // desde a migration 0020 e também nunca tinha sido preenchida
             pilar: pilar.chave,
+            produto_slug: produto?.slug ?? null,
             // O analista escrevia o prompt da imagem em toda pauta e ele era
             // jogado fora aqui, junto com as hashtags. Quem clicava em "gerar
             // arte" depois montava um prompt do zero a partir da legenda, sem

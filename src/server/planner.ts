@@ -306,6 +306,68 @@ export async function gerarPelaCasa(
   };
 }
 
+/**
+ * Pauta em que a casa apresenta UM produto do portfólio.
+ *
+ * Diferente de `gerarPelaCasa` em dois pontos que importam. O contexto é o do
+ * PRODUTO, não o da casa, para o post dizer o que aquele produto resolve em
+ * vez de repetir a descrição da agência. E quem fala continua sendo a casa:
+ * o post sai no perfil da IT Booster recomendando o produto, não no perfil do
+ * produto. Confundir os dois geraria um post que parece estar no feed errado.
+ *
+ * Sem dossiê do produto o retorno é null, pela mesma razão de sempre: sem
+ * matéria-prima o modelo inventa, e produto inventado vira promessa falsa.
+ */
+export async function gerarSobreProduto(
+  casa: Brand,
+  cfg: AiConfig,
+  pilar: { chave: string; nome: string; descricao: string },
+  produto: { slug: string; nome: string; descricao: string },
+): Promise<Idea | null> {
+  // a descrição do produto já vem do contextoDaMarca dele; duas linhas
+  // significam só nome e tom de voz, ou seja, dossiê vazio
+  if (produto.descricao.split("\n").length <= 2) return null;
+
+  const [analystsRaw] = await Promise.all([listAnalysts()]);
+  const a: Persona =
+    analystsRaw[0] ??
+    ({ id: "", nome: "Analista", papel: "analista", tracos: "", instrucoes: "", modelo: "", skills: "", ativo: true } as Persona);
+  const model = a.modelo || cfg.model;
+
+  const sys =
+    `Você é ${a.nome}, analista de mídias sociais da ${casa.nome}. ${a.instrucoes ?? ""} ` +
+    `Proponha 1 POST COMPLETO em que a ${casa.nome} APRESENTA o seu produto "${produto.nome}". ` +
+    `Quem publica é a ${casa.nome}, falando de um produto da casa para o público dela: ` +
+    `escreva na voz de quem construiu o produto, nunca como se o perfil fosse o do próprio produto. ` +
+    `Use SOMENTE o que o dossiê abaixo afirma sobre o produto. ` +
+    `É proibido inventar número, cliente, preço, prazo, prêmio ou depoimento: ` +
+    `se o dossiê não traz, não existe. Nada de notícia de terceiros. ` +
+    `Regras: legenda pronta em pt-BR, 1 a 3 frases, sem travessão; de 3 a 6 HASHTAGS (sem #); ` +
+    `em "imagem_prompt" escreva EM PORTUGUÊS um prompt curto e realista (foto editorial, sem texto, ` +
+    `sem cara de IA, nada de roxo/neon). Em "titulo" o assunto em até 8 palavras. ` +
+    `Em "justificativa" defenda a escolha em 1 ou 2 frases, para o gerente aprovar ou devolver. ` +
+    `Responda SOMENTE JSON: {"titulo":"","angulo":"","justificativa":"","legenda":"",` +
+    `"formato":"image|carousel|reel","imagem_prompt":"","hashtags":["",""]}.`;
+
+  const { parsed, usage } = await chatJson(cfg, model, sys, produto.descricao);
+  await logUsage({ persona: a.nome, tipo: "sugestao", model, brand_id: casa.id, ...usage });
+  const idea = parsed as RawIdea | null;
+  if (!idea?.legenda) return null;
+
+  return {
+    titulo: idea.titulo,
+    angulo: idea.angulo,
+    justificativa: idea.justificativa,
+    legenda: idea.legenda,
+    formato: idea.formato,
+    analista: a.nome,
+    hashtags: Array.isArray(idea.hashtags) ? idea.hashtags : [],
+    ref_url: null,
+    ref_label: `pilar: ${pilar.nome} (${produto.nome})`,
+    imagem_prompt: idea.imagem_prompt ?? null,
+  };
+}
+
 export async function generateSuggestionsById(
   brandId: string,
   cfg: AiConfig,
