@@ -78,3 +78,31 @@ export async function ultimaVezPorProduto(brandId: string): Promise<HistoricoPro
     return {};
   }
 }
+
+/**
+ * Quando cada pilar desta marca recebeu vaga pela última vez.
+ *
+ * Alimenta o desempate de `distribuir`. Sem isso, pilares empatados em peso
+ * são sorteados sempre na mesma ordem e o último da fila nunca produz.
+ *
+ * Conta rascunho, porque a vaga já foi ocupada mesmo que o post ainda não
+ * tenha saído. Post apagado não conta: a vaga foi devolvida.
+ */
+export async function ultimaVezPorPilar(brandId: string): Promise<Record<string, Date>> {
+  try {
+    const linhas = await sql<{ pilar: string; quando: Date }[]>`
+      select pilar, max(created_at) as quando
+        from posts
+       where brand_id = ${brandId}
+         and pilar is not null
+         and deleted_at is null
+       group by pilar`;
+
+    const fora: Record<string, Date> = {};
+    for (const l of linhas) fora[l.pilar] = l.quando;
+    return fora;
+  } catch {
+    // sem histórico o desempate volta a ser por ordem: o comportamento antigo
+    return {};
+  }
+}

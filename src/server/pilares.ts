@@ -101,8 +101,25 @@ export type Vaga = { pilar: Pilar; vagas: number };
  * O desempate é pelo maior peso e, persistindo, pela ordem que a marca
  * definiu: assim a mesma configuração sempre produz a mesma distribuição, em
  * vez de depender da ordem em que o banco devolveu as linhas.
+ *
+ * `ultimaVez` conserta o que essa estabilidade causava sozinha. Com 2 vagas e
+ * três pilares de peso 2, os três empatam no resto e a sobra ia sempre para os
+ * dois de menor ordem; o terceiro NUNCA era sorteado, em nenhum dia. Medido em
+ * 11/12/2026: o pilar Portfólio da itbooster, recém-criado com peso 2 e ordem
+ * 5, não produziu um único post em quinze pautas geradas.
+ *
+ * Passando quando cada pilar foi usado pela última vez, a sobra vai primeiro a
+ * quem está calado há mais tempo. É o mesmo princípio do rodízio de produtos:
+ * distribuição estável não é distribuição justa quando sempre perde o mesmo.
+ * Sem o mapa, o comportamento é o de antes.
  */
-export function distribuir(pilares: Pilar[], total: number): Vaga[] {
+export type UltimaVezPorPilar = Record<string, Date | string | null | undefined>;
+
+export function distribuir(
+  pilares: Pilar[],
+  total: number,
+  ultimaVez: UltimaVezPorPilar = {},
+): Vaga[] {
   const ativos = pilares
     .filter((p) => p.ativo && p.peso > 0)
     .sort((a, b) => b.peso - a.peso || a.ordem - b.ordem);
@@ -115,11 +132,25 @@ export function distribuir(pilares: Pilar[], total: number): Vaga[] {
   const vagas = exatos.map((e) => ({ pilar: e.pilar, vagas: Math.floor(e.exato) }));
   let sobra = total - vagas.reduce((s, v) => s + v.vagas, 0);
 
-  // a sobra vai para quem tem o maior resto; empate resolve por peso e ordem,
-  // que é a sequência em que `ativos` já está
+  // A sobra vai para quem tem o maior resto. No empate, entra primeiro quem
+  // está calado há mais tempo; pilar nunca usado tem prioridade máxima. Só
+  // depois disso vale a ordem, que mantém o resultado determinístico.
+  const quando = (chave: string): number | null => {
+    const v = ultimaVez[chave];
+    if (v === null || v === undefined) return null;
+    const t = (v instanceof Date ? v : new Date(v)).getTime();
+    return Number.isFinite(t) ? t : null;
+  };
+
   const porResto = exatos
-    .map((e, i) => ({ i, resto: e.exato - Math.floor(e.exato) }))
-    .sort((a, b) => b.resto - a.resto || a.i - b.i);
+    .map((e, i) => ({ i, resto: e.exato - Math.floor(e.exato), visto: quando(e.pilar.chave) }))
+    .sort((a, b) => {
+      if (b.resto !== a.resto) return b.resto - a.resto;
+      if (a.visto === null && b.visto !== null) return -1;
+      if (b.visto === null && a.visto !== null) return 1;
+      if (a.visto !== null && b.visto !== null && a.visto !== b.visto) return a.visto - b.visto;
+      return a.i - b.i;
+    });
 
   for (const { i } of porResto) {
     if (sobra <= 0) break;

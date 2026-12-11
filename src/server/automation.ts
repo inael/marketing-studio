@@ -8,7 +8,7 @@ import { getAiConfig, getSettings } from "./settings";
 import { generateSuggestions, gerarPelaCasa, gerarSobreProduto, type Idea } from "./planner";
 import { pilaresDaMarca } from "./pilares-db";
 import { distribuir } from "./pilares";
-import { CHAVE_PORTFOLIO, produtosDaCasa, ultimaVezPorProduto } from "./portfolio-db";
+import { CHAVE_PORTFOLIO, produtosDaCasa, ultimaVezPorPilar, ultimaVezPorProduto } from "./portfolio-db";
 import { proximosProdutos } from "./rodizio-produtos";
 import { createPost, listTodayAutoDrafts, setPostStatus, setPostMedia, type Post } from "./posts";
 import { gerarImagem } from "./imagem";
@@ -155,7 +155,9 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
       // eternamente vazio. `distribuir` já existia em pilares.ts, testada, e
       // nunca tinha sido chamada por ninguém.
       const pilares = await pilaresDaMarca(brand.id);
-      const vagas = distribuir(pilares, alvo);
+      // o histórico impede que um pilar empatado em peso fique calado para
+      // sempre por ter a ordem mais alta; foi o que aconteceu com o Portfólio
+      const vagas = distribuir(pilares, alvo, await ultimaVezPorPilar(brand.id));
 
       // As fontes externas são buscadas uma vez só, mesmo que dois pilares
       // dinâmicos peçam vaga: a chamada de RSS e de concorrente é a parte cara.

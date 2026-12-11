@@ -114,3 +114,67 @@ describe("conferirPilares", () => {
     expect(r.some((x) => x.texto.includes("dia sem sinal"))).toBe(true);
   });
 });
+
+describe("distribuir: o pilar calado há mais tempo ganha a sobra", () => {
+  const p = (chave: string, peso: number, ordem: number): Pilar => ({
+    chave,
+    nome: chave,
+    tipo: "fixo",
+    peso,
+    descricao: "",
+    ativo: true,
+    ordem,
+  });
+
+  // o caso real: três pilares de peso 2 e só duas vagas por ciclo
+  const TRES_EMPATADOS = [p("servico", 2, 1), p("noticia", 2, 4), p("portfolio", 2, 5)];
+
+  it("sem histórico, o de maior ordem fica de fora (comportamento antigo)", () => {
+    const v = distribuir(TRES_EMPATADOS, 2);
+    expect(v.map((x) => x.pilar.chave).sort()).toEqual(["noticia", "servico"]);
+  });
+
+  it("com histórico, o que nunca apareceu entra na frente", () => {
+    const v = distribuir(TRES_EMPATADOS, 2, {
+      servico: "2026-12-11T08:00:00Z",
+      noticia: "2026-12-11T08:00:00Z",
+      // portfolio nunca usado
+    });
+    expect(v.map((x) => x.pilar.chave)).toContain("portfolio");
+  });
+
+  it("entre usados, o mais antigo entra primeiro", () => {
+    const v = distribuir(TRES_EMPATADOS, 1, {
+      servico: "2026-12-11T08:00:00Z",
+      noticia: "2026-12-01T08:00:00Z",
+      portfolio: "2026-12-05T08:00:00Z",
+    });
+    expect(v.map((x) => x.pilar.chave)).toEqual(["noticia"]);
+  });
+
+  it("em três dias seguidos, os três pilares aparecem", () => {
+    const hist: Record<string, string> = {};
+    const vistos = new Set<string>();
+    for (let dia = 1; dia <= 3; dia++) {
+      for (const v of distribuir(TRES_EMPATADOS, 2, hist)) {
+        vistos.add(v.pilar.chave);
+        hist[v.pilar.chave] = `2026-12-0${dia}T08:00:00Z`;
+      }
+    }
+    expect(vistos.size).toBe(3);
+  });
+
+  it("o histórico não altera a quantidade total de vagas", () => {
+    const v = distribuir(TRES_EMPATADOS, 2, { portfolio: null });
+    expect(v.reduce((s, x) => s + x.vagas, 0)).toBe(2);
+  });
+
+  it("data inválida no histórico conta como nunca usado", () => {
+    const v = distribuir(TRES_EMPATADOS, 1, {
+      servico: "2026-12-01T08:00:00Z",
+      noticia: "2026-12-01T08:00:00Z",
+      portfolio: "nunca",
+    });
+    expect(v.map((x) => x.pilar.chave)).toEqual(["portfolio"]);
+  });
+});
