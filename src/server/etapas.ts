@@ -33,3 +33,27 @@ export const ROTULO_ETAPA: Record<Etapa, string> = {
   aprovacao_arte: "Aprovação da arte",
   pronta: "Pronta",
 };
+
+/**
+ * Quem trabalha em cada etapa automatizável; etapa fora daqui é de gente.
+ *
+ * Mora aqui, e não em `fila.ts`, porque a TELA precisa saber disso para não
+ * mentir: sem essa lista, um card na Entrada aparecia como "parado, nenhum
+ * agente foi acionado", como se alguém tivesse falhado, quando a Entrada
+ * simplesmente não tem agente nenhum. `fila.ts` abre banco e LLM no topo e
+ * não pode ser importado por um componente de cliente.
+ */
+export const AGENTE_DA_ETAPA: Partial<Record<Etapa, string>> = {
+  redacao: "Estrategista editorial",
+  design: "Designer",
+};
+
+/** o que o agente daquela etapa vai fazer, em uma linha, para a tela */
+export const TAREFA_DA_ETAPA: Partial<Record<Etapa, string>> = {
+  redacao: "escrevendo a legenda",
+  design: "gerando a arte",
+};
+
+export function temAgente(etapa: Etapa): boolean {
+  return Boolean(AGENTE_DA_ETAPA[etapa]);
+}

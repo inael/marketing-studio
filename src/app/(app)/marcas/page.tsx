@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listAllBrands, avatarOf } from "@/server/brands";
+import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { listTimeslots } from "@/server/timeslots";
 import { PageHeader, btnGhost } from "@/components/ui";
 import { Avatar } from "@/components/avatar";
@@ -13,15 +14,29 @@ export const dynamic = "force-dynamic";
 export default async function MarcasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string }>;
+  searchParams: Promise<{ filtro?: string; todas?: string }>;
 }) {
-  const { filtro } = await searchParams;
-  const brands = await listAllBrands();
+  const { filtro, todas } = await searchParams;
+  const todosOsBrands = await listAllBrands();
   const { deleted } = await postsAnalytics();
-  const janelas = await Promise.all(brands.map((b) => listTimeslots(b.id)));
+  const janelas = await Promise.all(todosOsBrands.map((b) => listTimeslots(b.id)));
   const posts = await listPosts();
 
-  const linhas = brands.map((b, i) => {
+  /**
+   * O seletor do cabeçalho vale aqui também.
+   *
+   * Escolher "IT Booster" lá em cima avisa "Painel mostrando IT Booster" e esta
+   * tela continuava listando as oito marcas: o painel prometia um recorte e
+   * entregava outro, que é o tipo de incoerência que faz duvidar do resto.
+   * `?todas=1` desfaz o recorte só nesta visita, sem mexer na escolha global —
+   * sair daqui com o seletor trocado seria efeito colateral escondido.
+   */
+  const marcaDoCookie = await getMarcaAtivaSlug();
+  const foco = todas ? null : (todosOsBrands.find((b) => b.slug === marcaDoCookie) ?? null);
+  const brands = foco ? todosOsBrands.filter((b) => b.id === foco.id) : todosOsBrands;
+
+  const linhas = brands.map((b) => {
+    const i = todosOsBrands.findIndex((x) => x.id === b.id);
     const igOk = Boolean(b.ig_user_id) || Boolean(process.env[`META_${b.slug.toUpperCase()}_IG_USER_ID`]);
     const liOk = Boolean(b.linkedin_org_id);
     const horarios = janelas[i].length;
@@ -68,6 +83,21 @@ export default async function MarcasPage({
           </form>
         }
       />
+
+      {/* Dizer que a tela está recortada, e como sair do recorte. Filtro que
+          age sem se anunciar faz a pessoa concluir que faltam marcas. */}
+      {foco && (
+        <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2 text-xs">
+          <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: foco.cor_principal }} />
+          <span className="text-dim">
+            Mostrando só <span className="font-semibold text-ink">{foco.nome}</span>, a marca escolhida no
+            cabeçalho.
+          </span>
+          <Link href="/marcas?todas=1" className="ml-auto text-info hover:underline">
+            ver todas as {todosOsBrands.length} marcas
+          </Link>
+        </div>
+      )}
 
       {/* contas de todas as marcas: a visão consolidada que antes era a tela /contas */}
       <section id="contas" className="mb-8 scroll-mt-8">

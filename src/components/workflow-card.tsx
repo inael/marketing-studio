@@ -7,14 +7,27 @@ import { fmtDate } from "@/lib/ui";
 import type { AcaoEtapa } from "@/server/workflow";
 import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
 import type { EtapaCheck } from "@/server/checklist";
+import { AGENTE_DA_ETAPA, type Etapa } from "@/server/etapas";
 
 export type CardWorkflow = {
   id: string;
   marca: { nome: string; cor: string } | null;
   arte: string | null;
   data: string;
-  etapa: string;
+  etapa: Etapa;
   trilha: string;
+  /**
+   * De qual pilar de conteúdo nasceu esta pauta.
+   *
+   * O esqueleto da marca reparte as vagas do ciclo entre Serviço, Prova,
+   * Bastidor, Notícia, Concorrente e Portfólio, mas o card não dizia de qual
+   * deles tinha saído — então não dava para conferir no quadro se a mistura
+   * prometida estava mesmo acontecendo, nem para entender por que aquele
+   * assunto apareceu. Quando o pilar é o Portfólio, o produto apresentado
+   * também vem junto: é a informação que diz de qual produto da casa o post
+   * vai falar.
+   */
+  pilar: { chave: string; nome: string; produto: string | null } | null;
   quem: string;
   motivo: string | null;
   erro: string | null;
@@ -203,7 +216,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
       {/* A faixa de andamento fica sempre visível, fechada ou aberta: a
           pergunta "isso está andando ou travou?" é a primeira que alguém faz
           ao olhar o quadro, e não deve exigir um clique para ser respondida. */}
-      <Andamento job={card.job} check={card.checklist} />
+      <Andamento job={card.job} check={card.checklist} etapa={card.etapa} />
 
       <button
         type="button"
@@ -276,6 +289,18 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
         <span className="rounded-md border border-line px-2 py-1 text-[11px] text-dim">
           {card.trilha === "pago" ? "Pago" : "Orgânico"}
         </span>
+        {/* O pilar fica ao lado da marca e da trilha porque é da mesma
+            natureza: não é estado nem prazo, é o que este post é. Sem ele o
+            quadro não deixava conferir a mistura que o esqueleto promete. */}
+        {card.pilar && (
+          <span
+            title={`Pilar de conteúdo: ${card.pilar.nome}`}
+            className="inline-flex items-center gap-1 rounded-md border border-info/40 bg-info/10 px-2 py-1 text-[11px] text-info"
+          >
+            {card.pilar.nome}
+            {card.pilar.produto && <span className="text-info/70">· {card.pilar.produto}</span>}
+          </span>
+        )}
         {ESTADO_CURTO[card.etapa] && (
           <span className="rounded-md bg-warn/15 px-2 py-1 text-[11px] text-warn">{ESTADO_CURTO[card.etapa]}</span>
         )}
@@ -486,8 +511,23 @@ function Tique({ feito }: { feito: boolean }) {
  * fila, está rodando, falhou. E a quarta, a mais comum: não há agente nenhum
  * nesta etapa e o card espera uma pessoa. Dizer qual das quatro é o ponto
  * inteiro desta faixa.
+ *
+ * O caso que estava errado: na Entrada, que não tem agente mas tem checklist,
+ * o card anunciava "parado: nenhum agente foi acionado", como se um robô
+ * tivesse falhado em aparecer. Nunca ia aparecer — ali o trabalho é de gente.
+ * Só existem dois agentes no fluxo, na Redação e no Design; em toda outra
+ * etapa a espera é por uma pessoa, e é isso que a faixa agora diz.
  */
-function Andamento({ job, check }: { job: CardWorkflow["job"]; check: EtapaCheck }) {
+function Andamento({
+  job,
+  check,
+  etapa,
+}: {
+  job: CardWorkflow["job"];
+  check: EtapaCheck;
+  etapa: Etapa;
+}) {
+  const agente = AGENTE_DA_ETAPA[etapa];
   const cor =
     job?.estado === "falhou"
       ? "text-bad"
@@ -505,11 +545,13 @@ function Andamento({ job, check }: { job: CardWorkflow["job"]; check: EtapaCheck
         : job.estado === "falhou"
           ? `${job.agente} não conseguiu: ${job.erro ?? "sem motivo registrado"}`
           : `${job.agente} terminou`
-    : check.total === 0
-      ? "esta etapa é de gente: nenhum agente trabalha aqui"
+    : !agente
+      ? check.pct === 100
+        ? "etapa de gente: tudo preenchido, esperando a decisão"
+        : "etapa de gente: nenhum agente trabalha aqui, alguém precisa agir"
       : check.pct === 100
         ? "tudo pronto nesta etapa, esperando seguir adiante"
-        : "parado: nenhum agente foi acionado para este card";
+        : `${agente} ainda não foi acionado para este card`;
 
   return (
     <div className="mt-2 rounded-md border border-line bg-panel2/60 px-2.5 py-2">

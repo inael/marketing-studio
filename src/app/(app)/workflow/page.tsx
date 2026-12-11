@@ -7,6 +7,7 @@ import { WorkflowCard, type CardWorkflow } from "@/components/workflow-card";
 import {
   acoesDaEtapa,
   colunaDe,
+  COR_DEPARTAMENTO,
   DEPARTAMENTO_DA_COLUNA,
   DEPARTAMENTOS,
   esperaHumano,
@@ -22,12 +23,15 @@ import {
   type PassoHistorico,
 } from "@/server/workflow";
 import { checarEtapa, etapasAnteriores, type DadosDoCard } from "@/server/checklist";
+import { nomeDoPilar } from "@/server/pilares";
 import { jobsDosCards, TAREFA_DA_ETAPA, type Job } from "@/server/fila";
 import { getCiclo, getSettings } from "@/server/settings";
 import { horaLocal, marcosDaJanela, prazoDoCard } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
 import { resolverCiclo } from "@/server/ciclo";
 import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
+import { GestorChave } from "@/components/gestor-chave";
+import { retratoDoGestor } from "@/server/avatar-pixel";
 
 export const dynamic = "force-dynamic";
 
@@ -37,17 +41,17 @@ export const dynamic = "force-dynamic";
 // (uma para a copy, outra para a arte), por isso trazem dois números: é o
 // mesmo balcão, visitado em dois momentos. Sem isso ninguém adivinha que
 // "Enviar para redação", na Adaptação, joga o card para a aba seguinte.
-const COLUNAS: { key: ColunaWorkflow; label: string; dot: string; passo: string; desc: string }[] = [
-  { key: "entrada", label: "Entrada", dot: "#6a6a72", passo: "1", desc: "o assunto chegou e ainda não foi trabalhado" },
-  { key: "adaptacao", label: "Adaptação", dot: "#6a6a72", passo: "2", desc: "o ângulo é ajustado ao público da marca" },
-  { key: "redacao", label: "Redação", dot: "#6a6a72", passo: "3", desc: "a legenda é escrita" },
-  { key: "revisao", label: "Revisão de marca", dot: "#a78bfa", passo: "4 e 7", desc: "confere tom de voz e marca, na copy e depois na arte" },
-  { key: "aprovacao", label: "Aprovação do supervisor", dot: "#fbbf24", passo: "5 e 8", desc: "alguém decide: aprova ou devolve com motivo" },
-  { key: "design", label: "Design", dot: "#6a6a72", passo: "6", desc: "a arte é produzida" },
-  { key: "pronta", label: "Pronta", dot: "#34d399", passo: "9", desc: "aprovada, esperando horário" },
-  { key: "agendado", label: "Agendado", dot: "#fbbf24", passo: "", desc: "tem data e hora marcadas" },
-  { key: "publicado", label: "Publicado", dot: "#60a5fa", passo: "", desc: "no ar" },
-  { key: "falhou", label: "Falhou", dot: "#fb7185", passo: "", desc: "a publicação deu erro" },
+const COLUNAS: { key: ColunaWorkflow; label: string; passo: string; desc: string }[] = [
+  { key: "entrada", label: "Entrada", passo: "1", desc: "o assunto chegou e ainda não foi trabalhado" },
+  { key: "adaptacao", label: "Adaptação", passo: "2", desc: "o ângulo é ajustado ao público da marca" },
+  { key: "redacao", label: "Redação", passo: "3", desc: "a legenda é escrita" },
+  { key: "revisao", label: "Revisão de marca", passo: "4 e 7", desc: "confere tom de voz e marca, na copy e depois na arte" },
+  { key: "aprovacao", label: "Aprovação do supervisor", passo: "5 e 8", desc: "alguém decide: aprova ou devolve com motivo" },
+  { key: "design", label: "Design", passo: "6", desc: "a arte é produzida" },
+  { key: "pronta", label: "Pronta", passo: "9", desc: "aprovada, esperando horário" },
+  { key: "agendado", label: "Agendado", passo: "", desc: "tem data e hora marcadas" },
+  { key: "publicado", label: "Publicado", passo: "", desc: "no ar" },
+  { key: "falhou", label: "Falhou", passo: "", desc: "a publicação deu erro" },
 ];
 
 function trilhaValida(v: string | undefined): Trilha | null {
@@ -155,6 +159,9 @@ export default async function WorkflowPage({
   // Decide sozinho quando o tempo DO CARD acaba (varredura a cada 15 min no
   // cron), e não mais num horário fixo do dia.
   const autoAprovar = settings.auto_aprovar_no_prazo === "on";
+  // os dois humores do gestor vão juntos para a tela: a chave troca o rosto no
+  // clique, e ir buscar a segunda imagem faria o retrato piscar
+  const retrato = retratoDoGestor();
   // o relógio que vale agora: avulso em andamento ganha do horário agendado
   const resolucao = resolverCiclo(ciclo, avulsos, agora);
   const janela = resolucao?.janela ?? null;
@@ -163,6 +170,8 @@ export default async function WorkflowPage({
   const ativas = marcas.filter((m) => m.ativo);
   const marcaSel = ativas.find((m) => m.slug === (marca ?? marcaDoCookie)) ?? null;
   const porId = new Map(marcas.map((m) => [m.id, m]));
+  // o pilar Portfólio guarda o slug do produto apresentado; aqui ele vira nome
+  const porSlug = new Map(marcas.map((m) => [m.slug, m]));
 
   const url = (slug: string | null, t: Trilha | null, d: Departamento | null = depSel) => {
     const q = new URLSearchParams();
@@ -191,6 +200,8 @@ export default async function WorkflowPage({
     etapa_motivo?: string | null;
     trilha?: string;
     etapa_desde?: string | null;
+    pilar?: string | null;
+    produto_slug?: string | null;
   })[]) {
     const coluna = colunaDe(p.status, p.etapa);
     const marcaDoPost = porId.get(p.brand_id);
@@ -210,6 +221,15 @@ export default async function WorkflowPage({
       data: coluna === "agendado" && p.scheduled_at ? p.scheduled_at : p.updated_at,
       etapa,
       trilha,
+      // de qual pilar o post nasceu, e qual produto ele apresenta quando o
+      // pilar é o Portfólio: sem isso o quadro não deixa conferir a mistura
+      pilar: p.pilar
+        ? {
+            chave: p.pilar,
+            nome: nomeDoPilar(p.pilar),
+            produto: p.produto_slug ? (porSlug.get(p.produto_slug)?.nome ?? p.produto_slug) : null,
+          }
+        : null,
       quem: emRascunho ? quemFaz(etapa, trilha) : "Publicação",
       motivo: emRascunho ? (p.etapa_motivo ?? null) : null,
       erro: p.erro ?? null,
@@ -271,6 +291,14 @@ export default async function WorkflowPage({
           <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-3xl">Workflow</h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* A chave do gestor fica aqui, e não só em /config: o engarrafamento
+              se vê neste quadro, e quem vê deve poder soltá-lo onde está. */}
+          <GestorChave
+            ligado={autoAprovar}
+            retratoFeliz={retrato.feliz}
+            retratoTriste={retrato.triste}
+            aguardando={atrasados}
+          />
           <Link href="/posts" className={btnGhostW}>
             <svg {...ICONE_BTN}><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             Lista
@@ -341,6 +369,15 @@ export default async function WorkflowPage({
                 ativo ? "bg-panel2 font-semibold text-ink" : "text-dim hover:bg-panel2/60 hover:text-ink"
               }`}
             >
+              {/* a mesma cor que marca as raias daquele time, para a aba e o
+                  quadro falarem a mesma língua */}
+              {key && (
+                <span
+                  aria-hidden
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: COR_DEPARTAMENTO[key] }}
+                />
+              )}
               {d.label}
               <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${ativo ? "bg-ink text-canvas" : "bg-panel2 text-dim"}`}>
                 {n}
@@ -397,13 +434,22 @@ export default async function WorkflowPage({
                 {colunasVisiveis.map((col, iCol) => {
                   const lista = porColuna.get(col.key) ?? [];
                   const atrasadosNaColuna = lista.filter((c) => c.prazo?.estado === "estourado").length;
+                  // a que time esta raia pertence: a cor vale sempre, o nome
+                  // escrito só na visão "Todos", onde as nove raias se misturam
+                  const depDaCol = DEPARTAMENTO_DA_COLUNA[col.key];
+                  const corDep = COR_DEPARTAMENTO[depDaCol];
+                  const nomeDep = DEPARTAMENTOS.find((d) => d.key === depDaCol)?.label ?? "";
                   return (
                     <Fragment key={col.key}>
                     <section
-                      aria-label={col.label}
-                      className="flex min-w-0 flex-col rounded-xl border border-line bg-panel"
+                      aria-label={`${col.label} · ${nomeDep}`}
+                      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-panel"
                     >
-                      <header className="sticky top-16 z-10 rounded-t-xl border-b border-line bg-panel px-4 py-3">
+                      {/* a tarja do time, no topo da raia: de longe, as duas
+                          raias de Pauta viram um bloco só, e a Redação ao lado
+                          deixa de parecer parte do mesmo grupo */}
+                      <div aria-hidden className="h-1 w-full shrink-0" style={{ background: corDep }} />
+                      <header className="sticky top-16 z-10 border-b border-line bg-panel px-4 py-3">
                         <div className="flex min-w-0 items-center gap-2">
                           {col.passo && (
                             <span
@@ -414,12 +460,17 @@ export default async function WorkflowPage({
                               {col.passo}
                             </span>
                           )}
-                          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: col.dot }} />
+                          <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: corDep }} />
                           <span className="truncate text-sm font-semibold text-ink">{col.label}</span>
                           <span className="ml-auto rounded-md bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-dim">
                             {lista.length}
                           </span>
                         </div>
+                        {!dep && (
+                          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.14em]" style={{ color: corDep }}>
+                            {nomeDep}
+                          </p>
+                        )}
                         <p className="mt-1 text-[11px] leading-snug text-faint">{col.desc}</p>
                         {atrasadosNaColuna > 0 && (
                           <div className="mt-1 text-[11px] text-bad">{atrasadosNaColuna} fora do prazo</div>

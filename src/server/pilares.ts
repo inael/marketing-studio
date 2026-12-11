@@ -209,3 +209,19 @@ export function conferirPilares(pilares: Pilar[]): ProblemaPilar[] {
   }
   return problemas;
 }
+
+/**
+ * O nome legível de um pilar, a partir da chave gravada no post.
+ *
+ * O quadro mostra cards de várias marcas de uma vez, e cada marca tem a sua
+ * lista de pilares no banco; buscar uma por uma só para escrever "Serviço" no
+ * chip custaria uma consulta por marca. Como as chaves são as mesmas em todo
+ * lugar, o rótulo sai daqui, e uma chave desconhecida vira ela mesma com a
+ * inicial maiúscula em vez de sumir da tela.
+ */
+export function nomeDoPilar(chave: string): string {
+  const padrao = PILARES_PADRAO.find((p) => p.chave === chave);
+  if (padrao) return padrao.nome;
+  if (chave === "portfolio") return "Portfólio";
+  return chave ? chave.charAt(0).toUpperCase() + chave.slice(1) : "";
+}

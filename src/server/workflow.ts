@@ -279,6 +279,25 @@ export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
   falhou: "publicacao",
 };
 
+/**
+ * A cor de cada departamento, usada no quadro inteiro.
+ *
+ * Na aba de um departamento só, saber a que time a raia pertence é trivial:
+ * todas são do mesmo. Na visão "Todos" as nove raias ficavam lado a lado sem
+ * nenhuma marca de grupo, e Entrada parecia tão vizinha de Adaptação quanto de
+ * Redação — que é de outro time. A cor é o que recompõe o agrupamento sem
+ * precisar ler rótulo nenhum.
+ *
+ * Nenhuma delas é verde, âmbar ou vermelha de propósito: essas três já querem
+ * dizer prazo no painel, e uma raia "amarela" seria lida como atrasada.
+ */
+export const COR_DEPARTAMENTO: Record<Departamento, string> = {
+  pauta: "#a78bfa",
+  criacao: "#38bdf8",
+  supervisao: "#f472b6",
+  publicacao: "#2dd4bf",
+};
+
 /** só as etapas em que alguém de carne e osso precisa decidir */
 export function esperaHumano(etapa: Etapa): boolean {
   return etapa === "aprovacao_copy" || etapa === "aprovacao_arte";

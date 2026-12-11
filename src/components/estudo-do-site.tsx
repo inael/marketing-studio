@@ -91,9 +91,29 @@ export function EstudoDoSite({ brandId, slug, site, descricao, dossie, quando, c
         </button>
       </div>
 
-      {!temSite && (
+      {/* A matéria-prima do estudo, ao lado do botão que a usa.
+          O endereço ficava num campo lá embaixo, longe daqui: quem clicava em
+          "Estudar de novo" não via de qual site o estudo ia sair, e sem isso
+          não dá para saber se o resultado veio da página certa. Mostrado aqui,
+          mas editável só no formulário de identidade: dois campos gravando a
+          mesma coluna acabariam um sobrescrevendo o outro sem avisar. */}
+      {temSite ? (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-faint">
+          <span>lê de</span>
+          <a href={site} target="_blank" rel="noreferrer" className="text-dim underline hover:text-ink">
+            {site.replace(/^https?:\/\//, "")}
+          </a>
+          <a href="#site_url" className="text-info hover:underline">
+            alterar
+          </a>
+        </p>
+      ) : (
         <p className="mt-2 text-[11px] text-warn">
-          Sem o site preenchido acima não há o que ler.
+          Falta o endereço do site:{" "}
+          <a href="#site_url" className="underline hover:text-ink">
+            preencher agora
+          </a>
+          . Sem ele não há o que ler.
         </p>
       )}
 

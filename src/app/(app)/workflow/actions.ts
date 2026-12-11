@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { moverEtapa, type AcaoEtapa, type ResultadoEtapa } from "@/server/workflow";
 import { cancelarCicloAvulso, ciclosAvulsosRecentes, criarCicloAvulso } from "@/server/ciclos-db";
-import { getCiclo } from "@/server/settings";
+import { getCiclo, setSettings } from "@/server/settings";
 import { auditar, usuarioAtual } from "@/server/permissoes";
 
 // Botões do quadro: avançar, aprovar ou devolver (com motivo) a etapa do post.
@@ -51,6 +51,28 @@ export async function iniciarCicloAgora(
   await auditar("ciclo.iniciar", `avulso de ${dur} min`);
   revalidatePath("/workflow");
   return { ok: true, fimISO: novo.fim.toISOString() };
+}
+
+/**
+ * Liga e desliga o gestor por IA sem sair do quadro.
+ *
+ * A chave já existia, mas enterrada em /config, e o efeito dela aparece aqui:
+ * é neste quadro que se vê um card parado esperando decisão. Quem percebe o
+ * engarrafamento é quem deveria poder soltá-lo, no mesmo lugar e no mesmo
+ * segundo, em vez de atravessar duas telas para achar uma caixinha.
+ *
+ * Revalida /config junto porque a mesma verdade é desenhada lá: duas telas
+ * mostrando valores diferentes da mesma chave é como a confiança no painel
+ * morre.
+ */
+export async function definirGestorIA(ligado: boolean): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  await setSettings({ auto_aprovar_no_prazo: ligado ? "on" : "off" });
+  await auditar("gestor.chave", ligado ? "ligado" : "desligado");
+  revalidatePath("/workflow");
+  revalidatePath("/config");
+  return { ok: true };
 }
 
 /** encerra o ciclo avulso em andamento, voltando a valer o relógio agendado */

@@ -35,21 +35,12 @@ export type Job = {
   terminado_em: string | null;
 };
 
-/** quem trabalha em cada etapa automatizável; etapa fora daqui é de gente */
-export const AGENTE_DA_ETAPA: Partial<Record<Etapa, string>> = {
-  redacao: "Estrategista editorial",
-  design: "Designer",
-};
-
-/** o que o agente daquela etapa vai fazer, em uma linha, para a tela */
-export const TAREFA_DA_ETAPA: Partial<Record<Etapa, string>> = {
-  redacao: "escrevendo a legenda",
-  design: "gerando a arte",
-};
-
-export function temAgente(etapa: Etapa): boolean {
-  return Boolean(AGENTE_DA_ETAPA[etapa]);
-}
+// A tabela de agentes mudou para `etapas.ts`, que não importa banco nem LLM:
+// a tela precisa dela para distinguir "o agente falhou" de "esta etapa não tem
+// agente", e não podia arrastar este módulo inteiro para o cliente. Segue
+// reexportada aqui para quem já importava daqui.
+export { AGENTE_DA_ETAPA, TAREFA_DA_ETAPA, temAgente } from "./etapas";
+import { AGENTE_DA_ETAPA } from "./etapas";
 
 /**
  * Cria o job da etapa, se houver agente para ela.
