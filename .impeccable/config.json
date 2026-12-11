@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "border-l-2 border-line2",
+        "createdAt": "2026-12-11T21:06:34.594Z",
+        "reason": "citacao neutra de 2px (blockquote), nao e tarja colorida grossa"
+      }
+    ]
+  }
+}
