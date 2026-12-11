@@ -1,3 +1,5 @@
+import { sql } from "./db";
+import { logUsage } from "./usage";
 import { marcasPublicaveis } from "./publicavel-db";
 import { resumoDaFalta } from "./publicavel";
 import { listBrands } from "./brands";
@@ -11,7 +13,14 @@ import { proximosProdutos } from "./rodizio-produtos";
 import { createPost, listTodayAutoDrafts, setPostStatus, setPostMedia, type Post } from "./posts";
 import { gerarImagem } from "./imagem";
 import { saldoDaAssinatura } from "./higgsfield-assinatura";
-import { orcamentoDeArte, cabeOutraImagem, CREDITO_POR_IMAGEM, type Orcamento } from "./arte-orcamento";
+import {
+  orcamentoDeArte,
+  cabeOutraImagem,
+  gastoDeArteHoje,
+  CREDITO_POR_IMAGEM,
+  PERSONA_AUTOMACAO,
+  type Orcamento,
+} from "./arte-orcamento";
 import { publishPost } from "./publish";
 import { marcarAprovacao } from "./posts";
 
@@ -42,6 +51,9 @@ async function orcamentoDaArte(settings: Record<string, string>): Promise<Orcame
     precisaLogin: s.precisaLogin,
     teto,
     piso,
+    // o que a arte já consumiu hoje desconta do teto: sem isto, duas rodadas
+    // no mesmo dia gastariam o teto duas vezes
+    gastoHoje: await gastoDeArteHoje(sql),
   });
 }
 
@@ -78,7 +90,19 @@ async function gerarArteDoLote(
     // O crédito é cobrado na geração, antes da cópia no R2. Descontar só no
     // sucesso deixaria o teto cego justamente no caso que mais queima: a arte
     // sai, a guarda falha, e o laço segue gastando achando que não gastou.
-    if (r.gastou) gastos += CREDITO_POR_IMAGEM;
+    if (r.gastou) {
+      gastos += CREDITO_POR_IMAGEM;
+      // Registra o crédito para o teto poder ser DIÁRIO. Sem esta linha a soma
+      // de `gastoDeArteHoje` seria sempre zero e o teto voltaria a valer por
+      // execução. A persona "automacao" é o que separa este gasto do que uma
+      // pessoa gera na tela: o teto limita o robô, não quem está trabalhando.
+      await logUsage({
+        tipo: "imagem",
+        persona: PERSONA_AUTOMACAO,
+        brand_id: p.brand_id,
+        credits: CREDITO_POR_IMAGEM,
+      });
+    }
 
     if (!r.ok) {
       erros.push(r.erro);

@@ -83,3 +83,35 @@ describe("orçamento da arte automática", () => {
     expect(restante).toBe(0);
   });
 });
+
+describe("teto diário: o que já saiu hoje não volta a caber", () => {
+  const base = { ligada: true, saldo: 500, teto: 20, piso: 100 };
+
+  it("sem gasto registrado, o teto do dia é o teto inteiro", () => {
+    expect(orcamentoDeArte(base).restante).toBe(20);
+  });
+
+  it("gasto de hoje desconta do teto", () => {
+    expect(orcamentoDeArte({ ...base, gastoHoje: 12 }).restante).toBe(8);
+  });
+
+  it("teto do dia esgotado bloqueia a segunda execução", () => {
+    const o = orcamentoDeArte({ ...base, gastoHoje: 20 });
+    expect(o.restante).toBe(0);
+    expect(o.motivo).toContain("teto diário");
+  });
+
+  it("gasto acima do teto não vira orçamento negativo", () => {
+    expect(orcamentoDeArte({ ...base, gastoHoje: 999 }).restante).toBe(0);
+  });
+
+  it("gasto inválido conta como zero, e o teto segue valendo", () => {
+    expect(orcamentoDeArte({ ...base, gastoHoje: Number.NaN }).restante).toBe(20);
+    expect(orcamentoDeArte({ ...base, gastoHoje: -5 }).restante).toBe(20);
+  });
+
+  it("o piso continua mandando quando é mais apertado que o teto do dia", () => {
+    // saldo 105, piso 100: só 5 créditos disponíveis, mesmo com teto de 20
+    expect(orcamentoDeArte({ ...base, saldo: 105, gastoHoje: 0 }).restante).toBe(5);
+  });
+});

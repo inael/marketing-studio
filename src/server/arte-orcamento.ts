@@ -7,6 +7,15 @@
 // chega diferente do que se combinou.
 
 export const CREDITO_POR_IMAGEM = 2;
+
+/**
+ * Com que nome a automação assina o consumo no registro de uso.
+ *
+ * Existe para separar o gasto do robô do gasto de quem está na tela. O teto
+ * diário limita só o robô: se contasse a arte que uma pessoa pediu, uma tarde
+ * de trabalho manual desligaria a automação do dia seguinte sem explicação.
+ */
+export const PERSONA_AUTOMACAO = "automacao";
 export const TETO_CREDITOS_PADRAO = 20;
 export const PISO_SALDO_PADRAO = 100;
 
@@ -40,9 +49,18 @@ export function orcamentoDeArte(entrada: {
   /** vem de Config, que guarda texto: "20", "" ou "abc" chegam aqui */
   teto?: number | string;
   piso?: number | string;
+  /**
+   * créditos que a automação já gastou hoje, somados do registro de uso.
+   *
+   * Sem isto o teto era por EXECUÇÃO, não por dia: duas rodadas no mesmo dia
+   * (reexecução do cron, retry da plataforma, alguém chamando a rota à mão)
+   * gastavam o teto duas vezes, e o limite combinado não era o limite real.
+   */
+  gastoHoje?: number;
 }): Orcamento {
   const piso = numeroOu(entrada.piso, PISO_SALDO_PADRAO);
   const teto = numeroOu(entrada.teto, TETO_CREDITOS_PADRAO);
+  const gasto = numeroOu(entrada.gastoHoje, 0);
 
   if (!entrada.ligada) return { restante: 0, piso, saldo: null, motivo: "arte_automatica desligada" };
   if (entrada.precisaLogin || entrada.saldo === null) {
@@ -53,7 +71,48 @@ export function orcamentoDeArte(entrada: {
   if (disponivel <= 0) {
     return { restante: 0, piso, saldo: entrada.saldo, motivo: `saldo ${entrada.saldo} no piso de ${piso}` };
   }
-  return { restante: Math.min(teto, disponivel), piso, saldo: entrada.saldo };
+
+  // o teto é do DIA: o que já saiu hoje não volta a caber
+  const sobraDoTeto = teto - gasto;
+  if (sobraDoTeto <= 0) {
+    return {
+      restante: 0,
+      piso,
+      saldo: entrada.saldo,
+      motivo: `teto diário de ${teto} créditos já usado hoje (${gasto})`,
+    };
+  }
+
+  return { restante: Math.min(sobraDoTeto, disponivel), piso, saldo: entrada.saldo };
+}
+
+/**
+ * Quantos créditos a arte automática já consumiu hoje.
+ *
+ * Lê do registro de uso, que o gerador de imagem alimenta. Fica aqui perto da
+ * regra, mas separada dela: a decisão continua pura e testável, e só esta
+ * função toca o banco.
+ *
+ * Falha devolve 0, e isso é escolha consciente: se o registro está fora do ar,
+ * o teto do dia volta a valer como teto da execução, que é o comportamento
+ * antigo. Pior do que o ideal, melhor do que não gerar arte nenhuma, e o piso
+ * de saldo continua protegendo o plano de qualquer jeito.
+ */
+export async function gastoDeArteHoje(sql: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (strings: TemplateStringsArray, ...args: any[]): Promise<any>;
+}): Promise<number> {
+  try {
+    const r = await sql`select coalesce(sum(credits), 0)::int as total
+                          from usage_events
+                         where tipo = 'imagem'
+                           and persona = ${PERSONA_AUTOMACAO}
+                           and created_at >= date_trunc('day', now())`;
+    const total = Number(r?.[0]?.total ?? 0);
+    return Number.isFinite(total) && total >= 0 ? total : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** cabe mais uma imagem no que resta? */
