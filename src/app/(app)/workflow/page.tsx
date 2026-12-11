@@ -87,14 +87,52 @@ function andamentoDo(
   const saidaDe = new Map<string, PassoHistorico>();
   for (const h of historico) if (!saidaDe.has(h.de)) saidaDe.set(h.de, h);
 
+  /**
+   * O que cada etapa entregou, comparada com a anterior.
+   *
+   * O snapshot sozinho não responde a pergunta que interessa: o card mostrava
+   * a mesma legenda em três etapas seguidas e parecia que nada acontecia. O
+   * que diz o trabalho feito é a DIFERENÇA — a legenda que não existia e
+   * passou a existir, a arte que apareceu, o texto que foi reescrito. É isso
+   * que vira a etiqueta de cada passo da linha do tempo.
+   */
+  const novidadesEntre = (antes: PassoHistorico | null, agora: PassoHistorico): string[] => {
+    const fora: string[] = [];
+    const legendaAntes = (antes?.legenda ?? "").trim();
+    const legendaAgora = (agora.legenda ?? "").trim();
+    if (legendaAgora && !legendaAntes) fora.push("legenda escrita");
+    else if (legendaAgora && legendaAgora !== legendaAntes) fora.push("legenda reescrita");
+    const arteAntes = antes?.imagem ?? null;
+    const arteAgora = agora.imagem ?? null;
+    if (arteAgora && !arteAntes) fora.push("arte gerada");
+    else if (arteAgora && arteAgora !== arteAntes) fora.push("arte trocada");
+    const assuntoAgora = (agora.assunto ?? "").trim();
+    if (assuntoAgora && assuntoAgora !== (antes?.assunto ?? "").trim()) fora.push("assunto definido");
+    return fora;
+  };
+
   const anteriores = emRascunho
     ? etapasAnteriores(etapa).map((e) => {
         const saida = saidaDe.get(e);
+        // o passo imediatamente anterior a este, na ordem em que aconteceram
+        const i = saida ? historico.indexOf(saida) : -1;
+        const antes = i > 0 ? historico[i - 1] : null;
         return {
           check: checarEtapa(e, dados),
           quem: saida?.quem ?? null,
           quando: saida?.quando ?? null,
           motivo: saida?.motivo ?? null,
+          resultado: saida
+            ? {
+                legenda: saida.legenda ?? null,
+                imagem: saida.imagem ?? null,
+                novidades: novidadesEntre(antes, saida),
+                // passagem gravada antes da 0024: dizer que não há registro é
+                // diferente de dizer que a etapa não produziu nada
+                semRegistro:
+                  saida.legenda === null && saida.imagem === null && saida.assunto === null,
+              }
+            : null,
         };
       })
     : [];

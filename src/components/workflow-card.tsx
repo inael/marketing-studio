@@ -68,7 +68,23 @@ export type CardWorkflow = {
   /** o que esta etapa precisa ter pronto, e o que já tem */
   checklist: EtapaCheck;
   /** o mesmo checklist das etapas já vencidas, com quem as passou adiante */
-  anteriores: { check: EtapaCheck; quem: string | null; quando: string | null; motivo: string | null }[];
+  anteriores: {
+    check: EtapaCheck;
+    quem: string | null;
+    quando: string | null;
+    motivo: string | null;
+    /**
+     * O que esta etapa entregou: a legenda e a arte como estavam quando o
+     * card saiu dela, e em uma linha o que mudou em relação à etapa anterior.
+     * null quer dizer que o card nunca saiu desta etapa.
+     */
+    resultado: {
+      legenda: string | null;
+      imagem: string | null;
+      novidades: string[];
+      semRegistro: boolean;
+    } | null;
+  }[];
 };
 
 /** "2h 05" / "18 min" / "3 d" — compacto, porque cabe num card estreito */
@@ -605,7 +621,14 @@ function Andamento({
   );
 }
 
-/** por onde o card já passou, com o checklist de cada etapa vencida */
+/**
+ * Por onde o card já passou e, em cada parada, o que saiu dali.
+ *
+ * Arrastar o card de coluna em coluna não mostrava trabalho nenhum: as etapas
+ * se pareciam, e a sensação era de estar só movendo uma ficha. Cada passo
+ * agora traz o que aquela etapa entregou — a legenda que nasceu ali, a arte
+ * que apareceu — e o rótulo do que mudou em relação à parada anterior.
+ */
 function Historico({ anteriores }: { anteriores: CardWorkflow["anteriores"] }) {
   if (anteriores.length === 0) {
     return <p className="text-[11px] text-faint">este card ainda não saiu da primeira etapa</p>;
@@ -621,6 +644,51 @@ function Historico({ anteriores }: { anteriores: CardWorkflow["anteriores"] }) {
           {a.quem && <p className="text-[10px] text-faint">passou adiante por {a.quem}</p>}
           {a.motivo && (
             <p className="mt-0.5 text-[10px] italic text-warn">devolvido: {a.motivo}</p>
+          )}
+
+          {/* o resultado da etapa: o que ela acrescentou, e a prova disso */}
+          {a.resultado && (
+            <div className="mt-1 rounded-md border border-line bg-panel2/40 p-1.5">
+              {a.resultado.semRegistro ? (
+                <p className="text-[10px] text-faint">
+                  sem registro do conteúdo desta etapa (passagem anterior ao histórico com
+                  resultado)
+                </p>
+              ) : (
+                <>
+                  {a.resultado.novidades.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {a.resultado.novidades.map((n) => (
+                        <span
+                          key={n}
+                          className="rounded-md bg-ok/15 px-1.5 py-0.5 text-[10px] font-medium text-ok"
+                        >
+                          {n}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-[10px] text-faint">passou sem mudar o conteúdo</p>
+                  )}
+                  <div className="mt-1 flex gap-2">
+                    {a.resultado.imagem && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={a.resultado.imagem}
+                        alt=""
+                        aria-hidden
+                        className="h-12 w-12 shrink-0 rounded border border-line object-cover"
+                      />
+                    )}
+                    {a.resultado.legenda && (
+                      <p className="line-clamp-3 text-[10px] leading-snug text-dim">
+                        {a.resultado.legenda}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           )}
           {a.check.itens.length > 0 ? (
             <ul className="mt-1 space-y-0.5">

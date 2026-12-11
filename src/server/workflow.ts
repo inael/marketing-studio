@@ -181,10 +181,23 @@ export async function moverEtapa(
     }
   }
 
+  // O que esta etapa entregou, congelado aqui. `p` foi lido antes do update,
+  // então é o estado do post no instante em que ele saiu de `de`: comparando
+  // com o passo anterior, a tela mostra o que a etapa acrescentou em vez de
+  // só dizer que o card andou de coluna.
   try {
-    await sql`insert into post_etapa_log (post_id, de, para, quem, motivo) values (${postId}, ${de}, ${r.para}, ${papel}, ${textoMotivo || null})`;
+    await sql`insert into post_etapa_log (post_id, de, para, quem, motivo, assunto, legenda, imagem, imagem_prompt)
+      values (${postId}, ${de}, ${r.para}, ${papel}, ${textoMotivo || null},
+        ${p.assunto ?? null}, ${p.legenda ?? null}, ${p.media?.[0] ?? null}, ${p.imagem_prompt ?? null})`;
   } catch {
-    // o registro não pode impedir a mudança já gravada
+    // Banco sem a 0024 ainda aceita o registro curto. Perder a passagem
+    // inteira por causa do snapshot seria trocar um histórico pobre por
+    // nenhum histórico.
+    try {
+      await sql`insert into post_etapa_log (post_id, de, para, quem, motivo) values (${postId}, ${de}, ${r.para}, ${papel}, ${textoMotivo || null})`;
+    } catch {
+      // o registro não pode impedir a mudança já gravada
+    }
   }
 
   // A etapa deixou de ser só um rótulo: entrar numa etapa com agente cria o
@@ -309,6 +322,15 @@ export type PassoHistorico = {
   quem: string | null;
   motivo: string | null;
   quando: string;
+  /**
+   * O estado do post quando saiu desta etapa: o resultado do trabalho feito
+   * ali. Tudo nulo quer dizer passagem registrada antes da 0024, e a tela
+   * diz isso em vez de fingir que a etapa não produziu nada.
+   */
+  assunto?: string | null;
+  legenda?: string | null;
+  imagem?: string | null;
+  imagem_prompt?: string | null;
 };
 
 /**
@@ -321,10 +343,18 @@ export type PassoHistorico = {
 export async function historicoDoCard(postId: string): Promise<PassoHistorico[]> {
   try {
     return await sql<PassoHistorico[]>`
-      select de, para, quem, motivo, created_at as quando
+      select de, para, quem, motivo, created_at as quando,
+             assunto, legenda, imagem, imagem_prompt
       from post_etapa_log where post_id = ${postId} order by created_at asc`;
   } catch {
-    return [];
+    // banco sem a 0024: o histórico continua, só sem o conteúdo de cada etapa
+    try {
+      return await sql<PassoHistorico[]>`
+        select de, para, quem, motivo, created_at as quando
+        from post_etapa_log where post_id = ${postId} order by created_at asc`;
+    } catch {
+      return [];
+    }
   }
 }
 
@@ -334,17 +364,37 @@ export async function historicoDosCards(
 ): Promise<Map<string, PassoHistorico[]>> {
   const mapa = new Map<string, PassoHistorico[]>();
   if (postIds.length === 0) return mapa;
+  const guardar = (l: PassoHistorico & { post_id: string }) => {
+    const lista = mapa.get(l.post_id) ?? [];
+    lista.push({
+      de: l.de,
+      para: l.para,
+      quem: l.quem,
+      motivo: l.motivo,
+      quando: l.quando,
+      assunto: l.assunto ?? null,
+      legenda: l.legenda ?? null,
+      imagem: l.imagem ?? null,
+      imagem_prompt: l.imagem_prompt ?? null,
+    });
+    mapa.set(l.post_id, lista);
+  };
   try {
     const linhas = await sql<(PassoHistorico & { post_id: string })[]>`
-      select post_id, de, para, quem, motivo, created_at as quando
+      select post_id, de, para, quem, motivo, created_at as quando,
+             assunto, legenda, imagem, imagem_prompt
       from post_etapa_log where post_id = any(${postIds}) order by created_at asc`;
-    for (const l of linhas) {
-      const lista = mapa.get(l.post_id) ?? [];
-      lista.push({ de: l.de, para: l.para, quem: l.quem, motivo: l.motivo, quando: l.quando });
-      mapa.set(l.post_id, lista);
-    }
+    for (const l of linhas) guardar(l);
   } catch {
-    // sem histórico a tela só mostra a etapa atual
+    // banco sem a 0024: mostra a passagem, sem o conteúdo de cada etapa
+    try {
+      const linhas = await sql<(PassoHistorico & { post_id: string })[]>`
+        select post_id, de, para, quem, motivo, created_at as quando
+        from post_etapa_log where post_id = any(${postIds}) order by created_at asc`;
+      for (const l of linhas) guardar(l);
+    } catch {
+      // sem histórico a tela só mostra a etapa atual
+    }
   }
   return mapa;
 }
