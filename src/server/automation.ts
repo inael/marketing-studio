@@ -12,6 +12,8 @@ import { CHAVE_PORTFOLIO, produtosDaCasa, ultimaVezPorPilar, ultimaVezPorProduto
 import { proximosProdutos } from "./rodizio-produtos";
 import { createPost, listTodayAutoDrafts, setPostStatus, setPostMedia, type Post } from "./posts";
 import { gerarImagem } from "./imagem";
+import { padraoDoPilar, trechoDoPadraoVisual } from "./referencias";
+import { nomeDoPilar } from "./pilares";
 import { saldoDaAssinatura } from "./higgsfield-assinatura";
 import {
   orcamentoDeArte,
@@ -85,7 +87,18 @@ async function gerarArteDoLote(
     if (!prompt) continue;
 
     const vertical = p.tipo === "reel" || p.tipo === "story";
-    const r = await gerarImagem(prompt, p.brand_id, vertical ? "vertical" : "quadrado");
+    // mesmo padrao visual por tipo que a geracao manual usa: dois caminhos com
+    // estetica diferente para o mesmo post seria o jeito de a marca ficar
+    // inconsistente sem ninguem saber por que
+    const pilarDoPost = (p as typeof p & { pilar?: string | null }).pilar ?? null;
+    const padrao = await padraoDoPilar(p.brand_id, pilarDoPost);
+    const comPadrao = [
+      trechoDoPadraoVisual(padrao.refs, padrao.doPilar ? nomeDoPilar(pilarDoPost) : null),
+      prompt,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const r = await gerarImagem(comPadrao, p.brand_id, vertical ? "vertical" : "quadrado");
 
     // O crédito é cobrado na geração, antes da cópia no R2. Descontar só no
     // sucesso deixaria o teto cego justamente no caso que mais queima: a arte

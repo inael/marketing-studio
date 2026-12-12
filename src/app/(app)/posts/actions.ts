@@ -23,6 +23,8 @@ import { logUsage } from "@/server/usage";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { revalidatePath } from "next/cache";
+import { padraoDoPilar, trechoDoPadraoVisual } from "@/server/referencias";
+import { nomeDoPilar } from "@/server/pilares";
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -168,7 +170,18 @@ export async function generatePostImage(
   const [fotos, locais] = inf
     ? await Promise.all([fotosDoInfluencer(inf.id), locaisDaMarca(post.brand_id)])
     : [[], []];
-  const prompt = inf ? promptComPersonagem(inf, cena, vertical, { fotos, locais }) : cena;
+  // O padrao visual do TIPO deste post. Uma noticia e um bastidor nao se
+  // parecem: manchete legivel e cara de jornal num caso, foto de celular sem
+  // producao no outro. Sem isto o gerador recebia o estilo medio da marca e
+  // devolvia pecas que nao eram nenhum dos tipos direito.
+  const pilarDoPost = (post as typeof post & { pilar?: string | null }).pilar ?? null;
+  const padrao = await padraoDoPilar(post.brand_id, pilarDoPost);
+  const trechoPadrao = trechoDoPadraoVisual(
+    padrao.refs,
+    padrao.doPilar ? nomeDoPilar(pilarDoPost) : null
+  );
+  const base = inf ? promptComPersonagem(inf, cena, vertical, { fotos, locais }) : cena;
+  const prompt = [trechoPadrao, base].filter(Boolean).join(" ");
 
   // A assinatura da Higgsfield é o caminho único da arte: sem desvio para
   // outro provedor, nem quando ela falha (o porquê está no cabeçalho de

@@ -324,7 +324,25 @@ export default async function EditBrandPage({
             label: "Pilares",
             desc: "sobre o que ela fala, e quanto de cada assunto entra no ciclo",
             conteudo: (
-              <div className="w-full">
+              <div className="w-full space-y-4">
+                {/* O padrão visual de cada tipo vive na tela de referências, e o
+                    atalho fica aqui porque é aqui que a pessoa acaba de decidir
+                    QUAIS tipos existem: a pergunta seguinte é como cada um se
+                    parece. */}
+                <Link
+                  href={`/marcas/${b.slug}/referencias`}
+                  className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-line bg-panel px-4 py-3 transition-colors hover:border-line2"
+                >
+                  <span className="min-w-0">
+                    <span className="block text-xs font-medium text-ink">
+                      Padrão visual de cada tipo
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-faint">
+                      uma notícia e um bastidor não se parecem: diga como cada tipo deve sair
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-info">abrir →</span>
+                </Link>
                       {/* O esqueleto de conteúdo, logo abaixo do dossiê: um diz o que a
                           empresa é, o outro diz sobre o que ela fala. */}
                       <div className="mb-6 w-full">

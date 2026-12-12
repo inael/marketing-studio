@@ -5,13 +5,19 @@ import { exigirMarca } from "@/server/permissoes";
 import {
   ANGULOS,
   MAX_ESTILO,
+  MAX_POR_PILAR,
   MAX_PERSONAGENS,
   MIN_ESTILO_RECOMENDADO,
+  estiloPorPilar,
   listEstilo,
   listPersonagens,
 } from "@/server/referencias";
+import { pilaresDaMarca } from "@/server/pilares-db";
+import { PadraoPorPilar, type BlocoPilar } from "@/components/padrao-por-pilar";
 import {
   addEstiloAction,
+  addEstiloDoPilarAction,
+  anotarEstiloAction,
   removeEstiloAction,
   criarPersonagemForm,
   removePersonagemAction,
@@ -23,6 +29,22 @@ import { ReferenciaUpload } from "@/components/referencia-upload";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * O que costuma importar visualmente em cada tipo de post.
+ *
+ * Não é enfeite: quem nunca montou um padrão visual olha a tela em branco e não
+ * sabe o que uma referência de "Prova" deveria mostrar. A frase não decide nada,
+ * só dá o ponto de partida.
+ */
+const EXEMPLO_DO_PILAR: Record<string, string> = {
+  servico: "o produto em foco, espaço livre para o texto explicar, nada competindo com ele",
+  prova: "o número grande e legível, ou o rosto de quem deu o depoimento, com aspas à vista",
+  bastidor: "cara de foto de celular, luz do ambiente, nada de pose e nada de estúdio",
+  noticia: "manchete legível, a fonte citada em algum canto, composição de jornal",
+  concorrente: "o recorte comparativo claro, sem citar nome de terceiro na arte",
+  portfolio: "a tela ou a peça do produto em destaque, com a marca discreta",
+};
+
 export default async function ReferenciasPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const b = await getBrand(slug);
@@ -31,6 +53,23 @@ export default async function ReferenciasPage({ params }: { params: Promise<{ sl
 
   const estilo = await listEstilo(b.id);
   const personagens = await listPersonagens(b.id);
+  // o padrão visual de cada tipo de post: só os pilares ativos da marca, porque
+  // pedir referência de um tipo que ela não publica é trabalho jogado
+  const [pilares, porPilar] = await Promise.all([pilaresDaMarca(b.id), estiloPorPilar(b.id)]);
+  const blocos: BlocoPilar[] = pilares
+    .filter((p) => p.ativo)
+    .map((p) => ({
+      chave: p.chave,
+      nome: p.nome,
+      descricao: p.descricao,
+      exemplo: EXEMPLO_DO_PILAR[p.chave] ?? "enquadramento, paleta e onde o texto entra",
+      refs: (porPilar.get(p.chave) ?? []).map((r) => ({
+        id: r.id,
+        url: r.url,
+        nota: r.nota,
+        fonteUrl: r.fonte_url,
+      })),
+    }));
 
   return (
     <>
@@ -80,6 +119,50 @@ export default async function ReferenciasPage({ params }: { params: Promise<{ sl
             />
           </div>
         )}
+      </section>
+
+      {/* PADRÃO POR TIPO DE POST: o ajuste fino em cima do estilo geral */}
+      <section className="mb-10 max-w-4xl" aria-labelledby="por-tipo">
+        <h2 id="por-tipo" className="text-sm font-semibold text-ink">
+          Padrão visual de cada tipo de post
+        </h2>
+        <p className="mt-1 text-xs leading-relaxed text-dim">
+          Os tipos não se parecem entre si: uma notícia precisa de manchete legível e cara de
+          jornal, um bastidor precisa parecer foto de celular. Com uma pasta só, o gerador recebia a
+          média de todos e devolvia peças que não eram nenhum deles direito. O tipo que tiver
+          referência própria usa a dele; o que não tiver segue o estilo geral acima.
+        </p>
+        <p className="mt-2 rounded-md border border-line bg-panel2/60 px-3 py-2 text-[11px] leading-relaxed text-faint">
+          A <span className="font-medium text-dim">nota</span> de cada imagem é a parte que chega ao
+          gerador, porque o modelo de imagem recebe texto. A imagem fica para você conferir se o
+          resultado respeitou. Referência sem nota não guia nada.
+        </p>
+        <div className="mt-4">
+          {blocos.length === 0 ? (
+            <p className="rounded-md border border-dashed border-line px-3 py-2.5 text-xs text-faint">
+              Esta marca ainda não tem pilares de conteúdo ativos.{" "}
+              <Link href={`/marcas/${slug}`} className="text-info hover:underline">
+                Defina os pilares na ficha da marca
+              </Link>{" "}
+              e cada um aparece aqui para ganhar o padrão visual dele.
+            </p>
+          ) : (
+            <PadraoPorPilar
+              blocos={blocos}
+              brandId={b.id}
+              maximo={MAX_POR_PILAR}
+              aoEnviar={async (pilar, url) => {
+                await addEstiloDoPilarAction(b.id, slug, pilar, url);
+              }}
+              aoRemover={async (id) => {
+                await removeEstiloAction(b.id, slug, id);
+              }}
+              aoAnotar={async (id, nota, fonteUrl) => {
+                await anotarEstiloAction(b.id, slug, id, nota, fonteUrl);
+              }}
+            />
+          )}
+        </div>
       </section>
 
       {/* PERSONAGENS: ficha visual de 8 angulos por pessoa */}

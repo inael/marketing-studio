@@ -1,5 +1,10 @@
 import { sql } from "./db";
 
+// A regra que transforma o padrão em prompt mora em `padrao-visual.ts`, que não
+// abre banco: ela é pura e precisa rodar nos testes sem subir o app. Aqui ela é
+// só reexportada, para quem já importa deste módulo não ter de saber disso.
+export { trechoDoPadraoVisual, referenciasMudas } from "./padrao-visual";
+
 export const ANGULOS = [
   { id: "rosto_frente", rotulo: "Rosto de frente", grupo: "rosto" },
   { id: "rosto_perfil_esq", rotulo: "Rosto perfil esquerdo", grupo: "rosto" },
@@ -17,25 +22,115 @@ export const MAX_ESTILO = 10;
 export const MIN_ESTILO_RECOMENDADO = 5;
 export const MAX_PERSONAGENS = 10;
 
-export type EstiloRef = { id: string; url: string; ordem: number };
+/**
+ * Teto por tipo de post, mais baixo que o da marca de propósito.
+ *
+ * Seis imagens já descrevem um padrão: a sétima costuma ser uma variação que
+ * puxa o resultado para a média em vez de apertar o alvo. E o custo de manter
+ * isto é humano, não de armazenamento: ninguém revisa quarenta referências
+ * espalhadas por seis tipos.
+ */
+export const MAX_POR_PILAR = 6;
+
+export type EstiloRef = {
+  id: string;
+  url: string;
+  ordem: number;
+  /** null quando a referência vale para a marca toda, não para um tipo só */
+  pilar: string | null;
+  /** o que esta imagem está ali para ensinar; entra no prompt */
+  nota: string | null;
+  /** o post de onde ela saiu, para voltar ao original */
+  fonte_url: string | null;
+};
 export type Personagem = { id: string; nome: string; fotos: Partial<Record<Angulo, string>> };
 
+const CAMPOS = sql`id, url, ordem, pilar, nota, fonte_url`;
+
+/** o padrão GERAL da marca: as referências sem pilar */
 export async function listEstilo(brandId: string): Promise<EstiloRef[]> {
-  return sql<EstiloRef[]>`select id, url, ordem from referencias_estilo where brand_id = ${brandId} order by ordem, created_at`;
+  return sql<EstiloRef[]>`select ${CAMPOS} from referencias_estilo
+    where brand_id = ${brandId} and tipo = 'estilo' and pilar is null
+    order by ordem, created_at`;
 }
 
-export async function countEstilo(brandId: string): Promise<number> {
-  const [r] = await sql<{ n: number }[]>`select count(*)::int as n from referencias_estilo where brand_id = ${brandId}`;
+/**
+ * As referências de cada tipo de post, agrupadas.
+ *
+ * Uma consulta e não uma por pilar: são seis tipos, e seis idas ao banco para
+ * desenhar uma tela é o jeito de ela ficar lenta sem ninguém saber onde.
+ */
+export async function estiloPorPilar(brandId: string): Promise<Map<string, EstiloRef[]>> {
+  const linhas = await sql<EstiloRef[]>`select ${CAMPOS} from referencias_estilo
+    where brand_id = ${brandId} and tipo = 'estilo' and pilar is not null
+    order by pilar, ordem, created_at`;
+  const mapa = new Map<string, EstiloRef[]>();
+  for (const l of linhas) {
+    const lista = mapa.get(l.pilar!) ?? [];
+    lista.push(l);
+    mapa.set(l.pilar!, lista);
+  }
+  return mapa;
+}
+
+/**
+ * O padrão que vale para um post deste pilar.
+ *
+ * O do tipo ganha do geral quando existe, e não soma: se alguém se deu o
+ * trabalho de dizer como uma notícia deve se parecer, misturar isso com o
+ * estilo médio da marca desfaria exatamente o ajuste que foi feito. Sem
+ * referência do tipo, o geral vale, que é o comportamento de antes.
+ */
+export async function padraoDoPilar(
+  brandId: string,
+  pilar: string | null
+): Promise<{ refs: EstiloRef[]; doPilar: boolean }> {
+  if (pilar) {
+    const doPilar = await sql<EstiloRef[]>`select ${CAMPOS} from referencias_estilo
+      where brand_id = ${brandId} and tipo = 'estilo' and pilar = ${pilar}
+      order by ordem, created_at`;
+    if (doPilar.length > 0) return { refs: doPilar, doPilar: true };
+  }
+  return { refs: await listEstilo(brandId), doPilar: false };
+}
+
+export async function countEstilo(brandId: string, pilar: string | null = null): Promise<number> {
+  const [r] = pilar
+    ? await sql<{ n: number }[]>`select count(*)::int as n from referencias_estilo
+        where brand_id = ${brandId} and tipo = 'estilo' and pilar = ${pilar}`
+    : await sql<{ n: number }[]>`select count(*)::int as n from referencias_estilo
+        where brand_id = ${brandId} and tipo = 'estilo' and pilar is null`;
   return r?.n ?? 0;
 }
 
-export async function addEstilo(brandId: string, url: string): Promise<void> {
-  const [r] = await sql<{ n: number }[]>`select coalesce(max(ordem), 0)::int + 1 as n from referencias_estilo where brand_id = ${brandId}`;
-  await sql`insert into referencias_estilo (brand_id, url, ordem) values (${brandId}, ${url}, ${r?.n ?? 1})`;
+export async function addEstilo(
+  brandId: string,
+  url: string,
+  extras: { pilar?: string | null; nota?: string | null; fonte_url?: string | null } = {}
+): Promise<void> {
+  const [r] = await sql<{ n: number }[]>`select coalesce(max(ordem), 0)::int + 1 as n
+    from referencias_estilo where brand_id = ${brandId}`;
+  await sql`insert into referencias_estilo (brand_id, url, ordem, pilar, nota, fonte_url)
+    values (${brandId}, ${url}, ${r?.n ?? 1}, ${extras.pilar ?? null}, ${extras.nota ?? null},
+      ${extras.fonte_url ?? null})`;
 }
 
 export async function removeEstilo(id: string, brandId: string): Promise<void> {
   await sql`delete from referencias_estilo where id = ${id} and brand_id = ${brandId}`;
+}
+
+/** troca o que a referência ensina, ou de onde ela veio */
+export async function anotarEstilo(
+  id: string,
+  brandId: string,
+  patch: { nota?: string | null; fonte_url?: string | null }
+): Promise<void> {
+  if (patch.nota !== undefined) {
+    await sql`update referencias_estilo set nota = ${patch.nota} where id = ${id} and brand_id = ${brandId}`;
+  }
+  if (patch.fonte_url !== undefined) {
+    await sql`update referencias_estilo set fonte_url = ${patch.fonte_url} where id = ${id} and brand_id = ${brandId}`;
+  }
 }
 
 export async function listPersonagens(brandId: string): Promise<Personagem[]> {

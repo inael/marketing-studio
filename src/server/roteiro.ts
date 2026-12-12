@@ -9,6 +9,8 @@ import { gerarImagem } from "./imagem";
 import { atualizarCena, cenasDoPost, gravarRoteiro } from "./cenas";
 import { promptComPersonagem } from "./influencers";
 import { listInfluencers } from "./influencers";
+import { padraoDoPilar, trechoDoPadraoVisual } from "./referencias";
+import { nomeDoPilar } from "./pilares";
 
 /**
  * O roteiro de um card de stories: a ideia quebrada em cenas.
@@ -154,8 +156,8 @@ export async function gerarQuadroDaCena(
   cenaId: string
 ): Promise<{ ok: true; url: string } | { ok: false; error: string }> {
   const [c] = await sql<
-    { id: string; post_id: string; cena: string; brand_id: string; tipo: string }[]
-  >`select c.id, c.post_id, c.cena, p.brand_id, p.tipo
+    { id: string; post_id: string; cena: string; brand_id: string; tipo: string; pilar: string | null }[]
+  >`select c.id, c.post_id, c.cena, p.brand_id, p.tipo, p.pilar
       from post_cena c join posts p on p.id = c.post_id
       where c.id = ${cenaId}`;
   if (!c) return { ok: false, error: "esta cena não existe mais" };
@@ -170,10 +172,21 @@ export async function gerarQuadroDaCena(
   // faz as seis cenas serem a MESMA pessoa em vez de seis parecidas.
   const influencers = await listInfluencers(c.brand_id);
   const personagem = influencers.find((i) => i.ativo) ?? null;
-  const prompt = personagem ? promptComPersonagem(personagem, c.cena, true) : c.cena;
+  const base = personagem ? promptComPersonagem(personagem, c.cena, true) : c.cena;
   const soul = personagem?.soul_id
     ? { id: personagem.soul_id, tipo: personagem.soul_tipo ?? "soul_2" }
     : null;
+
+  // O quadro segue o padrão visual do tipo do post, igual à arte do feed: o
+  // storyboard é a prova do que vai ser gravado, e provar com uma estética que
+  // não é a da marca não prova nada.
+  const padrao = await padraoDoPilar(c.brand_id, c.pilar);
+  const prompt = [
+    trechoDoPadraoVisual(padrao.refs, padrao.doPilar ? nomeDoPilar(c.pilar) : null),
+    base,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   const r = await gerarImagem(prompt, c.brand_id, "vertical", soul);
   if (!r.ok) return { ok: false, error: r.erro };

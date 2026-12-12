@@ -8,8 +8,10 @@ import { exigirMarca, auditar } from "@/server/permissoes";
 import {
   ANGULOS,
   MAX_ESTILO,
+  MAX_POR_PILAR,
   MAX_PERSONAGENS,
   addEstilo,
+  anotarEstilo,
   countEstilo,
   removeEstilo,
   addPersonagem,
@@ -86,5 +88,57 @@ export async function removePersonagemFotoAction(brandId: string, slug: string, 
   if (!anguloValido(angulo)) throw new Error("ângulo inválido");
   if ((await brandDoPersonagem(personagemId)) !== brandId) throw new Error("personagem não pertence a esta marca");
   await removePersonagemFoto(personagemId, angulo);
+  revalidatePath(`/marcas/${slug}/referencias`);
+}
+
+/**
+ * Referência do padrão visual de UM tipo de post.
+ *
+ * O teto é por tipo, não por marca: seis de cada um é o limite que mantém a
+ * revisão humanamente possível, e somar tudo num teto geral deixaria um tipo
+ * bem servido roubar a vaga dos outros.
+ */
+export async function addEstiloDoPilarAction(
+  brandId: string,
+  slug: string,
+  pilar: string,
+  url: string
+) {
+  await requireAuth();
+  await exigirMarca(brandId, "editar", "addEstiloPilar");
+  if (!url.startsWith("https://")) throw new Error("URL inválida");
+  if (!pilar.trim()) throw new Error("diga de qual tipo de post é esta referência");
+  if ((await countEstilo(brandId, pilar)) >= MAX_POR_PILAR) {
+    throw new Error(`limite de ${MAX_POR_PILAR} referências por tipo de post`);
+  }
+  await addEstilo(brandId, url, { pilar });
+  await auditar("referencia de pilar adicionada", `${brandId}:${pilar}`, brandId);
+  revalidatePath(`/marcas/${slug}/referencias`);
+}
+
+/**
+ * O que a referência ensina, e de onde ela veio.
+ *
+ * A nota é a parte que chega ao gerador: o modelo de imagem recebe texto, então
+ * uma referência sem nota só serve para comparar o resultado depois. Guardar a
+ * imagem sem a nota é guardar metade da informação.
+ */
+export async function anotarEstiloAction(
+  brandId: string,
+  slug: string,
+  id: string,
+  nota: string,
+  fonteUrl: string
+) {
+  await requireAuth();
+  await exigirMarca(brandId, "editar", "anotarEstilo");
+  const limpaFonte = fonteUrl.trim();
+  if (limpaFonte && !limpaFonte.startsWith("http")) {
+    throw new Error("o post de origem precisa ser um endereço http");
+  }
+  await anotarEstilo(id, brandId, {
+    nota: nota.trim().slice(0, 500) || null,
+    fonte_url: limpaFonte.slice(0, 500) || null,
+  });
   revalidatePath(`/marcas/${slug}/referencias`);
 }

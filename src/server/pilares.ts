@@ -219,7 +219,8 @@ export function conferirPilares(pilares: Pilar[]): ProblemaPilar[] {
  * lugar, o rótulo sai daqui, e uma chave desconhecida vira ela mesma com a
  * inicial maiúscula em vez de sumir da tela.
  */
-export function nomeDoPilar(chave: string): string {
+export function nomeDoPilar(chave: string | null | undefined): string {
+  if (!chave) return "";
   const padrao = PILARES_PADRAO.find((p) => p.chave === chave);
   if (padrao) return padrao.nome;
   if (chave === "portfolio") return "Portfólio";
