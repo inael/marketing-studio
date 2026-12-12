@@ -182,7 +182,57 @@ function ehEspera(r: ResultadoJob): r is { espera: string } {
 async function executar(job: Job): Promise<ResultadoJob> {
   if (job.etapa === "redacao") return escreverLegenda(job.post_id);
   if (job.etapa === "design") return { erro: await gerarArte(job.post_id) };
+  if (job.etapa === "roteiro") return rodarRoteiro(job.post_id);
+  if (job.etapa === "storyboard") return rodarStoryboard(job.post_id);
   return { erro: `não existe agente para a etapa ${job.etapa}` };
+}
+
+/**
+ * O Roteirista: quebra a ideia em cenas quando o card entra na etapa.
+ *
+ * Não reescreve o que já existe. Um card que volta para o Roteiro depois de ser
+ * devolvido traz uma orientação escrita, e apagar o roteiro para gerar outro às
+ * cegas jogaria fora justamente o trabalho que a orientação manda corrigir.
+ * Quem quer o texto novo pede pelo botão do card.
+ */
+async function rodarRoteiro(postId: string): Promise<ResultadoJob> {
+  const { escreverRoteiro } = await import("./roteiro");
+  const { cenasDoPost } = await import("./cenas");
+  if ((await cenasDoPost(postId)).length > 0) return { erro: null };
+  const r = await escreverRoteiro(postId);
+  return r.ok ? { erro: null } : { erro: r.error };
+}
+
+/**
+ * O Diretor de cena: desenha o quadro de cada cena que ainda não tem.
+ *
+ * Uma imagem por cena, e por isso o teto: um roteiro de oito cenas são oito
+ * gerações, e o cron tem 300 segundos para tudo, publicação incluída. As que
+ * sobrarem saem na varredura seguinte, e o card mostra quantas faltam.
+ *
+ * Erro de uma cena não derruba as outras: cinco quadros prontos e um faltando é
+ * um storyboard que dá para olhar e decidir sobre, muito melhor que nenhum.
+ */
+async function rodarStoryboard(postId: string, teto = 4): Promise<ResultadoJob> {
+  const { cenasDoPost } = await import("./cenas");
+  const { gerarQuadroDaCena } = await import("./roteiro");
+  const cenas = await cenasDoPost(postId);
+  if (cenas.length === 0) return { espera: "sem roteiro ainda: o Roteirista precisa passar antes" };
+
+  const faltando = cenas.filter((c) => !c.frame_url);
+  if (faltando.length === 0) return { erro: null };
+
+  const erros: string[] = [];
+  for (const c of faltando.slice(0, teto)) {
+    const r = await gerarQuadroDaCena(c.id);
+    if (!r.ok) erros.push(`cena ${c.ordem}: ${r.error}`);
+  }
+  // sobrou cena para a próxima rodada: é espera, não falha, senão o card
+  // apareceria vermelho no meio de um trabalho que está andando bem
+  const restam = faltando.length - teto;
+  if (erros.length > 0) return { erro: erros.join("; ") };
+  if (restam > 0) return { espera: `${restam} cena(s) na próxima rodada` };
+  return { erro: null };
 }
 
 type LinhaPost = {
