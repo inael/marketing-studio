@@ -2,12 +2,18 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Regressivo } from "@/components/relogio-ciclo";
-import { moverEtapaAction } from "@/app/(app)/workflow/actions";
+import {
+  aceitarParecerAction,
+  moverEtapaAction,
+  pedirParecerAction,
+  recusarParecerAction,
+} from "@/app/(app)/workflow/actions";
 import { fmtDate } from "@/lib/ui";
 import type { AcaoEtapa } from "@/server/workflow";
 import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
 import type { EtapaCheck } from "@/server/checklist";
 import { AGENTE_DA_ETAPA, type Etapa } from "@/server/etapas";
+import type { ModoGestor } from "@/server/gestor-modo";
 
 export type CardWorkflow = {
   id: string;
@@ -45,8 +51,28 @@ export type CardWorkflow = {
   legenda: string;
   imagemPrompt: string | null;
   analista: string | null;
-  /** o gestor por IA decide sozinho quando o tempo do card acabar? */
-  autoAprovar: boolean;
+  /** em que posto o gestor por IA está: desligado, consultor ou automático */
+  modoGestor: ModoGestor;
+  /** o nome de quem assina os pareceres; null se não há gestor no time */
+  gestorNome: string | null;
+  /**
+   * O parecer em aberto deste card, escrito pelo gestor no modo consultor.
+   *
+   * É o ponto do modo consultor: a máquina analisa e diz o que faria, e a
+   * decisão continua sendo de quem lê. Sem este bloco o modo consultor seria
+   * um trabalho invisível — o gestor opinando num banco de dados que ninguém
+   * abre.
+   */
+  parecer: {
+    id: string;
+    /** o que ele faria, já no vocabulário dos botões do card */
+    acao: "aprovar" | "avancar" | "devolver" | "esperar";
+    texto: string;
+    risco: string | null;
+    confianca: number | null;
+    autor: string;
+    quando: string;
+  } | null;
   /** a defesa: por que este assunto, para esta marca, agora */
   justificativa: string | null;
   /** de onde veio o sinal que originou a pauta */
@@ -234,6 +260,18 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
           ao olhar o quadro, e não deve exigir um clique para ser respondida. */}
       <Andamento job={card.job} check={card.checklist} etapa={card.etapa} />
 
+      {/* O parecer vem antes dos botões de ação, e não no detalhe escondido:
+          é uma opinião que existe para ser lida ANTES de decidir. Enterrada
+          atrás de "ver detalhes" ela chegaria depois do clique. */}
+      {card.modoGestor === "consultor" && (
+        <ParecerDoGestor
+          parecer={card.parecer}
+          postId={card.id}
+          gestorNome={card.gestorNome}
+          temAcao={card.acoes.length > 0}
+        />
+      )}
+
       <button
         type="button"
         onClick={() => setAberto((v) => !v)}
@@ -336,22 +374,35 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
       {card.prazo && (
         <p
           className={`mt-2 inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] ${
-            card.autoAprovar ? "border-info/40 bg-info/10 text-info" : "border-line bg-panel2 text-faint"
+            card.modoGestor === "off"
+              ? "border-line bg-panel2 text-faint"
+              : "border-info/40 bg-info/10 text-info"
           }`}
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden className="h-3 w-3 shrink-0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v5l3 2" />
           </svg>
-          {card.autoAprovar ? (
+          {card.modoGestor === "auto" ? (
             <>
-              Gestor por IA assume em{" "}
+              {card.gestorNome ?? "O gestor por IA"} assume em{" "}
               <Regressivo
                 alvoISO={card.prazo.limiteISO}
                 rotuloFixo={`${Math.round(card.prazo.fatiaMin)} min`}
                 sufixoAtraso="além do tempo, decide na próxima varredura"
                 className="font-semibold tabular-nums"
               />
+            </>
+          ) : card.modoGestor === "consultor" ? (
+            <>
+              {card.gestorNome ?? "O gestor"} analisa em{" "}
+              <Regressivo
+                alvoISO={card.prazo.limiteISO}
+                rotuloFixo={`${Math.round(card.prazo.fatiaMin)} min`}
+                sufixoAtraso="além do tempo, o parecer sai na próxima varredura"
+                className="font-semibold tabular-nums"
+              />
+              , e você decide
             </>
           ) : (
             <>Gestor por IA desligado: o card espera uma pessoa decidir</>
@@ -506,6 +557,198 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
       {erro && <p role="alert" className="mt-2 text-[11px] text-bad">{erro}</p>}
     </li>
+  );
+}
+
+/** o verbo da recomendação, como a pessoa vai ler no botão */
+const VERBO_PARECER: Record<string, string> = {
+  aprovar: "aprovar e seguir",
+  avancar: "concluir e seguir",
+  devolver: "devolver para refazer",
+  esperar: "não decidir ainda",
+};
+
+/**
+ * O parecer do gestor sobre este card, e as duas respostas possíveis.
+ *
+ * O modo consultor só existe de verdade aqui. No banco, um parecer é uma linha
+ * que ninguém abre; o que o torna útil é aparecer encostado no card, com o nome
+ * de quem assinou, o que ele faria e o que ele teme — e dois botões que
+ * transformam a leitura em decisão sem obrigar a pessoa a traduzir a opinião
+ * em clique.
+ *
+ * Aceitar executa a recomendação pelo mesmo caminho dos botões de baixo.
+ * Recusar pede (sem exigir) o motivo: é a única forma de descobrir depois se o
+ * gestor erra sempre no mesmo ponto. Exigir o motivo faria a pessoa fechar o
+ * card em vez de recusar, e o parecer ficaria em aberto para sempre.
+ *
+ * Quando ainda não há parecer, o botão pede um na hora: o cron só escreve
+ * depois do prazo estourar, e quem está olhando o card agora não deveria ter
+ * de esperar o atraso para ouvir uma segunda opinião.
+ */
+function ParecerDoGestor({
+  parecer,
+  postId,
+  gestorNome,
+  temAcao,
+}: {
+  parecer: CardWorkflow["parecer"];
+  postId: string;
+  gestorNome: string | null;
+  /** false nas colunas em que o card não tem mais ação possível (já publicado) */
+  temAcao: boolean;
+}) {
+  const [pendente, startTransition] = useTransition();
+  const [recusando, setRecusando] = useState(false);
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+
+  if (!parecer) {
+    if (!temAcao || !gestorNome) return null;
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md border border-dashed border-line px-2.5 py-2">
+        <p className="min-w-0 flex-1 text-[11px] text-faint">{gestorNome} ainda não analisou este card</p>
+        <button
+          type="button"
+          disabled={pendente}
+          onClick={() => {
+            setErro(null);
+            startTransition(async () => {
+              const r = await pedirParecerAction(postId);
+              if (!r.ok) setErro(r.error ?? "não deu para pedir o parecer");
+            });
+          }}
+          className={`${btn} shrink-0 border border-line text-dim hover:border-line2 hover:text-ink`}
+        >
+          {pendente ? "analisando…" : "Pedir parecer"}
+        </button>
+        {erro && (
+          <p role="alert" className="w-full text-[11px] text-bad">
+            {erro}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const devolucao = parecer.acao === "devolver";
+  const semAcao = parecer.acao === "esperar";
+
+  return (
+    <div
+      className={`mt-2 rounded-md border px-2.5 py-2 ${
+        devolucao ? "border-warn/40 bg-warn/5" : "border-info/40 bg-info/5"
+      }`}
+    >
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">
+          Parecer de {parecer.autor}
+        </p>
+        <span className="text-[10px] text-faint">{fmtDate(parecer.quando)}</span>
+        {parecer.confianca !== null && (
+          <span
+            title="O quanto ele mesmo confia nesta leitura"
+            className="ml-auto shrink-0 text-[10px] tabular-nums text-faint"
+          >
+            confiança {parecer.confianca}%
+          </span>
+        )}
+      </div>
+
+      <p className={`mt-1 text-[11px] font-semibold ${devolucao ? "text-warn" : "text-info"}`}>
+        Recomenda: {VERBO_PARECER[parecer.acao] ?? parecer.acao}
+      </p>
+      <p className="mt-1 text-[11px] leading-relaxed text-dim">{parecer.texto}</p>
+      {parecer.risco && (
+        <p className="mt-1 text-[11px] leading-relaxed text-faint">
+          <span className="font-medium">Risco:</span> {parecer.risco}
+        </p>
+      )}
+
+      {!recusando && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {semAcao ? (
+            // "esperar" não tem o que aceitar: não existe clique que corresponda
+            // a "ainda não sei". Dizer isso é melhor que um botão que erraria.
+            <p className="col-span-2 text-[11px] text-faint">
+              Ele não recomenda nenhuma ação: decida pelos botões abaixo.
+            </p>
+          ) : (
+            <button
+              type="button"
+              disabled={pendente}
+              onClick={() => {
+                setErro(null);
+                startTransition(async () => {
+                  const r = await aceitarParecerAction(parecer.id);
+                  if (!r.ok) setErro(r.error ?? "não deu para aceitar");
+                });
+              }}
+              title={
+                devolucao
+                  ? "Devolve o card para quem fez, com este parecer como orientação."
+                  : "Executa agora o que ele recomendou, igual ao botão de baixo."
+              }
+              className={`${btn} ${devolucao ? "bg-warn text-canvas" : "bg-ink text-canvas"}`}
+            >
+              Aceitar
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={() => setRecusando(true)}
+            className={`${btn} border border-line text-dim hover:text-ink ${semAcao ? "col-span-2" : ""}`}
+          >
+            {semAcao ? "Dispensar o parecer" : "Recusar"}
+          </button>
+        </div>
+      )}
+
+      {recusando && (
+        <div className="mt-2 space-y-2">
+          <textarea
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            rows={2}
+            placeholder="Opcional: por que ele errou aqui? (é assim que se ajusta o gestor)"
+            aria-label="Por que você está recusando este parecer"
+            className="w-full rounded-md border border-line bg-panel px-2 py-1.5 text-xs text-ink placeholder:text-faint focus:outline-none focus:ring-2 focus:ring-line2"
+          />
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={pendente}
+              onClick={() => setRecusando(false)}
+              className={`${btn} border border-line text-dim`}
+            >
+              Voltar
+            </button>
+            <button
+              type="button"
+              disabled={pendente}
+              onClick={() => {
+                setErro(null);
+                startTransition(async () => {
+                  const r = await recusarParecerAction(parecer.id, motivo);
+                  if (!r.ok) setErro(r.error ?? "não deu para recusar");
+                  else setRecusando(false);
+                });
+              }}
+              className={`${btn} border border-line text-dim hover:border-bad/50 hover:text-bad`}
+            >
+              Recusar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {erro && (
+        <p role="alert" className="mt-1.5 text-[11px] text-bad">
+          {erro}
+        </p>
+      )}
+    </div>
   );
 }
 

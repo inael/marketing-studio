@@ -8,6 +8,7 @@ import { setSettings } from "@/server/settings";
 import { auditar } from "@/server/permissoes";
 import { ETAPAS } from "@/server/etapas";
 import { parseHorarios } from "@/server/ciclo";
+import { MODOS_GESTOR } from "@/server/gestor-modo";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -47,8 +48,14 @@ export async function saveConfig(formData: FormData) {
   // Valores fora do razoável são descartados aqui, não gravados torto: o quadro
   // inteiro é desenhado em cima desses números.
   patch.ciclo_ativo = formData.get("ciclo_ativo") === "on" ? "on" : "off";
-  // o gestor por IA decidindo sozinho quando o tempo do card vence
-  patch.auto_aprovar_no_prazo = formData.get("auto_aprovar_no_prazo") === "on" ? "on" : "off";
+  // O posto do gestor por IA. A chave booleana antiga continua sendo escrita em
+  // par: ela é lida como fallback por quem vem de antes dos três postos, e duas
+  // verdades sobre a mesma coisa divergindo quebraria o quadro.
+  const modo = str(formData, "gestor_modo");
+  if ((MODOS_GESTOR as readonly string[]).includes(modo)) {
+    patch.gestor_modo = modo;
+    patch.auto_aprovar_no_prazo = modo === "auto" ? "on" : "off";
+  }
   const horarios = parseHorarios(str(formData, "ciclo_horarios"));
   if (horarios.length) patch.ciclo_horarios = horarios.join(",");
   const ppc = Number(str(formData, "ciclo_posts_por_ciclo"));

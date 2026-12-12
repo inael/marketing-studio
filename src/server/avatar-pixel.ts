@@ -22,21 +22,27 @@ export function avatarPixel(semente: string): string {
 }
 
 /**
- * O retrato do gestor por IA, nos dois humores.
+ * O retrato do gestor nos dois humores.
  *
- * Mesmo rosto, boca diferente: ligado ele sorri, desligado fica emburrado. A
- * cara é a mesma de propósito — trocar o retrato inteiro pareceria outra
- * pessoa, e o que muda aqui não é quem é, é se está trabalhando.
+ * Mesmo rosto, boca diferente: trabalhando ele sorri, desligado fica
+ * emburrado. A cara é a mesma de propósito — trocar o retrato inteiro
+ * pareceria outra pessoa, e o que muda aqui não é quem é, é se está
+ * trabalhando.
  *
- * As duas versões são geradas juntas e entregues à tela de uma vez, porque a
- * chave troca o humor na hora do clique: buscar a segunda imagem do servidor
- * deixaria o rosto piscar justo no momento em que ele deveria reagir.
+ * A semente é o NOME da pessoa, não a palavra "gestor": o gestor é alguém do
+ * time (uma persona no banco, com nome e traços), e o rosto dele tem de ser o
+ * mesmo que aparece no organograma e no escritório. Quando essa pessoa tem
+ * foto de verdade, nada disto é usado.
+ *
+ * As duas versões vão juntas para a tela, porque a chave troca o humor no
+ * clique: buscar a segunda imagem do servidor faria o rosto piscar justo no
+ * momento em que ele deveria reagir.
  */
-export function retratoDoGestor(): { feliz: string; triste: string } {
+export function retratoDoGestor(semente = "gestor-ia"): { feliz: string; triste: string } {
   const render = (mouth: "happy01" | "sad01") =>
     `data:image/svg+xml;base64,${Buffer.from(
       createAvatar(pixelArt, {
-        seed: "gestor-ia",
+        seed: semente || "gestor-ia",
         size: 96,
         backgroundColor: ["transparent"],
         mouth: [mouth],

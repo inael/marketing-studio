@@ -2,46 +2,73 @@
 
 import { useState, useTransition } from "react";
 import Image from "next/image";
-import { definirGestorIA } from "@/app/(app)/workflow/actions";
+import Link from "next/link";
+import { definirModoGestor } from "@/app/(app)/workflow/actions";
+import { MODOS_GESTOR, ROTULO_MODO, type ModoGestor } from "@/server/gestor-modo";
+
+export type RetratoDoGestor = {
+  nome: string;
+  titulo: string;
+  /** o rosto trabalhando: a foto de verdade, ou o bonequinho sorrindo */
+  trabalhando: string;
+  /** o rosto parado: a mesma foto em cinza, ou o bonequinho emburrado */
+  parado: string;
+  /** false quando a foto é gerada do nome, e não um retrato de verdade */
+  temFoto: boolean;
+  /** para abrir a ficha dele e trocar foto, traços e modelo */
+  id: string | null;
+};
 
 /**
- * A chave do gestor por IA, com cara.
+ * O posto do gestor, com a cara de quem assume o posto.
  *
- * Por que um retrato e não só um switch: a pergunta que o quadro precisa
- * responder de longe é "tem alguém trabalhando aqui?". Um checkbox cinza entre
- * outros controles não responde isso; um rosto apagado responde antes de
- * qualquer leitura. Ligado ele sorri e ganha cor, desligado fica cinza e
- * emburrado — a mesma informação que o texto dá, mas pela periferia do olho.
+ * Por que um retrato e não só um controle: a pergunta que o quadro precisa
+ * responder de longe é "tem alguém cuidando disto?". Três botões cinzas não
+ * respondem; um rosto apagado responde antes de qualquer leitura.
  *
- * O estado muda na tela antes da resposta do servidor. Chave que demora a
- * reagir é chave que a pessoa clica duas vezes; se der erro, o rosto volta
+ * E por que o nome: o gestor é uma pessoa do time, cadastrada com traços e
+ * modelo próprios. "Marina recomenda devolver" é uma frase que se julga; "o
+ * sistema recomenda" é uma frase que se obedece ou se ignora. A diferença
+ * entre as duas é o que decide se alguém vai ler o parecer.
+ *
+ * Três postos e não dois: entre decidir tudo sozinho e não fazer nada existe
+ * analisar e recomendar, que é a posição em que se descobre se dá para
+ * confiar nele no automático.
+ *
+ * O posto muda na tela antes da resposta do servidor. Controle que demora a
+ * reagir é controle que a pessoa clica duas vezes; se der erro, o rosto volta
  * ao que era e o motivo aparece escrito.
  */
 export function GestorChave({
-  ligado,
-  retratoFeliz,
-  retratoTriste,
+  modo,
+  retrato,
   aguardando,
+  pareceres,
 }: {
-  ligado: boolean;
-  retratoFeliz: string;
-  retratoTriste: string;
-  /** quantos cards estão parados esperando alguém decidir */
+  modo: ModoGestor;
+  /** null quando não há nenhuma persona com papel de gestor ativa */
+  retrato: RetratoDoGestor | null;
+  /** quantos cards estão parados além do prazo */
   aguardando: number;
+  /** quantos pareceres estão em aberto, esperando alguém julgar */
+  pareceres: number;
 }) {
-  const [on, setOn] = useState(ligado);
+  const [atual, setAtual] = useState<ModoGestor>(modo);
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, startTransition] = useTransition();
 
-  function alternar() {
-    const alvo = !on;
-    setOn(alvo);
+  const trabalhando = atual !== "off";
+
+  function trocar(alvo: ModoGestor) {
+    if (alvo === atual) return;
+    const antes = atual;
+    setAtual(alvo);
     setErro(null);
     startTransition(async () => {
-      const r = await definirGestorIA(alvo);
+      const r = await definirModoGestor(alvo);
       if (!r.ok) {
-        setOn(!alvo);
-        setErro(r.error ?? "não deu para mudar a chave");
+        setAtual(antes);
+        setErro(r.error ?? "não deu para mudar o posto do gestor");
       }
     });
   }
@@ -49,58 +76,107 @@ export function GestorChave({
   return (
     <div
       className={`flex items-center gap-3 rounded-xl border px-3 py-2 transition-colors ${
-        on ? "border-ok/40 bg-ok/5" : "border-line bg-panel"
+        atual === "auto"
+          ? "border-ok/40 bg-ok/5"
+          : atual === "consultor"
+            ? "border-info/40 bg-info/5"
+            : "border-line bg-panel"
       }`}
     >
-      <Image
-        src={on ? retratoFeliz : retratoTriste}
-        alt=""
-        aria-hidden
-        width={40}
-        height={40}
-        unoptimized
-        className={`h-10 w-10 shrink-0 rounded-lg bg-panel2 transition-all duration-300 ${
-          on ? "grayscale-0 opacity-100" : "grayscale opacity-60"
-        }`}
-      />
+      {retrato ? (
+        <Image
+          src={trabalhando ? retrato.trabalhando : retrato.parado}
+          alt=""
+          aria-hidden
+          width={40}
+          height={40}
+          unoptimized
+          className={`h-10 w-10 shrink-0 rounded-lg bg-panel2 object-cover transition-all duration-300 ${
+            trabalhando ? "grayscale-0 opacity-100" : "grayscale opacity-60"
+          }`}
+        />
+      ) : (
+        <span
+          aria-hidden
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-dashed border-line2 text-[10px] text-faint"
+        >
+          ?
+        </span>
+      )}
 
       <div className="min-w-0">
-        <p className="text-xs font-semibold text-ink">Gestor por IA</p>
+        {retrato ? (
+          <p className="truncate text-xs font-semibold text-ink">
+            {retrato.id ? (
+              <Link href={`/time/${retrato.id}`} className="hover:underline" title="Abrir a ficha do gestor">
+                {retrato.nome}
+              </Link>
+            ) : (
+              retrato.nome
+            )}
+            <span className="ml-1 font-normal text-faint">{retrato.titulo}</span>
+          </p>
+        ) : (
+          <p className="text-xs font-semibold text-warn">
+            <Link href="/time" className="hover:underline">
+              nenhum gestor no time
+            </Link>
+          </p>
+        )}
         <p className="text-[11px] leading-snug text-faint">
-          {on ? (
-            <>decide sozinho quando o tempo do card vence</>
-          ) : aguardando > 0 ? (
+          {!retrato ? (
+            <>cadastre alguém com papel de gestor para ligar isto</>
+          ) : atual === "consultor" && pareceres > 0 ? (
+            <span className="text-info">
+              {pareceres} {pareceres === 1 ? "parecer esperando você" : "pareceres esperando você"}
+            </span>
+          ) : atual === "off" && aguardando > 0 ? (
             <>
-              desligado ·{" "}
               <span className="text-warn">
                 {aguardando} {aguardando === 1 ? "card parado" : "cards parados"}
-              </span>
+              </span>{" "}
+              · {ROTULO_MODO.off.frase}
             </>
           ) : (
-            <>desligado: cada card espera uma pessoa</>
+            ROTULO_MODO[atual].frase
           )}
         </p>
       </div>
 
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label="Gestor por IA decide sozinho quando o tempo do card vence"
-        onClick={alternar}
-        disabled={pendente}
-        className={`relative ml-1 h-6 w-11 shrink-0 rounded-full border transition-colors disabled:opacity-60 ${
-          on ? "border-ok/50 bg-ok/80" : "border-line2 bg-panel2"
-        }`}
+      {/* Três postos lado a lado em vez de um interruptor: a posição do meio não
+          é "meio ligado", é um trabalho diferente, e um switch de dois estados
+          não tem como dizer isso. */}
+      <div
+        role="radiogroup"
+        aria-label="Posto do gestor por IA"
+        className="ml-1 flex shrink-0 overflow-hidden rounded-lg border border-line"
       >
-        <span
-          aria-hidden
-          className={`absolute top-0.5 h-4.5 w-4.5 rounded-full bg-canvas shadow transition-[left] duration-200 ${
-            on ? "left-[22px]" : "left-0.5"
-          }`}
-          style={{ height: 18, width: 18 }}
-        />
-      </button>
+        {MODOS_GESTOR.map((m) => {
+          const ativo = atual === m;
+          return (
+            <button
+              key={m}
+              type="button"
+              role="radio"
+              aria-checked={ativo}
+              disabled={pendente || (!retrato && m !== "off")}
+              onClick={() => trocar(m)}
+              title={ROTULO_MODO[m].frase}
+              className={`border-r border-line px-2.5 py-1.5 text-[11px] font-medium transition-colors last:border-r-0 disabled:opacity-40 ${
+                ativo
+                  ? m === "auto"
+                    ? "bg-ok/80 text-canvas"
+                    : m === "consultor"
+                      ? "bg-info/80 text-canvas"
+                      : "bg-panel2 text-ink"
+                  : "bg-panel text-dim hover:bg-panel2 hover:text-ink"
+              }`}
+            >
+              {ROTULO_MODO[m].curto}
+            </button>
+          );
+        })}
+      </div>
 
       {erro && (
         <p role="alert" className="text-[11px] text-bad">

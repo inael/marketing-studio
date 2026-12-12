@@ -4,8 +4,11 @@ import { DEPARTAMENTOS, type Departamento } from "@/server/workflow";
 export type PessoaSala = {
   id: string;
   nome: string;
+  /** o cargo escrito, quando houver: "Gestora editorial" em vez de "gestor" */
   papel: string;
   foto: string | null;
+  /** true quando é retrato de verdade, e não o bonequinho gerado do nome */
+  temFoto: boolean;
   ocupada: number;
 };
 
@@ -72,16 +75,31 @@ export function Escritorio({ salas }: { salas: Sala[] }) {
                 {/* área da turma com altura fixa: a bancada fica na mesma linha em todas as salas */}
                 <div className="relative z-10 flex min-h-[9.5rem] flex-wrap content-end items-end justify-center gap-x-1 gap-y-2 pb-3">
                   {s.pessoas.length === 0 ? (
-                    <span className="pb-6 text-[11px] text-faint">sala vazia</span>
+                    // "sala vazia" dizia que ninguém trabalha ali, quando o que
+                    // havia era ninguém lotado ali. A frase agora aponta para a
+                    // configuração, que é onde isso se resolve.
+                    <span className="pb-6 text-center text-[11px] text-faint">
+                      ninguém lotado aqui
+                      <br />
+                      <span className="text-[10px]">defina a lotação abaixo</span>
+                    </span>
                   ) : (
                     s.pessoas.map((p) => (
                       <span key={p.id} className="flex w-14 flex-col items-center" title={`${p.nome} · ${p.papel}${p.ocupada ? ` · ${p.ocupada} na mão` : " · livre"}`}>
                         <span className="relative">
+                          {/* Foto de verdade é recortada em círculo e não leva
+                              pixelado: o filtro existe para o bonequinho de 24px
+                              não ficar borrado ao crescer, e aplicado num
+                              retrato ele faz a pessoa parecer um sprite. */}
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={p.foto ?? ""}
                             alt=""
-                            className="h-12 w-12 [image-rendering:pixelated]"
+                            className={
+                              p.temFoto
+                                ? "h-12 w-12 rounded-full border border-line2 object-cover"
+                                : "h-12 w-12 [image-rendering:pixelated]"
+                            }
                             style={{ filter: "drop-shadow(0 2px 0 rgba(0,0,0,0.35))" }}
                           />
                           {p.ocupada > 0 && (

@@ -3,6 +3,7 @@ import { ETAPAS, type Etapa } from "./etapas";
 import { getCiclo, getSettings } from "./settings";
 import { moverEtapa, esperaHumano } from "./workflow";
 import { prazoDoCard } from "./ciclo";
+import { modoDoGestor } from "./gestor-modo";
 
 export type Avaliado = { post: string; etapa: Etapa; acao: "aprovado" | "avancado" | "erro"; detalhe?: string };
 
@@ -30,8 +31,12 @@ export async function avaliarCardsVencidos(
   agora = new Date()
 ): Promise<{ ok: boolean; skipped?: string; avaliados: Avaliado[] }> {
   const settings = await getSettings();
-  if (settings.auto_aprovar_no_prazo !== "on") {
-    return { ok: true, skipped: "auto_aprovar_no_prazo desligada", avaliados: [] };
+  // Só o modo automático age. No modo consultor o gestor escreve o parecer e
+  // deixa o card parado (ver `opinarSobreCardsVencidos`): se ele também
+  // mexesse, o parecer chegaria depois do fato e não haveria o que julgar.
+  const modo = modoDoGestor(settings);
+  if (modo !== "auto") {
+    return { ok: true, skipped: `gestor no modo ${modo}`, avaliados: [] };
   }
   const ciclo = await getCiclo(settings);
   if (!ciclo.ativo) return { ok: true, skipped: "ciclo desligado", avaliados: [] };

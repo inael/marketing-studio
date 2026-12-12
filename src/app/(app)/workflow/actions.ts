@@ -5,6 +5,8 @@ import { moverEtapa, type AcaoEtapa, type ResultadoEtapa } from "@/server/workfl
 import { cancelarCicloAvulso, ciclosAvulsosRecentes, criarCicloAvulso } from "@/server/ciclos-db";
 import { getCiclo, setSettings } from "@/server/settings";
 import { auditar, usuarioAtual } from "@/server/permissoes";
+import { aceitarParecer, escreverParecer, recusarParecer } from "@/server/gestor";
+import { MODOS_GESTOR, type ModoGestor } from "@/server/gestor-modo";
 
 // Botões do quadro: avançar, aprovar ou devolver (com motivo) a etapa do post.
 export async function moverEtapaAction(id: string, acao: AcaoEtapa, motivo?: string): Promise<ResultadoEtapa> {
@@ -54,25 +56,77 @@ export async function iniciarCicloAgora(
 }
 
 /**
- * Liga e desliga o gestor por IA sem sair do quadro.
+ * Em que posto o gestor por IA vai trabalhar, escolhido sem sair do quadro.
  *
  * A chave já existia, mas enterrada em /config, e o efeito dela aparece aqui:
  * é neste quadro que se vê um card parado esperando decisão. Quem percebe o
  * engarrafamento é quem deveria poder soltá-lo, no mesmo lugar e no mesmo
  * segundo, em vez de atravessar duas telas para achar uma caixinha.
  *
- * Revalida /config junto porque a mesma verdade é desenhada lá: duas telas
- * mostrando valores diferentes da mesma chave é como a confiança no painel
- * morre.
+ * `auto_aprovar_no_prazo` continua sendo gravada em par com o modo: é a chave
+ * que /config desenha e que o avaliador leu por meses. Duas verdades sobre a
+ * mesma coisa divergindo é como a confiança no painel morre, então aqui elas
+ * são escritas juntas, numa transação só de fato.
  */
-export async function definirGestorIA(ligado: boolean): Promise<{ ok: boolean; error?: string }> {
+export async function definirModoGestor(
+  modo: ModoGestor
+): Promise<{ ok: boolean; error?: string }> {
   const usuario = await usuarioAtual();
   if (!usuario) return { ok: false, error: "faça login de novo" };
-  await setSettings({ auto_aprovar_no_prazo: ligado ? "on" : "off" });
-  await auditar("gestor.chave", ligado ? "ligado" : "desligado");
+  if (!(MODOS_GESTOR as readonly string[]).includes(modo)) {
+    return { ok: false, error: "modo desconhecido" };
+  }
+  await setSettings({ gestor_modo: modo, auto_aprovar_no_prazo: modo === "auto" ? "on" : "off" });
+  await auditar("gestor.modo", modo);
   revalidatePath("/workflow");
   revalidatePath("/config");
   return { ok: true };
+}
+
+/**
+ * Aceitar o parecer do consultor: a recomendação dele vira a ação.
+ *
+ * Fica registrado quem aceitou, e não o gestor: a decisão é da pessoa que
+ * clicou, mesmo tendo sido sugerida pela máquina. É isso que diferencia o
+ * modo consultor do automático no histórico do card.
+ */
+export async function aceitarParecerAction(id: string): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  const r = await aceitarParecer(id, usuario);
+  if (r.ok) revalidatePath("/workflow");
+  return r;
+}
+
+/** recusar guarda o porquê, quando houver: é como se descobre onde ele erra */
+export async function recusarParecerAction(
+  id: string,
+  motivo?: string
+): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  const r = await recusarParecer(id, usuario, motivo ?? null);
+  if (r.ok) revalidatePath("/workflow");
+  return r;
+}
+
+/**
+ * Pedir o parecer agora, de um card só.
+ *
+ * O cron escreve pareceres dos cards cujo tempo já acabou, a cada 15 minutos.
+ * Mas quem está olhando um card AGORA e quer uma segunda opinião não deveria
+ * ter de esperar o prazo estourar para ouvi-la.
+ */
+export async function pedirParecerAction(postId: string): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  const r = await escreverParecer(postId);
+  if (r.ok) {
+    await auditar("gestor.parecer", postId);
+    revalidatePath("/workflow");
+    return { ok: true };
+  }
+  return { ok: false, error: r.error };
 }
 
 /** encerra o ciclo avulso em andamento, voltando a valer o relógio agendado */

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getPersona, type Persona } from "@/server/personas";
 import { savePersona } from "../actions";
 import { PersonaFoto } from "@/components/persona-foto";
+import { listInfluencers } from "@/server/influencers";
 import { PageHeader, btnPrimary, btnGhost, inputCls, labelCls } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,13 @@ export default async function EditPersonaPage({
   const p = await getPersona(id);
   if (!p) notFound();
 
+  // Os avatares de influencer que já existem, para dar um rosto de verdade a
+  // quem está no quadro. Só os que têm foto: um influencer sem foto não é um
+  // rosto, e um quadrado vazio na fileira não ajudaria a escolher.
+  const rostos = (await listInfluencers())
+    .filter((i) => i.foto_url)
+    .map((i) => ({ id: i.id, nome: i.arroba ? `${i.nome} (${i.arroba})` : i.nome, foto: i.foto_url! }));
+
   const action = savePersona.bind(null, p.id);
 
   return (
@@ -42,17 +50,31 @@ export default async function EditPersonaPage({
 
       <div className="mb-6 w-full">
         <label className={labelCls}>Foto do {p.papel === "gestor" ? "gestor" : "analista"}</label>
-        <PersonaFoto id={p.id} foto={p.foto_url} nome={p.nome} />
+        <PersonaFoto id={p.id} foto={p.foto_url} nome={p.nome} rostos={rostos} />
       </div>
 
       {/* P26 opção 1: formulário à esquerda; exemplos e instruções numa coluna de 340 px ao lado */}
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <form action={action} className="space-y-5">
-        <div>
-          <label className={labelCls} htmlFor="nome">
-            Nome
-          </label>
-          <input id="nome" name="nome" defaultValue={p.nome} className={inputCls} required />
+        <div className="grid gap-5 sm:grid-cols-2">
+          <div>
+            <label className={labelCls} htmlFor="nome">
+              Nome
+            </label>
+            <input id="nome" name="nome" defaultValue={p.nome} className={inputCls} required />
+          </div>
+          <div>
+            <label className={labelCls} htmlFor="titulo">
+              Cargo <span className="text-faint">(é o que aparece no quadro e no escritório)</span>
+            </label>
+            <input
+              id="titulo"
+              name="titulo"
+              defaultValue={p.titulo ?? ""}
+              placeholder={p.papel === "gestor" ? "Gestora editorial" : "Redatora, Analista de pauta…"}
+              className={inputCls}
+            />
+          </div>
         </div>
 
         <div>

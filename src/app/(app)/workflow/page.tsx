@@ -30,8 +30,10 @@ import { horaLocal, marcosDaJanela, prazoDoCard } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
 import { resolverCiclo } from "@/server/ciclo";
 import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
-import { GestorChave } from "@/components/gestor-chave";
+import { GestorChave, type RetratoDoGestor } from "@/components/gestor-chave";
 import { retratoDoGestor } from "@/server/avatar-pixel";
+import { gestorDaCasa, pareceresDosCards } from "@/server/gestor";
+import { modoDoGestor } from "@/server/gestor-modo";
 
 export const dynamic = "force-dynamic";
 
@@ -187,19 +189,40 @@ export default async function WorkflowPage({
   const trilhaSel = trilhaValida(trilhaParam);
   const depSel = depValido(depParam);
   const agora = new Date();
-  const [posts, marcas, ciclo, avulsos, settings] = await Promise.all([
+  const [posts, marcas, ciclo, avulsos, settings, gestor] = await Promise.all([
     listPosts(),
     listAllBrands(),
     getCiclo(),
     ciclosAvulsosRecentes(agora),
     getSettings(),
+    gestorDaCasa(),
   ]);
-  // Decide sozinho quando o tempo DO CARD acaba (varredura a cada 15 min no
-  // cron), e não mais num horário fixo do dia.
-  const autoAprovar = settings.auto_aprovar_no_prazo === "on";
-  // os dois humores do gestor vão juntos para a tela: a chave troca o rosto no
-  // clique, e ir buscar a segunda imagem faria o retrato piscar
-  const retrato = retratoDoGestor();
+  // Em que posto ele está: desligado, consultor (analisa e recomenda) ou
+  // automático (decide sozinho quando o tempo DO CARD acaba, na varredura de
+  // 15 min do cron).
+  const modo = modoDoGestor(settings);
+  /**
+   * O rosto do gestor, nos dois humores.
+   *
+   * Com foto de verdade, é a mesma imagem nos dois: o que muda é o cinza, que
+   * o CSS aplica. Sem foto, o bonequinho gerado do NOME dele (não da palavra
+   * "gestor"), sorrindo ou emburrado — e os dois vão juntos para a tela,
+   * porque o controle troca o humor no clique e buscar a segunda imagem faria
+   * o retrato piscar.
+   */
+  const retrato: RetratoDoGestor | null = gestor
+    ? (() => {
+        const gerado = retratoDoGestor(gestor.nome);
+        return {
+          nome: gestor.nome,
+          titulo: gestor.titulo,
+          trabalhando: gestor.fotoGerada ? gerado.feliz : gestor.foto,
+          parado: gestor.fotoGerada ? gerado.triste : gestor.foto,
+          temFoto: !gestor.fotoGerada,
+          id: gestor.id,
+        };
+      })()
+    : null;
   // o relógio que vale agora: avulso em andamento ganha do horário agendado
   const resolucao = resolverCiclo(ciclo, avulsos, agora);
   const janela = resolucao?.janela ?? null;
@@ -231,7 +254,13 @@ export default async function WorkflowPage({
   // Duas consultas para o quadro inteiro, não uma por card: o estado real do
   // agente e por onde cada card já passou.
   const ids = ordenados.map((p) => p.id);
-  const [jobs, historicos] = await Promise.all([jobsDosCards(ids), historicoDosCards(ids)]);
+  const [jobs, historicos, pareceres] = await Promise.all([
+    jobsDosCards(ids),
+    historicoDosCards(ids),
+    // os pareceres em aberto do quadro inteiro, numa consulta: um por card
+    // seria uma ida ao banco por cartão desenhado
+    pareceresDosCards(ids),
+  ]);
 
   for (const p of ordenados as (Post & {
     etapa?: string;
@@ -280,7 +309,24 @@ export default async function WorkflowPage({
       legenda: p.legenda ?? "",
       imagemPrompt: p.imagem_prompt ?? null,
       analista: p.analista ?? null,
-      autoAprovar,
+      modoGestor: modo,
+      gestorNome: gestor?.nome ?? null,
+      // só o parecer da etapa ATUAL: um parecer escrito sobre a Redação não
+      // diz nada sobre um card que já está no Design, e aceitá-lo faria o
+      // gestor agir sobre material que ele não leu
+      parecer: (() => {
+        const pa = pareceres.get(p.id);
+        if (!pa || pa.etapa !== etapa) return null;
+        return {
+          id: pa.id,
+          acao: pa.acao,
+          texto: pa.parecer,
+          risco: pa.risco,
+          confianca: pa.confianca,
+          autor: pa.autor,
+          quando: pa.created_at,
+        };
+      })(),
       justificativa: p.justificativa ?? null,
       fonte: p.fonte_label || p.fonte_url ? { label: p.fonte_label, url: p.fonte_url } : null,
       aprovacao: p.aprovado_por && p.aprovado_em
@@ -302,6 +348,9 @@ export default async function WorkflowPage({
   }
 
   const atrasados = [...porColuna.values()].flat().filter((c) => c.prazo?.estado === "estourado").length;
+  // quantos pareceres estão de pé esperando alguém julgar: é o número que faz
+  // o modo consultor render, porque parecer que ninguém lê é trabalho jogado
+  const pareceresAbertos = [...porColuna.values()].flat().filter((c) => c.parecer).length;
   const aguardandoGerente = [...porColuna.values()].flat().filter((c) => c.esperaHumano).length;
 
   const btnGhostW =
@@ -332,10 +381,10 @@ export default async function WorkflowPage({
           {/* A chave do gestor fica aqui, e não só em /config: o engarrafamento
               se vê neste quadro, e quem vê deve poder soltá-lo onde está. */}
           <GestorChave
-            ligado={autoAprovar}
-            retratoFeliz={retrato.feliz}
-            retratoTriste={retrato.triste}
+            modo={modo}
+            retrato={retrato}
             aguardando={atrasados}
+            pareceres={pareceresAbertos}
           />
           <Link href="/posts" className={btnGhostW}>
             <svg {...ICONE_BTN}><path d="M4 6h16M4 12h16M4 18h16" /></svg>

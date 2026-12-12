@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getSettings } from "@/server/settings";
 import { cicloDeSettings, horaLocal, janelasDoDia, marcosDaJanela } from "@/server/ciclo";
 import { ETAPAS, ROTULO_ETAPA } from "@/server/etapas";
+import { modoDoGestor } from "@/server/gestor-modo";
 import { ConfigTabs } from "@/components/config-tabs";
 import { ConfigAbas } from "@/components/config-abas";
 import { listPosts } from "@/server/posts";
@@ -63,6 +64,9 @@ export default async function ConfigPage({
     listPosts(),
   ]);
   const provider = s.ai_provider || "usetokia";
+  // o posto do gestor, lido com o mesmo compatibilizador do quadro: workspace
+  // que vinha da chave booleana antiga não pode acordar com ela desligada
+  const modoGestor = modoDoGestor(s);
 
   const ciclo = cicloDeSettings(s);
   // mostra os horários resultantes usando o primeiro turno como exemplo
@@ -498,22 +502,52 @@ export default async function ConfigPage({
               A coluna da direita é só uma referência de como ficaria no turno das {ciclo.horarios[0] ?? "08:00"}.
             </p>
 
-            <label className="mt-3 flex items-start gap-2 rounded-md border border-line bg-panel2/60 p-3 text-xs text-dim">
-              <input
-                type="checkbox"
-                name="auto_aprovar_no_prazo"
-                defaultChecked={s.auto_aprovar_no_prazo === "on"}
-                className="mt-0.5 accent-ink"
-              />
-              <span>
-                <span className="font-medium text-ink">Gestor por IA assume quando o tempo do card acaba</span>
-                <br />
-                A varredura roda a cada 15 minutos, então a decisão sai em até 15 min depois do
-                prazo. Ele só aprova e avança, nunca reprova: devolver exige uma orientação escrita,
-                e um motivo inventado pela máquina não ajudaria ninguém a corrigir. Desligado, o card
-                fica parado e aparece atrasado no quadro.
-              </span>
-            </label>
+            {/* Três postos, não um interruptor: a posição do meio não é "meio
+                ligado", é outro trabalho. A varredura é a mesma, o que muda é
+                se ela age ou se ela escreve. */}
+            <fieldset className="mt-3 rounded-md border border-line bg-panel2/60 p-3">
+              <legend className="px-1 text-xs font-medium text-ink">
+                O que o gestor por IA faz quando o tempo do card acaba
+              </legend>
+              <p className="mt-1 text-[11px] text-faint">
+                A varredura roda a cada 15 minutos, então nada sai antes disso. O posto também pode
+                ser trocado direto no quadro, ao lado do retrato dele.
+              </p>
+              <div className="mt-2 space-y-2">
+                {[
+                  {
+                    v: "off",
+                    t: "Desligado",
+                    d: "ninguém decide por você: o card fica parado e aparece atrasado no quadro.",
+                  },
+                  {
+                    v: "consultor",
+                    t: "Consultor",
+                    d: "ele analisa o card, escreve o que faria e por que, e espera você aceitar ou recusar. O parecer aparece dentro do card. Cada parecer é uma chamada de IA, no máximo 8 por varredura.",
+                  },
+                  {
+                    v: "auto",
+                    t: "Automático",
+                    d: "ele decide sozinho. Só aprova e avança, nunca reprova: devolver exige uma orientação escrita, e um motivo inventado pela máquina não ajudaria ninguém a corrigir.",
+                  },
+                ].map((o) => (
+                  <label key={o.v} className="flex items-start gap-2 text-xs text-dim">
+                    <input
+                      type="radio"
+                      name="gestor_modo"
+                      value={o.v}
+                      defaultChecked={modoGestor === o.v}
+                      className="mt-0.5 accent-ink"
+                    />
+                    <span>
+                      <span className="font-medium text-ink">{o.t}</span>
+                      <br />
+                      {o.d}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <ul className="mt-3 space-y-2">
               {ETAPAS.map((e) => (
                 <li key={e} className="flex items-center gap-3">

@@ -1,12 +1,20 @@
 import Link from "next/link";
-import { listPersonas, type Persona } from "@/server/personas";
+import { listPersonas, lotacao, type Persona } from "@/server/personas";
 import { listPosts, type Post } from "@/server/posts";
 import { listAllBrands } from "@/server/brands";
 import { getMarcaAtivaSlug } from "@/server/marca-ativa";
 import { PageHeader } from "@/components/ui";
 import { Escritorio, type Sala } from "@/components/escritorio";
 import { avatarPixel } from "@/server/avatar-pixel";
-import { colunaDe, DEPARTAMENTOS, DEPARTAMENTO_DA_COLUNA, type Departamento, type Etapa } from "@/server/workflow";
+import {
+  colunaDe,
+  COR_DEPARTAMENTO,
+  DEPARTAMENTOS,
+  DEPARTAMENTO_DA_COLUNA,
+  type Departamento,
+  type Etapa,
+} from "@/server/workflow";
+import { LotacaoTime } from "@/components/lotacao-time";
 import { getCiclo } from "@/server/settings";
 import { prazoNaJanela, resolverCiclo } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
@@ -49,9 +57,16 @@ function Node({ p, marcas, carga, postsMes }: { p: Persona; marcas: string[]; ca
           {p.nome}
           {!p.ativo && <span className="ml-1 text-[10px] text-faint">(inativo)</span>}
         </div>
+        {/* O cargo escrito manda; o papel técnico vira só a bolinha de cor, que
+            é o que diz quem pode aprovar. "Gestora editorial" é como se chama
+            uma pessoa; "gestor" é como se chama uma permissão. */}
         <div className="mt-0.5 flex items-center justify-center gap-1 text-[11px] text-dim">
-          <span className="h-1.5 w-1.5 rounded-full" style={{ background: PAPEL[p.papel]?.dot }} />
-          {PAPEL[p.papel]?.label ?? p.papel}
+          <span
+            className="h-1.5 w-1.5 rounded-full"
+            style={{ background: PAPEL[p.papel]?.dot }}
+            title={PAPEL[p.papel]?.label ?? p.papel}
+          />
+          {p.titulo?.trim() || PAPEL[p.papel]?.label || p.papel}
         </div>
         {p.modelo && (
           <div className="mt-1.5 inline-block rounded border border-line px-1.5 py-0.5 font-mono text-[10px] text-faint">
@@ -104,6 +119,9 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
   const visiveis = (p: Persona) => !marcaSel || (marcasDe.get(p.nome) ?? []).includes(marcaSel.nome);
   const gestores = personas.filter((p) => p.papel === "gestor" && visiveis(p));
   const analistas = personas.filter((p) => p.papel === "analista" && visiveis(p));
+  // quantas pessoas o recorte de marca tirou da vista: é o que explica um
+  // organograma sem gestor quando o gestor existe
+  const foraDaMarca = personas.filter((p) => p.ativo && !visiveis(p)).length;
   // quem não tem papel de gestor nem de analista não entra no organograma: avisar uma vez
   const semPapel = personas.filter((p) => p.papel !== "gestor" && p.papel !== "analista" && visiveis(p));
   // posts produzidos no mes por persona
@@ -133,25 +151,54 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
     }
   }
 
-  // Quem senta em qual sala: o gestor supervisiona e aprova; os analistas
-  // produzem (pauta e criação). Publicação é automática, não tem cadeira.
-  const salaDaPessoa = (p: Persona): Departamento[] =>
-    p.papel === "gestor" ? ["supervisao"] : ["pauta", "criacao"];
+  /**
+   * Quem senta em qual sala: o que está configurado, não o que se deduz.
+   *
+   * Antes isto era uma regra no código — gestor ia para Supervisão, analista ia
+   * para Pauta e Criação — e daí vinham os dois defeitos que se viam na tela:
+   * Publicação ficava "sala vazia" para sempre, e a mesma pessoa aparecia em
+   * Pauta e em Criação porque ninguém podia dizer o contrário.
+   *
+   * A lotação é do TIME, não da marca: um redator não deixa de ser redator
+   * porque a marca selecionada no cabeçalho ainda não tem post dele. O filtro
+   * de marca vale para as demandas em cima da bancada, que é o que muda de
+   * marca para marca. Era esse cruzamento que esvaziava a Supervisão: a gestora
+   * existe, só não tinha post daquela marca atribuído a ela.
+   */
+  const lotados = await lotacao();
+
+  // a grade da lotação: o time ativo inteiro, sem recorte de marca, porque é
+  // isso que ela declara
+  const paraLotacao = personas
+    .filter((p) => p.ativo)
+    .map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      titulo: p.titulo?.trim() ?? "",
+      papel: p.papel === "gestor" ? "Gestor" : "Analista",
+      foto: p.foto_url ?? avatarPixel(p.nome),
+      temFoto: Boolean(p.foto_url),
+      departamentos: p.departamentos ?? [],
+    }));
+  const colunasDep = DEPARTAMENTOS.map((d) => ({
+    key: d.key as string,
+    label: d.label,
+    cor: COR_DEPARTAMENTO[d.key],
+  }));
 
   const salas: Sala[] = DEPARTAMENTOS.map((d) => ({
     dep: d.key,
     demandas: demandasDoDep.get(d.key) ?? 0,
     atrasadas: atrasadasDoDep.get(d.key) ?? 0,
-    pessoas: [...gestores, ...analistas]
-      .filter((p) => p.ativo && salaDaPessoa(p).includes(d.key))
-      .map((p) => ({
-        id: p.id,
-        nome: p.nome,
-        papel: p.papel,
-        // sem foto, o bonequinho pixel gerado do nome: a sala precisa de gente
-        foto: p.foto_url ?? avatarPixel(p.nome),
-        ocupada: cargaDe.get(p.nome) ?? 0,
-      })),
+    pessoas: (lotados.get(d.key) ?? []).map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      papel: p.titulo?.trim() || (p.papel === "gestor" ? "Gestor" : "Analista"),
+      // sem foto, o bonequinho pixel gerado do nome: a sala precisa de gente
+      foto: p.foto_url ?? avatarPixel(p.nome),
+      temFoto: Boolean(p.foto_url),
+      ocupada: cargaDe.get(p.nome) ?? 0,
+    })),
   }));
 
   return (
@@ -184,6 +231,34 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
 
       <Escritorio salas={salas} />
 
+      {/* A lotação fica logo abaixo do escritório, porque é a resposta à
+          pergunta que o escritório acabou de levantar: por que esta sala está
+          vazia, ou por que esta pessoa aparece em duas. */}
+      <section className="mb-10">
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-3">
+          <h2 className="text-sm font-semibold text-ink">Quem trabalha em cada sala</h2>
+          <span className="text-xs text-faint">
+            marque e já está salvo. Vale para o time inteiro, não muda com a marca selecionada
+          </span>
+        </div>
+        <LotacaoTime pessoas={paraLotacao} departamentos={colunasDep} />
+      </section>
+
+
+      {/* Quem o recorte de marca escondeu. Sem este aviso, o organograma
+          mostrava dois analistas e nenhum gestor, e parecia que faltava
+          cadastrar gente — quando só faltava a pessoa ter post daquela marca. */}
+      {marcaSel && foraDaMarca > 0 && (
+        <p className="mb-8 flex flex-wrap items-baseline gap-x-2 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-dim">
+          <span>
+            {foraDaMarca} {foraDaMarca === 1 ? "pessoa do time ainda não tem post" : "pessoas do time ainda não têm post"}{" "}
+            de {marcaSel.nome}, então {foraDaMarca === 1 ? "ficou" : "ficaram"} fora deste organograma.
+          </span>
+          <Link href="/time?marca=" className="text-info hover:underline">
+            ver o time inteiro
+          </Link>
+        </p>
+      )}
 
       {semPapel.length > 0 && (
         <p className="mb-8 rounded-xl border border-warn/30 bg-warn/10 px-4 py-3 text-sm text-warn">
