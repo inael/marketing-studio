@@ -4,6 +4,7 @@ import { getPost } from "./posts";
 import { auditar, usuarioAtual } from "./permissoes";
 import { transicionar } from "./post-estado";
 import { enfileirar } from "./fila";
+import { formatoDoTipo, type Formato } from "./formatos";
 
 // Workflow da operação com agentes e supervisão humana (docs/fluxo-workflow.md).
 // A etapa vale só enquanto o post é rascunho (status draft). O status de publicação segue o de sempre.
@@ -25,6 +26,10 @@ export function quemFaz(etapa: Etapa, trilha: Trilha): string {
       return "Tendências (2)";
     case "redacao":
       return trilha === "pago" ? "Redator de anúncios (7)" : "Estrategista editorial (4)";
+    case "roteiro":
+      return "Roteirista";
+    case "storyboard":
+      return "Diretor de cena";
     case "revisao_copy":
     case "revisao_arte":
       return "Revisor de marca (3)";
@@ -46,14 +51,27 @@ const EQUIPE = ["gestor", "analista"];
 
 type Regra = { para: Etapa; papeis: string[]; exigeMotivo: boolean };
 
-// Regra única: o que cada ação faz em cada etapa, e quais papéis podem fazer.
-function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha): Regra | null {
+/**
+ * Regra única: o que cada ação faz em cada etapa, e quais papéis podem fazer.
+ *
+ * O formato entra aqui porque os dois caminhos divergem no meio: da Adaptação,
+ * um card de feed segue para a Redação e um de stories segue para o Roteiro. A
+ * alternativa seria duplicar a tabela inteira, e duas tabelas de transição
+ * divergem na primeira regra nova que alguém esquecer de copiar.
+ */
+function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha, formato: Formato = "feed"): Regra | null {
   const supervisorCopy = trilha === "pago" ? "supervisor_midia" : "supervisor_conteudo";
+  const stories = formato === "stories";
+  // para onde a aprovação do meio devolve, e de onde o Design recebe: num reel
+  // o trabalho a refazer é o roteiro, não a legenda
+  const antesDaAprovacao: Etapa = stories ? "storyboard" : "redacao";
   switch (etapa) {
     case "entrada":
       return acao === "avancar" ? { para: "adaptacao", papeis: EQUIPE, exigeMotivo: false } : null;
     case "adaptacao":
-      if (acao === "avancar") return { para: "redacao", papeis: EQUIPE, exigeMotivo: false };
+      if (acao === "avancar") {
+        return { para: stories ? "roteiro" : "redacao", papeis: EQUIPE, exigeMotivo: false };
+      }
       // reprovar existe em toda etapa que tem uma anterior: quem recebe o card
       // mal adaptado precisa poder mandar de volta com a orientação, em vez de
       // tocar adiante um trabalho que já nasceu torto
@@ -67,13 +85,26 @@ function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha): Regra | null {
       if (acao === "avancar") return { para: "aprovacao_copy", papeis: EQUIPE, exigeMotivo: false };
       if (acao === "devolver") return { para: "redacao", papeis: EQUIPE, exigeMotivo: true };
       return null;
+    // O roteiro quebra a ideia em cenas; o storyboard desenha cada uma. Separar
+    // as duas é o que permite reprovar o storyboard sem jogar fora o roteiro:
+    // às vezes o texto está certo e só o enquadramento está errado.
+    case "roteiro":
+      if (acao === "avancar") return { para: "storyboard", papeis: EQUIPE, exigeMotivo: false };
+      if (acao === "devolver") return { para: "adaptacao", papeis: EQUIPE, exigeMotivo: true };
+      return null;
+    case "storyboard":
+      if (acao === "avancar") return { para: "aprovacao_copy", papeis: EQUIPE, exigeMotivo: false };
+      if (acao === "devolver") return { para: "roteiro", papeis: EQUIPE, exigeMotivo: true };
+      return null;
     case "aprovacao_copy":
       if (acao === "aprovar") return { para: "design", papeis: ["gestor", supervisorCopy], exigeMotivo: false };
-      if (acao === "devolver") return { para: "redacao", papeis: ["gestor", supervisorCopy], exigeMotivo: true };
+      if (acao === "devolver") {
+        return { para: antesDaAprovacao, papeis: ["gestor", supervisorCopy], exigeMotivo: true };
+      }
       return null;
     case "design":
       if (acao === "avancar") return { para: "revisao_arte", papeis: EQUIPE, exigeMotivo: false };
-      if (acao === "devolver") return { para: "redacao", papeis: EQUIPE, exigeMotivo: true };
+      if (acao === "devolver") return { para: antesDaAprovacao, papeis: EQUIPE, exigeMotivo: true };
       return null;
     case "revisao_arte":
       if (acao === "avancar") return { para: "aprovacao_arte", papeis: EQUIPE, exigeMotivo: false };
@@ -89,9 +120,18 @@ function regra(etapa: Etapa, acao: AcaoEtapa, trilha: Trilha): Regra | null {
 }
 
 /** ações que aparecem como botão numa etapa (igual nas duas trilhas) */
-export function acoesDaEtapa(etapa: Etapa): AcaoEtapa[] {
+export function acoesDaEtapa(etapa: Etapa, formato: Formato = "feed"): AcaoEtapa[] {
   const acoes: AcaoEtapa[] = ["avancar", "aprovar", "devolver"];
-  return acoes.filter((a) => regra(etapa, a, "organico") !== null);
+  return acoes.filter((a) => regra(etapa, a, "organico", formato) !== null);
+}
+
+/** para onde cada ação leva, já na língua do formato: o rótulo do botão */
+export function destinoDaEtapa(
+  etapa: Etapa,
+  acao: AcaoEtapa,
+  formato: Formato = "feed"
+): Etapa | null {
+  return regra(etapa, acao, "organico", formato)?.para ?? null;
 }
 
 function ehEtapa(v: unknown): v is Etapa {
@@ -125,7 +165,10 @@ export async function moverEtapa(
   const trilha = linha?.trilha;
   if (!ehEtapa(de) || !ehTrilha(trilha)) return { ok: false, error: "etapa ou trilha inválida" };
 
-  const r = regra(de, acao, trilha);
+  // o tipo do post diz o formato, e o formato diz o caminho: da Adaptação, um
+  // carrossel vai para a Redação e um reel vai para o Roteiro
+  const formato = formatoDoTipo(p.tipo);
+  const r = regra(de, acao, trilha, formato);
   if (!r) return { ok: false, error: "essa ação não existe nesta etapa" };
 
   const textoMotivo = (motivo ?? "").trim();
@@ -214,6 +257,8 @@ export type ColunaWorkflow =
   | "entrada"
   | "adaptacao"
   | "redacao"
+  | "roteiro"
+  | "storyboard"
   | "revisao"
   | "aprovacao"
   | "design"
@@ -232,6 +277,10 @@ export function colunaDe(status: string, etapa: string | null | undefined): Colu
       return "adaptacao";
     case "redacao":
       return "redacao";
+    case "roteiro":
+      return "roteiro";
+    case "storyboard":
+      return "storyboard";
     case "revisao_copy":
     case "revisao_arte":
       return "revisao";
@@ -283,6 +332,10 @@ export const DEPARTAMENTO_DA_COLUNA: Record<ColunaWorkflow, Departamento> = {
   entrada: "pauta",
   adaptacao: "pauta",
   redacao: "criacao",
+  // roteiro e storyboard são trabalho de criação: quem quebra a ideia em cenas
+  // e desenha cada uma é a mesma turma que escreve e desenha o estático
+  roteiro: "criacao",
+  storyboard: "criacao",
   design: "criacao",
   revisao: "supervisao",
   aprovacao: "supervisao",

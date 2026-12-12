@@ -4,11 +4,21 @@
 // banco e sessão de login no topo, então qualquer arquivo que só precise saber
 // o NOME das etapas arrastava o app inteiro junto — e os testes não rodavam.
 
+/**
+ * Todas as etapas que existem, de todos os caminhos.
+ *
+ * Esta lista é o vocabulário: serve para validar o que vem do banco e para a
+ * config de minutos por etapa. O CAMINHO de cada formato vive em
+ * `formatos.ts` — Feed não passa por Roteiro, e Stories não passa por
+ * Redação. Uma lista só com a ordem de um dos dois faria o outro mentir.
+ */
 export const ETAPAS = [
   "entrada",
   "adaptacao",
   "redacao",
   "revisao_copy",
+  "roteiro",
+  "storyboard",
   "aprovacao_copy",
   "design",
   "revisao_arte",
@@ -27,6 +37,8 @@ export const ROTULO_ETAPA: Record<Etapa, string> = {
   adaptacao: "Adaptação",
   redacao: "Redação",
   revisao_copy: "Revisão de marca (copy)",
+  roteiro: "Roteiro",
+  storyboard: "Storyboard",
   aprovacao_copy: "Aprovação da copy",
   design: "Design",
   revisao_arte: "Revisão de marca (arte)",
@@ -45,12 +57,16 @@ export const ROTULO_ETAPA: Record<Etapa, string> = {
  */
 export const AGENTE_DA_ETAPA: Partial<Record<Etapa, string>> = {
   redacao: "Estrategista editorial",
+  roteiro: "Roteirista",
+  storyboard: "Diretor de cena",
   design: "Designer",
 };
 
 /** o que o agente daquela etapa vai fazer, em uma linha, para a tela */
 export const TAREFA_DA_ETAPA: Partial<Record<Etapa, string>> = {
   redacao: "escrevendo a legenda",
+  roteiro: "quebrando a ideia em cenas",
+  storyboard: "desenhando as cenas em imagem",
   design: "gerando a arte",
 };
 

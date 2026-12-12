@@ -15,6 +15,7 @@ import {
   type Etapa,
 } from "@/server/workflow";
 import { LotacaoTime } from "@/components/lotacao-time";
+import { formatoDoTipo } from "@/server/formatos";
 import { getCiclo } from "@/server/settings";
 import { prazoNaJanela, resolverCiclo } from "@/server/ciclo";
 import { ciclosAvulsosRecentes } from "@/server/ciclos-db";
@@ -146,7 +147,9 @@ export default async function TimePage({ searchParams }: { searchParams: Promise
     const dep = DEPARTAMENTO_DA_COLUNA[colunaDe(p.status, p.etapa)];
     demandasDoDep.set(dep, (demandasDoDep.get(dep) ?? 0) + 1);
     if (p.status === "draft" && janela) {
-      const prazo = prazoNaJanela((p.etapa ?? "entrada") as Etapa, ciclo, janela, agora);
+      // o caminho do card vem do tipo: um reel e um carrossel repartem a mesma
+      // janela entre etapas diferentes
+      const prazo = prazoNaJanela((p.etapa ?? "entrada") as Etapa, ciclo, janela, agora, formatoDoTipo(p.tipo));
       if (prazo?.estado === "estourado") atrasadasDoDep.set(dep, (atrasadasDoDep.get(dep) ?? 0) + 1);
     }
   }

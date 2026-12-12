@@ -9,7 +9,14 @@ const VAZIO: DadosDoCard = {
   temArte: false,
   aprovadoPor: null,
   agendadoPara: null,
+  cenas: null,
 };
+
+/** card de stories: as cenas existem, e é por elas que ele é cobrado */
+const COM_CENAS = (p: Partial<NonNullable<DadosDoCard["cenas"]>>): DadosDoCard => ({
+  ...VAZIO,
+  cenas: { total: 0, comNarracao: 0, comFrame: 0, comVideo: 0, aceitas: 0, ...p },
+});
 
 describe("checarEtapa", () => {
   it("entrada sem assunto nem fonte não tem nada feito", () => {
@@ -67,6 +74,34 @@ describe("checarEtapa", () => {
   });
 });
 
+// O caminho de stories: o Design da mesma etapa cobra coisas diferentes, e é
+// isso que impede um reel de passar com uma imagem só e nenhum vídeo.
+describe("checarEtapa no caminho de stories", () => {
+  it("roteiro exige pelo menos duas cenas, todas com narração", () => {
+    expect(checarEtapa("roteiro", COM_CENAS({ total: 1, comNarracao: 1 }), "stories").pct).toBe(50);
+    expect(checarEtapa("roteiro", COM_CENAS({ total: 3, comNarracao: 3 }), "stories").pct).toBe(100);
+    expect(checarEtapa("roteiro", COM_CENAS({ total: 3, comNarracao: 2 }), "stories").pct).toBe(50);
+  });
+
+  it("storyboard exige quadro em toda cena e todos conferidos", () => {
+    expect(checarEtapa("storyboard", COM_CENAS({ total: 3, comFrame: 3, aceitas: 0 }), "stories").pct).toBe(50);
+    expect(checarEtapa("storyboard", COM_CENAS({ total: 3, comFrame: 3, aceitas: 3 }), "stories").pct).toBe(100);
+  });
+
+  it("no feed o Design cobra a arte; nos stories cobra o vídeo de cada cena", () => {
+    expect(checarEtapa("design", { ...VAZIO, temArte: true }).itens[0].chave).toBe("arte");
+    const s = checarEtapa("design", COM_CENAS({ total: 2, comVideo: 1 }), "stories");
+    expect(s.itens[0].chave).toBe("videos");
+    expect(s.pct).toBe(0);
+    expect(checarEtapa("design", COM_CENAS({ total: 2, comVideo: 2 }), "stories").pct).toBe(100);
+  });
+
+  it("o rótulo da etapa muda de língua no caminho de stories", () => {
+    expect(checarEtapa("design", VAZIO).label).toBe("Design");
+    expect(checarEtapa("design", COM_CENAS({}), "stories").label).toBe("Geração das cenas");
+  });
+});
+
 describe("etapasAnteriores", () => {
   it("a primeira etapa não tem nada para trás", () => {
     expect(etapasAnteriores("entrada")).toEqual([]);
@@ -78,5 +113,23 @@ describe("etapasAnteriores", () => {
 
   it("a última etapa tem todas as outras atrás dela", () => {
     expect(etapasAnteriores("pronta")).toHaveLength(8);
+  });
+
+  // A regra que evita alarme falso: um carrossel nunca passou por Roteiro, e um
+  // reel nunca passou por Redação. Com a lista geral, a linha do tempo de um
+  // mostrava as etapas do outro como "seguiu sem cumprir".
+  it("cada formato só olha para trás no caminho dele", () => {
+    expect(etapasAnteriores("aprovacao_copy", "feed")).toEqual([
+      "entrada",
+      "adaptacao",
+      "redacao",
+      "revisao_copy",
+    ]);
+    expect(etapasAnteriores("aprovacao_copy", "stories")).toEqual([
+      "entrada",
+      "adaptacao",
+      "roteiro",
+      "storyboard",
+    ]);
   });
 });

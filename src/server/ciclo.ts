@@ -1,4 +1,5 @@
 import { ETAPAS, type Etapa } from "./etapas";
+import { etapaDoFormato, ETAPAS_DO_FORMATO, type Formato } from "./formatos";
 
 /**
  * Ciclo diário de publicação.
@@ -34,6 +35,10 @@ export const MINUTOS_PADRAO: Record<Etapa, number> = {
   adaptacao: 5,
   redacao: 10,
   revisao_copy: 3,
+  // o caminho de stories: roteiro é escrita, storyboard é geração de imagem
+  // (uma por cena), e por isso leva mais tempo que uma arte só
+  roteiro: 10,
+  storyboard: 15,
   aprovacao_copy: 7,
   design: 12,
   revisao_arte: 3,
@@ -213,14 +218,35 @@ export function resolverCiclo(cfg: CicloConfig, manuais: CicloManual[], agora = 
  * As fatias são reescaladas para caber na duração: assim dá para mudar o ciclo
  * de 60 para 90 minutos sem reconfigurar as nove etapas uma a uma.
  */
-export function marcosDaJanela(cfg: CicloConfig, janela: Janela): Record<Etapa, Date> {
-  const soma = ETAPAS.reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
+/**
+ * Reparte a janela entre as etapas DO CAMINHO daquele formato.
+ *
+ * O formato importa aqui, e não é detalhe: Feed e Stories têm etapas
+ * diferentes no meio. Repartindo a hora entre todas as etapas que existem, um
+ * card de feed perderia tempo para Roteiro e Storyboard, que ele nunca visita
+ * — a Entrada caiu de 5 para 3 minutos no dia em que as duas etapas novas
+ * foram cadastradas, sem que nada no fluxo do feed tivesse mudado.
+ *
+ * Cada caminho é reescalado para caber na mesma janela. Os dois fecham no
+ * horário do ciclo; o que muda é como os minutos se dividem lá dentro.
+ */
+export function marcosDaJanela(
+  cfg: CicloConfig,
+  janela: Janela,
+  formato: Formato = "feed"
+): Record<Etapa, Date> {
+  const caminho = ETAPAS_DO_FORMATO[formato];
+  const soma = caminho.reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
   const total = janela.fim.getTime() - janela.inicio.getTime();
   const escala = soma > 0 ? total / (soma * 60_000) : 1;
 
-  const limite = {} as Record<Etapa, Date>;
+  // Etapa fora deste caminho fecha junto com o ciclo. Ela não tem fatia
+  // própria porque o card deste formato não passa por ela; devolver o
+  // fechamento, em vez de deixar o campo vazio, evita espalhar verificação de
+  // undefined por toda tela que só quer saber "a que horas isto fecha".
+  const limite = Object.fromEntries(ETAPAS.map((e) => [e, janela.fim])) as Record<Etapa, Date>;
   let acc = 0;
-  for (const e of ETAPAS) {
+  for (const e of caminho) {
     acc += (cfg.minutosPorEtapa[e] ?? 0) * 60_000 * escala;
     limite[e] = new Date(janela.inicio.getTime() + acc);
   }
@@ -249,14 +275,16 @@ export function prazoNaJanela(
   etapa: Etapa,
   cfg: CicloConfig,
   janela: Janela,
-  agora = new Date()
+  agora = new Date(),
+  formato: Formato = "feed"
 ): PrazoCiclo | null {
   if (!cfg.ativo) return null;
-  const limite = marcosDaJanela(cfg, janela);
-  const fim = limite[etapa];
-  if (!fim) return null;
+  // etapa fora do caminho deste formato não tem prazo neste ciclo: um card de
+  // feed não está atrasado no Storyboard, ele simplesmente não passa por lá
+  if (!etapaDoFormato(etapa, formato)) return null;
+  const fim = marcosDaJanela(cfg, janela, formato)[etapa];
 
-  const soma = ETAPAS.reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
+  const soma = ETAPAS_DO_FORMATO[formato].reduce((n, e) => n + (cfg.minutosPorEtapa[e] ?? 0), 0);
   const total = janela.fim.getTime() - janela.inicio.getTime();
   const escala = soma > 0 ? total / (soma * 60_000) : 1;
   const fatiaMs = (cfg.minutosPorEtapa[etapa] ?? 0) * 60_000 * escala;

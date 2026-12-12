@@ -7,6 +7,8 @@ import { getCiclo, setSettings } from "@/server/settings";
 import { auditar, usuarioAtual } from "@/server/permissoes";
 import { aceitarParecer, escreverParecer, recusarParecer } from "@/server/gestor";
 import { MODOS_GESTOR, type ModoGestor } from "@/server/gestor-modo";
+import { escreverRoteiro, gerarQuadroDaCena } from "@/server/roteiro";
+import { atualizarCena } from "@/server/cenas";
 
 // Botões do quadro: avançar, aprovar ou devolver (com motivo) a etapa do post.
 export async function moverEtapaAction(id: string, acao: AcaoEtapa, motivo?: string): Promise<ResultadoEtapa> {
@@ -127,6 +129,59 @@ export async function pedirParecerAction(postId: string): Promise<{ ok: boolean;
     return { ok: true };
   }
   return { ok: false, error: r.error };
+}
+
+/**
+ * Escreve (ou reescreve) o roteiro deste card.
+ *
+ * Reescrever apaga os quadros já gerados, e é o comportamento certo: eles
+ * ilustravam outro texto. A tela avisa antes.
+ */
+export async function escreverRoteiroAction(
+  postId: string,
+  segundos?: number
+): Promise<{ ok: boolean; error?: string; cenas?: number }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  const r = await escreverRoteiro(postId, segundos ? { segundos } : {});
+  if (!r.ok) return { ok: false, error: r.error };
+  await auditar("roteiro.escrever", `${postId}: ${r.cenas} cenas`);
+  revalidatePath("/workflow/stories");
+  return { ok: true, cenas: r.cenas };
+}
+
+/** gera o quadro de uma cena: a prova visual antes de gastar vídeo */
+export async function gerarQuadroAction(cenaId: string): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  const r = await gerarQuadroDaCena(cenaId);
+  if (!r.ok) return { ok: false, error: r.error };
+  revalidatePath("/workflow/stories");
+  return { ok: true };
+}
+
+/** marca (ou desmarca) um quadro como conferido */
+export async function conferirCenaAction(
+  cenaId: string,
+  aceita: boolean
+): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  await atualizarCena(cenaId, { aceita });
+  revalidatePath("/workflow/stories");
+  return { ok: true };
+}
+
+/** edita o texto de uma cena à mão: o roteiro do modelo é rascunho, não lei */
+export async function editarCenaAction(
+  cenaId: string,
+  patch: { titulo?: string; cena?: string; narracao?: string; movimento?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  const usuario = await usuarioAtual();
+  if (!usuario) return { ok: false, error: "faça login de novo" };
+  await atualizarCena(cenaId, patch);
+  revalidatePath("/workflow/stories");
+  return { ok: true };
 }
 
 /** encerra o ciclo avulso em andamento, voltando a valer o relógio agendado */

@@ -10,8 +10,19 @@ import { btnPrimary } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-export default async function CriarPage({ searchParams }: { searchParams: Promise<{ assunto?: string }> }) {
-  const { assunto } = await searchParams;
+const TIPOS_VALIDOS = ["image", "carousel", "reel", "story"] as const;
+type TipoPost = (typeof TIPOS_VALIDOS)[number];
+
+export default async function CriarPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ assunto?: string; tipo?: string }>;
+}) {
+  const { assunto, tipo } = await searchParams;
+  // ?tipo=story vem do menu: quem clicou em "Criar story ou reel" já escolheu
+  const tipoInicial = (TIPOS_VALIDOS as readonly string[]).includes(tipo ?? "")
+    ? (tipo as TipoPost)
+    : undefined;
   const brandsRaw = await listBrands();
   // a tabela pode nao existir num banco sem a migration 0016: a tela segue sem personagens
   const influencers = await listInfluencers().catch(() => []);
@@ -106,6 +117,7 @@ export default async function CriarPage({ searchParams }: { searchParams: Promis
       ) : (
         <CreateForm
           assuntoInicial={assunto}
+          tipoInicial={tipoInicial}
           brands={brandsView}
           agenda={agenda}
           janelas={janelas}

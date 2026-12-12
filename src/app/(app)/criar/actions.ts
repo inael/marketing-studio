@@ -11,7 +11,10 @@ import { revalidatePath } from "next/cache";
 
 export type CreateInput = {
   brand_id: string;
-  tipo: "image" | "carousel" | "reel";
+  // story entrou junto com o quadro de stories: o tipo é o que decide o caminho
+  // do card (ver `formatoDoTipo`), e sem ele não havia como criar uma peça
+  // vertical de 24 h por aqui, só reel
+  tipo: "image" | "carousel" | "reel" | "story";
   formato: string;
   legenda: string;
   hashtags: string[];

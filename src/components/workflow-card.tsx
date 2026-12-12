@@ -4,6 +4,9 @@ import { useEffect, useState, useTransition } from "react";
 import { Regressivo } from "@/components/relogio-ciclo";
 import {
   aceitarParecerAction,
+  conferirCenaAction,
+  escreverRoteiroAction,
+  gerarQuadroAction,
   moverEtapaAction,
   pedirParecerAction,
   recusarParecerAction,
@@ -14,6 +17,7 @@ import type { EstadoPrazo, PrazoCiclo } from "@/server/ciclo";
 import type { EtapaCheck } from "@/server/checklist";
 import { AGENTE_DA_ETAPA, type Etapa } from "@/server/etapas";
 import type { ModoGestor } from "@/server/gestor-modo";
+import type { Formato } from "@/server/formatos";
 
 export type CardWorkflow = {
   id: string;
@@ -22,6 +26,29 @@ export type CardWorkflow = {
   data: string;
   etapa: Etapa;
   trilha: string;
+  /** feed (imagem, carrossel) ou stories (reel, story) */
+  formato: Formato;
+  tipo: string;
+  /**
+   * As cenas deste card, quando ele é de stories.
+   *
+   * É o que faz o card de vídeo ser um card especial: o storyboard mora nele,
+   * em vez de numa tela avulsa que não sabia a que post pertencia. Vazio em
+   * card de feed.
+   */
+  cenas: {
+    id: string;
+    ordem: number;
+    titulo: string;
+    cena: string;
+    narracao: string;
+    movimento: string;
+    frame: string | null;
+    video: string | null;
+    segundos: number | null;
+    aceita: boolean;
+  }[];
+  resumoCenas: { total: number; comFrame: number; comVideo: number; aceitas: number; segundos: number } | null;
   /**
    * De qual pilar de conteúdo nasceu esta pauta.
    *
@@ -191,31 +218,66 @@ function Prazo({ prazo, esperaHumano, hora }: { prazo: PrazoCiclo; esperaHumano:
  * o destino e o departamento, e o verbo deixa claro que é avanço de trabalho,
  * não decisão de aprovação (essa tem botão próprio, Aprovar / Devolver).
  */
-/** para onde o card volta ao ser reprovado, por etapa */
-const DESTINO_DEVOLVER: Record<string, string> = {
-  adaptacao: "Entrada",
-  redacao: "Adaptação",
-  revisao_copy: "Redação",
-  aprovacao_copy: "Redação",
-  design: "Redação",
-  revisao_arte: "Design",
-  aprovacao_arte: "Design",
+/**
+ * Para onde cada botão leva, na língua do formato.
+ *
+ * Dois mapas e não um: num reel, devolver da aprovação do meio manda o card de
+ * volta ao Storyboard, não à Redação — e "Enviar para Redação" num card de
+ * vídeo seria uma instrução falsa. Os rótulos são o que a pessoa lê antes de
+ * clicar, então eles têm de dizer o destino real.
+ */
+const DESTINO_DEVOLVER: Record<Formato, Record<string, string>> = {
+  feed: {
+    adaptacao: "Entrada",
+    redacao: "Adaptação",
+    revisao_copy: "Redação",
+    aprovacao_copy: "Redação",
+    design: "Redação",
+    revisao_arte: "Design",
+    aprovacao_arte: "Design",
+  },
+  stories: {
+    adaptacao: "Entrada",
+    roteiro: "Adaptação",
+    storyboard: "Roteiro",
+    aprovacao_copy: "Storyboard",
+    design: "Storyboard",
+    revisao_arte: "Geração das cenas",
+    aprovacao_arte: "Geração das cenas",
+  },
 };
 
-const DESTINO_AVANCAR: Record<string, { etapa: string; dep: string }> = {
-  entrada: { etapa: "Adaptação", dep: "Pauta" },
-  adaptacao: { etapa: "Redação", dep: "Criação" },
-  redacao: { etapa: "Revisão de marca", dep: "Supervisão" },
-  revisao_copy: { etapa: "Aprovação", dep: "Supervisão" },
-  design: { etapa: "Revisão da arte", dep: "Supervisão" },
-  revisao_arte: { etapa: "Aprovação", dep: "Supervisão" },
+const DESTINO_AVANCAR: Record<Formato, Record<string, { etapa: string; dep: string }>> = {
+  feed: {
+    entrada: { etapa: "Adaptação", dep: "Pauta" },
+    adaptacao: { etapa: "Redação", dep: "Criação" },
+    redacao: { etapa: "Revisão de marca", dep: "Supervisão" },
+    revisao_copy: { etapa: "Aprovação", dep: "Supervisão" },
+    design: { etapa: "Revisão da arte", dep: "Supervisão" },
+    revisao_arte: { etapa: "Aprovação", dep: "Supervisão" },
+  },
+  stories: {
+    entrada: { etapa: "Adaptação", dep: "Pauta" },
+    adaptacao: { etapa: "Roteiro", dep: "Criação" },
+    roteiro: { etapa: "Storyboard", dep: "Criação" },
+    storyboard: { etapa: "Aprovação do roteiro", dep: "Supervisão" },
+    design: { etapa: "Revisão do vídeo", dep: "Supervisão" },
+    revisao_arte: { etapa: "Aprovação do vídeo", dep: "Supervisão" },
+  },
 };
 
-const ESTADO_CURTO: Record<string, string> = {
-  revisao_copy: "Copy em revisão de marca",
-  aprovacao_copy: "Copy aguardando supervisor",
-  revisao_arte: "Arte em revisão de marca",
-  aprovacao_arte: "Arte aguardando supervisor",
+const ESTADO_CURTO: Record<Formato, Record<string, string>> = {
+  feed: {
+    revisao_copy: "Copy em revisão de marca",
+    aprovacao_copy: "Copy aguardando supervisor",
+    revisao_arte: "Arte em revisão de marca",
+    aprovacao_arte: "Arte aguardando supervisor",
+  },
+  stories: {
+    aprovacao_copy: "Roteiro aguardando supervisor",
+    revisao_arte: "Vídeo em revisão",
+    aprovacao_arte: "Vídeo aguardando supervisor",
+  },
 };
 
 const btn =
@@ -240,6 +302,12 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
     });
   }
 
+  // os rótulos de destino na língua do formato: num reel, devolver da
+  // aprovação manda o card ao Storyboard, não à Redação
+  const avancarPara = DESTINO_AVANCAR[card.formato][card.etapa];
+  const devolverPara = DESTINO_DEVOLVER[card.formato][card.etapa];
+  const estadoCurto = ESTADO_CURTO[card.formato][card.etapa];
+
   const temAvancar = card.acoes.includes("avancar");
   const temAprovar = card.acoes.includes("aprovar");
   const temDevolver = card.acoes.includes("devolver");
@@ -259,6 +327,19 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
           pergunta "isso está andando ou travou?" é a primeira que alguém faz
           ao olhar o quadro, e não deve exigir um clique para ser respondida. */}
       <Andamento job={card.job} check={card.checklist} etapa={card.etapa} />
+
+      {/* O card de stories é especial: o storyboard mora nele, no alto, porque
+          num card de vídeo o roteiro É o conteúdo. Fica antes do parecer e dos
+          botões: não se decide sobre um reel sem ver as cenas. */}
+      {card.formato === "stories" && (
+        <Storyboard
+          postId={card.id}
+          cenas={card.cenas}
+          resumo={card.resumoCenas}
+          etapa={card.etapa}
+          tipo={card.tipo}
+        />
+      )}
 
       {/* O parecer vem antes dos botões de ação, e não no detalhe escondido:
           é uma opinião que existe para ser lida ANTES de decidir. Enterrada
@@ -355,8 +436,8 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
             {card.pilar.produto && <span className="text-info/70">· {card.pilar.produto}</span>}
           </span>
         )}
-        {ESTADO_CURTO[card.etapa] && (
-          <span className="rounded-md bg-warn/15 px-2 py-1 text-[11px] text-warn">{ESTADO_CURTO[card.etapa]}</span>
+        {estadoCurto && (
+          <span className="rounded-md bg-warn/15 px-2 py-1 text-[11px] text-warn">{estadoCurto}</span>
         )}
         {card.prazo && <Prazo prazo={card.prazo} esperaHumano={card.esperaHumano} hora={card.prazoHora} />}
       </div>
@@ -459,8 +540,8 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
               disabled={pendente}
               onClick={() => executar("avancar")}
               title={
-                DESTINO_AVANCAR[card.etapa]
-                  ? `Marca esta etapa como feita e manda o card para ${DESTINO_AVANCAR[card.etapa].etapa}, no departamento ${DESTINO_AVANCAR[card.etapa].dep}.`
+                avancarPara
+                  ? `Marca esta etapa como feita e manda o card para ${avancarPara.etapa}, no departamento ${avancarPara.dep}.`
                   : "Avança o card para a próxima etapa"
               }
               className={`${btn} w-full gap-1.5 border border-line text-dim hover:border-line2 hover:text-ink`}
@@ -470,9 +551,9 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
               <span className="truncate">
-                {DESTINO_AVANCAR[card.etapa]?.etapa ?? "próxima etapa"}
-                {DESTINO_AVANCAR[card.etapa] && (
-                  <span className="text-faint"> ({DESTINO_AVANCAR[card.etapa].dep})</span>
+                {avancarPara?.etapa ?? "próxima etapa"}
+                {avancarPara && (
+                  <span className="text-faint"> ({avancarPara.dep})</span>
                 )}
               </span>
             </button>
@@ -512,7 +593,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
                   type="button"
                   disabled={pendente}
                   onClick={() => setDevolvendo(true)}
-                  title={`Volta o card para ${card.etapa.startsWith("aprovacao_copy") || card.etapa === "revisao_copy" ? "Redação" : "Design"}, com o motivo, para quem fez corrigir.`}
+                  title={`Volta o card para ${devolverPara ?? "a etapa anterior"}, com o motivo, para quem fez corrigir.`}
                   className={`${btn} border border-line text-dim hover:text-ink`}
                 >
                   Reprovar
@@ -525,7 +606,7 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
             <div className="space-y-2 rounded-md border border-bad/30 bg-bad/5 p-2">
               <p className="text-[11px] text-dim">
                 Escreva o que precisa mudar. O texto volta junto com o card para{" "}
-                <span className="font-medium text-ink">{DESTINO_DEVOLVER[card.etapa] ?? "a etapa anterior"}</span> e é
+                <span className="font-medium text-ink">{devolverPara ?? "a etapa anterior"}</span> e é
                 o que quem for refazer vai ler.
               </p>
               <textarea
@@ -557,6 +638,225 @@ export function WorkflowCard({ card }: { card: CardWorkflow }) {
 
       {erro && <p role="alert" className="mt-2 text-[11px] text-bad">{erro}</p>}
     </li>
+  );
+}
+
+/**
+ * O storyboard do card: a fita de cenas, com o quadro de cada uma.
+ *
+ * Por que isto está dentro do card e não numa tela separada: um storyboard é
+ * sobre UMA peça. Na tela avulsa ele não pertencia a post nenhum, então não
+ * havia como aprovar o roteiro antes de gastar vídeo nem devolver "a cena 3
+ * não é isso" — só refazer o trabalho inteiro de fora.
+ *
+ * A fita é horizontal e rola, como se lê um storyboard de verdade: a ordem das
+ * cenas é a informação principal, e uma lista vertical de cartões empilhados
+ * esconde justamente a sequência.
+ *
+ * Gerar quadro é imagem, não vídeo. Essa é a economia inteira do storyboard:
+ * descobrir que a sequência não fecha custa seis imagens, não seis vídeos.
+ */
+function Storyboard({
+  postId,
+  cenas,
+  resumo,
+  etapa,
+  tipo,
+}: {
+  postId: string;
+  cenas: CardWorkflow["cenas"];
+  resumo: CardWorkflow["resumoCenas"];
+  etapa: Etapa;
+  tipo: string;
+}) {
+  const [pendente, startTransition] = useTransition();
+  const [erro, setErro] = useState<string | null>(null);
+  const [fazendo, setFazendo] = useState<string | null>(null);
+  const [aberto, setAberto] = useState(false);
+
+  const total = resumo?.total ?? 0;
+  const segundosPadrao = tipo === "story" ? 15 : 30;
+
+  function roteirizar() {
+    setErro(null);
+    setFazendo("roteiro");
+    startTransition(async () => {
+      const r = await escreverRoteiroAction(postId, segundosPadrao);
+      if (!r.ok) setErro(r.error ?? "não deu para escrever o roteiro");
+      setFazendo(null);
+    });
+  }
+
+  if (total === 0) {
+    return (
+      <div className="mt-2 rounded-md border border-dashed border-line px-2.5 py-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Storyboard</p>
+        <p className="mt-0.5 text-[11px] leading-snug text-faint">
+          este card ainda não tem roteiro. O vídeo começa aqui: a ideia vira cenas, cada cena vira
+          um quadro, e só depois os quadros viram vídeo.
+        </p>
+        <button
+          type="button"
+          disabled={pendente}
+          onClick={roteirizar}
+          className={`${btn} mt-2 w-full bg-ink text-canvas`}
+        >
+          {fazendo === "roteiro" ? "escrevendo o roteiro…" : `Escrever roteiro (~${segundosPadrao}s)`}
+        </button>
+        {erro && (
+          <p role="alert" className="mt-1.5 text-[11px] text-bad">
+            {erro}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  const faltaQuadro = total - (resumo?.comFrame ?? 0);
+  const faltaConferir = total - (resumo?.aceitas ?? 0);
+
+  return (
+    <div className="mt-2 rounded-md border border-line bg-panel2/60 px-2.5 py-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-faint">Storyboard</p>
+        <span className="text-[10px] text-faint">
+          {total} {total === 1 ? "cena" : "cenas"}
+          {resumo?.segundos ? ` · ~${resumo.segundos}s` : ""}
+        </span>
+        <button
+          type="button"
+          onClick={() => setAberto((v) => !v)}
+          aria-expanded={aberto}
+          className="ml-auto text-[10px] text-faint transition-colors hover:text-dim"
+        >
+          {aberto ? "esconder o texto" : "ver o texto"}
+        </button>
+      </div>
+
+      {/* a fita, na ordem das cenas */}
+      <ol className="mt-1.5 flex gap-1.5 overflow-x-auto pb-1">
+        {cenas.map((c) => (
+          <li key={c.id} className="w-[4.5rem] shrink-0">
+            <div
+              className={`relative aspect-[9/16] overflow-hidden rounded border bg-panel ${
+                c.aceita ? "border-ok" : c.frame ? "border-line2" : "border-dashed border-line"
+              }`}
+            >
+              {c.frame ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.frame} alt={c.titulo || `cena ${c.ordem}`} loading="lazy" className="h-full w-full object-cover" />
+              ) : (
+                <span className="absolute inset-0 grid place-items-center px-1 text-center text-[9px] leading-tight text-faint">
+                  sem quadro
+                </span>
+              )}
+              <span className="absolute left-0.5 top-0.5 grid h-3.5 w-3.5 place-items-center rounded bg-canvas/85 text-[9px] font-bold tabular-nums text-ink">
+                {c.ordem}
+              </span>
+              {c.video && (
+                <span
+                  title="esta cena já tem vídeo"
+                  className="absolute right-0.5 top-0.5 grid h-3.5 w-3.5 place-items-center rounded bg-ok text-[8px] font-bold text-canvas"
+                >
+                  ▶
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex gap-1">
+              <button
+                type="button"
+                disabled={pendente}
+                title={c.frame ? "Gerar outro quadro para esta cena" : "Gerar o quadro desta cena"}
+                onClick={() => {
+                  setErro(null);
+                  setFazendo(c.id);
+                  startTransition(async () => {
+                    const r = await gerarQuadroAction(c.id);
+                    if (!r.ok) setErro(r.error ?? "não deu para gerar o quadro");
+                    setFazendo(null);
+                  });
+                }}
+                className="min-h-6 flex-1 rounded border border-line text-[9px] text-dim transition-colors hover:text-ink disabled:opacity-50"
+              >
+                {fazendo === c.id ? "…" : c.frame ? "refazer" : "gerar"}
+              </button>
+              {c.frame && (
+                <button
+                  type="button"
+                  disabled={pendente}
+                  aria-pressed={c.aceita}
+                  title={c.aceita ? "Desmarcar: este quadro não está bom" : "Marcar este quadro como bom"}
+                  onClick={() => {
+                    setErro(null);
+                    startTransition(async () => {
+                      const r = await conferirCenaAction(c.id, !c.aceita);
+                      if (!r.ok) setErro(r.error ?? "não deu para marcar");
+                    });
+                  }}
+                  className={`min-h-6 w-6 rounded border text-[9px] transition-colors disabled:opacity-50 ${
+                    c.aceita ? "border-ok bg-ok/20 text-ok" : "border-line text-faint hover:text-ink"
+                  }`}
+                >
+                  ✓
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ol>
+
+      {aberto && (
+        <ol className="mt-1.5 space-y-1.5 border-t border-line pt-1.5">
+          {cenas.map((c) => (
+            <li key={c.id} className="text-[10px] leading-snug">
+              <span className="font-semibold text-dim">
+                {c.ordem}. {c.titulo || "(sem título)"}
+                {c.segundos ? <span className="font-normal text-faint"> · {c.segundos}s</span> : null}
+              </span>
+              {c.narracao && <p className="text-dim">fala: {c.narracao}</p>}
+              <p className="text-faint">vê-se: {c.cena}</p>
+              {c.movimento && <p className="text-faint">câmera: {c.movimento}</p>}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {/* o que falta, dito em números: é o que o checklist cobra nesta etapa */}
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]">
+        {faltaQuadro > 0 && (
+          <span className="text-warn">
+            {faltaQuadro} {faltaQuadro === 1 ? "cena sem quadro" : "cenas sem quadro"}
+          </span>
+        )}
+        {faltaQuadro === 0 && faltaConferir > 0 && (
+          <span className="text-warn">
+            {faltaConferir} {faltaConferir === 1 ? "quadro a conferir" : "quadros a conferir"}
+          </span>
+        )}
+        {faltaQuadro === 0 && faltaConferir === 0 && (
+          <span className="text-ok">storyboard fechado</span>
+        )}
+        {/* reescrever só antes da aprovação: depois dela, o roteiro foi
+            autorizado e trocá-lo por baixo faria o selo mentir */}
+        {(etapa === "roteiro" || etapa === "storyboard") && (
+          <button
+            type="button"
+            disabled={pendente}
+            onClick={roteirizar}
+            title="Escreve outro roteiro. Os quadros já gerados são descartados, porque ilustravam o texto antigo."
+            className="ml-auto text-faint underline transition-colors hover:text-dim disabled:opacity-50"
+          >
+            {fazendo === "roteiro" ? "reescrevendo…" : "reescrever o roteiro"}
+          </button>
+        )}
+      </div>
+
+      {erro && (
+        <p role="alert" className="mt-1.5 text-[11px] text-bad">
+          {erro}
+        </p>
+      )}
+    </div>
   );
 }
 

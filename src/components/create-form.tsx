@@ -24,6 +24,7 @@ const TIPOS: { v: CreateInput["tipo"]; label: string }[] = [
   { v: "image", label: "Imagem" },
   { v: "carousel", label: "Carrossel" },
   { v: "reel", label: "Reel" },
+  { v: "story", label: "Story" },
 ];
 const FORMATOS: { v: string; label: string }[] = [
   { v: "sem_personagem", label: "Sem personagem" },
@@ -113,6 +114,7 @@ export function CreateForm({
   biblioteca = [],
   hashtagsSugeridas = {},
   assuntoInicial,
+  tipoInicial,
   influencers = [],
 }: {
   brands: BrandLite[];
@@ -121,12 +123,18 @@ export function CreateForm({
   biblioteca?: BibItem[];
   hashtagsSugeridas?: Record<string, string[]>;
   assuntoInicial?: string;
+  /** tipo pré-escolhido na URL (?tipo=story), vindo do menu */
+  tipoInicial?: CreateInput["tipo"];
   influencers?: { id: string; nome: string; brand_id: string | null; foto_url: string | null }[];
 }) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
   const [brandId, setBrandId] = useState(brands[0]?.id ?? "");
-  const [tipo, setTipo] = useState<CreateInput["tipo"]>("image");
+  // o tipo pode vir do menu ("Criar story ou reel"): quem clicou ali já
+  // disse o que quer, e começar em "Imagem" obrigaria a dizer de novo
+  const [tipo, setTipo] = useState<CreateInput["tipo"]>(tipoInicial ?? "image");
+  // os dois formatos verticais pedem 9:16 e seguem pelo quadro de stories
+  const ehVertical = tipo === "reel" || tipo === "story";
   const [formato, setFormato] = useState("sem_personagem");
   const [influencerId, setInfluencerId] = useState("");
   // os da marca escolhida mais os que valem para todas
@@ -208,15 +216,17 @@ export function CreateForm({
   const rotuloProp = (r: number | undefined) => {
     if (r === undefined) return { t: "…", ok: true };
     if (Math.abs(r - 0.8) < 0.02) return { t: "4:5", ok: true };
-    if (Math.abs(r - 1) < 0.02) return { t: "1:1", ok: tipo !== "reel" };
-    if (Math.abs(r - 9 / 16) < 0.02) return { t: "9:16", ok: tipo === "reel" };
+    // story e reel são os dois verticais: a proporção certa é 9:16 nos dois, e
+    // uma imagem quadrada num story sai com tarja em cima e embaixo
+    if (Math.abs(r - 1) < 0.02) return { t: "1:1", ok: !ehVertical };
+    if (Math.abs(r - 9 / 16) < 0.02) return { t: "9:16", ok: ehVertical };
     return { t: "fora do padrão", ok: false };
   };
   const tags = parseTags(tagsRaw);
 
   // M08: recorta a imagem no centro para a proporcao do formato e reenvia pelo mesmo caminho
   async function recortarPara(url: string) {
-    const alvo = tipo === "reel" ? 9 / 16 : 4 / 5;
+    const alvo = ehVertical ? 9 / 16 : 4 / 5;
     try {
       const img = new window.Image();
       img.src = url;
@@ -597,11 +607,16 @@ export function CreateForm({
         {(step === 1 || step === 2) && (
         <div>
           <label className={labelCls}>Tipo de publicação</label>
-          <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-3">
+          {/* Quatro tipos, e os dois verticais levam a outro fluxo: um reel e um
+              story não viram legenda e arte, viram roteiro, storyboard e cenas.
+              Dizer isso no cartão evita a surpresa de escolher Reel e cair num
+              formulário que pede imagem. */}
+          <div className="flex gap-2 overflow-x-auto pb-1 sm:grid sm:grid-cols-4">
             {[
               { v: "image", t: "Imagem", d: "quadrada 1:1 ou 4:5" },
               { v: "carousel", t: "Carrossel", d: "2 ou mais imagens" },
-              { v: "reel", t: "Reel", d: "vídeo vertical 9:16" },
+              { v: "reel", t: "Reel", d: "vertical 9:16, por storyboard" },
+              { v: "story", t: "Story", d: "vertical 9:16, 24 h no ar" },
             ].map((c) => (
               <button
                 key={c.v}

@@ -45,6 +45,9 @@ const ICONES: Record<string, ReactNode> = {
   consumo: I(<><rect x="6.5" y="6.5" width="11" height="11" rx="2" strokeWidth="1.6" /><path d="M9.5 2.5v3M14.5 2.5v3M9.5 18.5v3M14.5 18.5v3M2.5 9.5h3M2.5 14.5h3M18.5 9.5h3M18.5 14.5h3" strokeWidth="1.6" strokeLinecap="round" /></>),
   config: I(<><circle cx="12" cy="12" r="3" strokeWidth="1.6" /><path d="M12 2.8v2.4M12 18.8v2.4M4.9 7l2.1 1.2M17 15.8l2.1 1.2M4.9 17l2.1-1.2M17 8.2l2.1-1.2" strokeWidth="1.6" strokeLinecap="round" /></>),
   workflow: I(<><rect x="3.5" y="4" width="5" height="16" rx="1.5" strokeWidth="1.6" /><rect x="9.5" y="4" width="5" height="10" rx="1.5" strokeWidth="1.6" /><rect x="15.5" y="4" width="5" height="13" rx="1.5" strokeWidth="1.6" /></>),
+  // o quadro vertical: a tela de celular e o play, que é o que distingue o
+  // caminho de story e reel do caminho do estático
+  storyboard: I(<><rect x="6.5" y="3" width="11" height="18" rx="2.5" strokeWidth="1.6" /><path d="M10.5 9.5v5l4-2.5z" strokeWidth="1.6" strokeLinejoin="round" /></>),
 };
 
 // ícone de cada sub-tela (abas no topo de uma seção)
@@ -68,7 +71,11 @@ const ICONE_SUBTELA: Record<string, ReactNode> = {
 const GRUPOS: GrupoMenu[] = [
   { titulo: "Principal", itens: [
     { href: "/dashboard", label: "Início", icone: "home", desc: "o que pede ação hoje" },
-    { href: "/workflow", label: "Workflow", icone: "workflow", desc: "do rascunho ao publicado" },
+    // Dois quadros porque são duas operações: o estático vira legenda e arte, o
+    // vertical vira roteiro, storyboard e cenas. Um quadro só para os dois tinha
+    // de chamar de "Redação" a etapa que escreve roteiro.
+    { href: "/workflow", label: "Workflow de feed", icone: "workflow", desc: "imagem e carrossel" },
+    { href: "/workflow/stories", label: "Workflow de stories", icone: "storyboard", desc: "story e reel, por storyboard" },
     { href: "/posts", label: "Posts", icone: "posts", desc: "gerar, aprovar e publicar" },
     { href: "/aprovacao", label: "Aprovação", icone: "aprovar", desc: "posts aguardando você", contagem: "aprovacao", alerta: true },
     { href: "/calendario", label: "Calendário", icone: "calendario", desc: "o que tem hora marcada" },
@@ -76,12 +83,20 @@ const GRUPOS: GrupoMenu[] = [
     // Notificações não está aqui de propósito: vive no sino do cabeçalho, com a
     // contagem. A tela /notificacoes continua existindo e segue na paleta (⌘K).
   ] },
+  // Menu enxuto de propósito. Saíram daqui:
+  //
+  // - Sugestões: as sugestões já entram sozinhas na Entrada do quadro, que é
+  //   onde elas viram trabalho. Uma caixa separada de ideias era um segundo
+  //   lugar para olhar, e o que não é olhado não é feito.
+  // - Em série e Lote: distribuir rascunhos em horários é o que a janela da
+  //   marca já faz, configurada uma vez por marca em vez de refeita a cada mês.
+  // - Storyboard: virou parte do card de stories, onde ele pertence a uma peça.
+  //
+  // As telas continuam existindo e saem na paleta (⌘K) para quem tinha o
+  // hábito; só não ocupam mais espaço no menu de todo dia.
   { titulo: "Criar conteúdo", itens: [
-    { href: "/criar", label: "Criar", icone: "criar", desc: "post novo, do zero" },
-    { href: "/sugestoes", label: "Sugestões", icone: "sugestoes", desc: "ideias da IA, vire rascunho" },
-    { href: "/serie", label: "Em série", icone: "serie", desc: "vários posts com intervalo" },
-    { href: "/lote", label: "Lote", icone: "lote", desc: "distribuir rascunhos no mês" },
-    { href: "/storyboard", label: "Storyboard", icone: "storyboard", desc: "roteiro de reel" },
+    { href: "/criar", label: "Criar para o feed", icone: "criar", desc: "imagem ou carrossel, do zero" },
+    { href: "/criar?tipo=story", label: "Criar story ou reel", icone: "storyboard", desc: "vertical, começa no roteiro" },
     { href: "/biblioteca", label: "Biblioteca", icone: "biblioteca", desc: "imagens e vídeos enviados" },
   ] },
   { titulo: "Gestão", itens: [
@@ -118,7 +133,8 @@ const SECTIONS: Section[] = [
   // As três primeiras são o caminho de uma publicação; as três últimas são apoio.
   { key: "conteudo", label: "Conteúdo", icon: I(<><rect x="4" y="4" width="16" height="16" rx="2" strokeWidth="1.6" /><path d="M4 9h16M9 9v11" strokeWidth="1.5" /></>), items: [
     { href: "/sugestoes", label: "Sugestões", hint: "ideias da IA, vire rascunho" },
-    { href: "/criar", label: "Criar", hint: "post novo, do zero" },
+    { href: "/criar", label: "Criar para o feed", hint: "imagem ou carrossel" },
+    { href: "/criar?tipo=story", label: "Criar story ou reel", hint: "vertical, começa no roteiro" },
     { href: "/serie", label: "Em série", hint: "vários posts com intervalo" },
     { href: "/posts", label: "Posts", hint: "gerar arte, aprovar e publicar" },
     { href: "/aprovacao", label: "Aprovação", hint: "decidir o que sai hoje" },
@@ -127,7 +143,7 @@ const SECTIONS: Section[] = [
     { href: "/historico", label: "Histórico", hint: "o que saiu e o que falhou" },
     { href: "/lote", label: "Lote", hint: "distribuir rascunhos prontos no mês" },
     { href: "/calendario", label: "Calendário", hint: "o que já tem hora marcada" },
-    { href: "/storyboard", label: "Storyboard", hint: "roteiro de reel" },
+    { href: "/workflow/stories", label: "Workflow de stories", hint: "story e reel, por storyboard" },
     { href: "/biblioteca", label: "Biblioteca", hint: "imagens já geradas" },
   ] },
   { key: "marcas", label: "Marcas", icon: I(<><circle cx="12" cy="12" r="8" strokeWidth="1.6" /><circle cx="12" cy="12" r="2.5" strokeWidth="1.6" /></>), items: [
