@@ -164,15 +164,18 @@ export async function gerarQuadroDaCena(
   const pausada = await iaPausadaPara(c.brand_id);
   if (pausada) return { ok: false, error: pausada };
 
-  // o personagem da marca entra no prompt do quadro pelo mesmo motivo que entra
-  // no do roteiro: sem ele, cada cena sai com um rosto diferente
+  // O personagem da marca entra no quadro pelo mesmo motivo que entra no
+  // roteiro: sem ele, cada cena sai com um rosto diferente. Quando ele tem um
+  // Soul treinado, a identidade vai pelo id e não pela descrição, que é o que
+  // faz as seis cenas serem a MESMA pessoa em vez de seis parecidas.
   const influencers = await listInfluencers(c.brand_id);
   const personagem = influencers.find((i) => i.ativo) ?? null;
-  const prompt = personagem
-    ? promptComPersonagem(personagem, c.cena, true)
-    : c.cena;
+  const prompt = personagem ? promptComPersonagem(personagem, c.cena, true) : c.cena;
+  const soul = personagem?.soul_id
+    ? { id: personagem.soul_id, tipo: personagem.soul_tipo ?? "soul_2" }
+    : null;
 
-  const r = await gerarImagem(prompt, c.brand_id, "vertical");
+  const r = await gerarImagem(prompt, c.brand_id, "vertical", soul);
   if (!r.ok) return { ok: false, error: r.erro };
 
   // quadro novo volta a ser não conferido: aceitar um quadro e depois trocar a

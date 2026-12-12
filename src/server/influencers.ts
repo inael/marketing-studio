@@ -17,10 +17,28 @@ export type Influencer = {
   ativo: boolean;
   created_at: string;
   updated_at: string;
+  /**
+   * O personagem treinado na Higgsfield, quando existe.
+   *
+   * A descrição em `aparencia` não entrega a mesma pessoa duas vezes: o modelo
+   * lê o mesmo texto e desenha outro rosto, e num story de seis cenas a
+   * protagonista muda de cara no meio. O soul é um modelo treinado nas fotos
+   * daquele rosto, então ele volta igual em toda cena.
+   */
+  soul_id: string | null;
+  soul_tipo: string | null;
+  /** o retrato ainda aponta para a origem, fora do R2: pode morrer */
+  foto_externa: boolean;
+  /** pessoa de carne e osso da casa, não personagem inventado */
+  real: boolean;
 };
 
-export type InfluencerNovo = Omit<Influencer, "id" | "created_at" | "updated_at" | "ativo" | "foto_url"> &
-  Partial<Pick<Influencer, "foto_url" | "ativo">>;
+export type InfluencerNovo = Omit<
+  Influencer,
+  | "id" | "created_at" | "updated_at" | "ativo" | "foto_url"
+  | "soul_id" | "soul_tipo" | "foto_externa" | "real"
+> &
+  Partial<Pick<Influencer, "foto_url" | "ativo" | "soul_id" | "soul_tipo" | "foto_externa" | "real">>;
 
 /** os da marca mais os globais (brand_id null), ativos primeiro */
 export async function listInfluencers(brandId?: string | null): Promise<Influencer[]> {
@@ -46,7 +64,11 @@ export async function createInfluencer(i: InfluencerNovo): Promise<Influencer> {
 }
 
 export type InfluencerPatch = Partial<
-  Pick<Influencer, "nome" | "arroba" | "genero" | "idade" | "cidade" | "nicho" | "bio" | "aparencia" | "voz" | "foto_url" | "ativo" | "brand_id">
+  Pick<
+    Influencer,
+    | "nome" | "arroba" | "genero" | "idade" | "cidade" | "nicho" | "bio" | "aparencia" | "voz"
+    | "foto_url" | "ativo" | "brand_id" | "soul_id" | "soul_tipo" | "foto_externa"
+  >
 >;
 
 export async function updateInfluencer(id: string, patch: InfluencerPatch): Promise<void> {

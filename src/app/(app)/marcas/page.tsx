@@ -10,13 +10,47 @@ import { postsAnalytics, listPosts } from "@/server/posts";
 
 export const dynamic = "force-dynamic";
 
-// D22: cartoes das marcas com checagem de prontidao (Instagram, LinkedIn e horarios).
+/**
+ * O que ainda falta nesta marca, em uma frase e um link.
+ *
+ * Mora fora do JSX porque as duas visões precisam da MESMA resposta: se a
+ * tabela e o cartão calculassem isso cada um por si, um diria "conectar a
+ * conta" e o outro "definir horários" para a mesma marca no dia em que alguém
+ * mexesse num dos dois.
+ */
+function proximoPasso(
+  slug: string,
+  igOk: boolean,
+  horarios: number,
+  aprovou: boolean
+): { texto: string; href: string } | null {
+  if (!igOk) return { texto: "Conectar a conta", href: `/marcas/${slug}/conectar` };
+  if (horarios === 0) return { texto: "Definir horários", href: `/marcas/${slug}` };
+  if (!aprovou) return { texto: "Criar primeiro post", href: "/criar" };
+  return null;
+}
+
+const VISOES = ["cards", "tabela"] as const;
+type Visao = (typeof VISOES)[number];
+
+// D22: marcas com checagem de prontidao (Instagram, LinkedIn e horarios), em
+// cartoes ou em tabela.
 export default async function MarcasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string; todas?: string }>;
+  searchParams: Promise<{ filtro?: string; todas?: string; visao?: string }>;
 }) {
-  const { filtro, todas } = await searchParams;
+  const { filtro, todas, visao: visaoParam } = await searchParams;
+  /**
+   * Cartões ou tabela, escolhido na URL e não num estado de cliente.
+   *
+   * Na URL a escolha sobrevive ao recarregar, pode ser guardada nos favoritos e
+   * mandada para outra pessoa já na visão certa. Guardada só na memória da
+   * aba, ela se perderia a cada volta para a tela.
+   */
+  const visao: Visao = (VISOES as readonly string[]).includes(visaoParam ?? "")
+    ? (visaoParam as Visao)
+    : "cards";
   const todosOsBrands = await listAllBrands();
   const { deleted } = await postsAnalytics();
   const janelas = await Promise.all(todosOsBrands.map((b) => listTimeslots(b.id)));
@@ -58,6 +92,22 @@ export default async function MarcasPage({
       return true;
     })
     .sort((a, b) => Number(b.pendente) - Number(a.pendente));
+
+  /**
+   * O endereço desta tela com um dos eixos trocado.
+   *
+   * Dois eixos independentes (que marcas mostrar, como mostrar) num link só:
+   * sem isto, clicar em "Tabela" apagava o filtro "Com pendência" e clicar no
+   * filtro voltava para cartões.
+   */
+  const url = (f: string | null, v: Visao = visao) => {
+    const q = new URLSearchParams();
+    if (f) q.set("filtro", f);
+    if (v !== "cards") q.set("visao", v);
+    if (todas) q.set("todas", "1");
+    const s = q.toString();
+    return s ? `/marcas?${s}` : "/marcas";
+  };
 
   const chip = (label: string, n: number, on: boolean, href: string) => (
     <Link
@@ -105,23 +155,166 @@ export default async function MarcasPage({
         <ContasVisao marcas={brands} />
       </section>
 
-      <div className="mb-5 flex flex-wrap gap-2">
-        {chip("Todas", brands.length, !filtro, "/marcas")}
-        {chip("Com pendência", comPendencia, filtro === "pendencia", "/marcas?filtro=pendencia")}
-        {chip("Inativas", inativas, filtro === "inativas", "/marcas?filtro=inativas")}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        {chip("Todas", brands.length, !filtro, url(null))}
+        {chip("Com pendência", comPendencia, filtro === "pendencia", url("pendencia"))}
+        {chip("Inativas", inativas, filtro === "inativas", url("inativas"))}
+
+        {/* Tabela e cartões são duas leituras da MESMA lista, não duas telas: a
+            tabela compara oito marcas de uma vez, o cartão conta a história de
+            uma. O alternador fica aqui, à direita dos filtros, porque é a mesma
+            barra de "como eu quero ver esta lista". */}
+        <div
+          role="group"
+          aria-label="Como ver a lista"
+          className="ml-auto flex overflow-hidden rounded-lg border border-line"
+        >
+          {[
+            {
+              v: "cards" as const,
+              rotulo: "Cartões",
+              icone: (
+                <>
+                  <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+                  <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+                  <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+                  <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+                </>
+              ),
+            },
+            {
+              v: "tabela" as const,
+              rotulo: "Tabela",
+              icone: (
+                <>
+                  <rect x="3.5" y="4.5" width="17" height="15" rx="1.5" />
+                  <path d="M3.5 9.5h17M3.5 14.5h17M9 4.5v15" />
+                </>
+              ),
+            },
+          ].map((o) => {
+            const on = visao === o.v;
+            return (
+              <Link
+                key={o.v}
+                href={url(filtro ?? null, o.v)}
+                aria-current={on ? "true" : undefined}
+                title={`Ver como ${o.rotulo.toLowerCase()}`}
+                className={`inline-flex min-h-9 items-center gap-1.5 border-r border-line px-3 text-xs transition-colors last:border-r-0 ${
+                  on ? "bg-panel2 font-semibold text-ink" : "bg-panel text-dim hover:text-ink"
+                }`}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  aria-hidden
+                  className="h-4 w-4"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  {o.icone}
+                </svg>
+                <span className="hidden sm:inline">{o.rotulo}</span>
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {visao === "tabela" && (
+        <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+          <table className="w-full min-w-[720px] border-collapse text-sm">
+            <caption className="sr-only">
+              Marcas, com o estado das contas, dos horários e do primeiro post. A linha inteira abre a marca.
+            </caption>
+            <thead>
+              <tr className="border-b border-line text-left text-xs text-faint">
+                <th className="px-4 py-2.5 font-medium">Marca</th>
+                <th className="px-3 py-2.5 font-medium">Instagram</th>
+                <th className="px-3 py-2.5 font-medium">LinkedIn</th>
+                <th className="px-3 py-2.5 text-center font-medium">Horários</th>
+                <th className="px-3 py-2.5 font-medium">Etapas</th>
+                <th className="px-3 py-2.5 font-medium">O que falta</th>
+              </tr>
+            </thead>
+            <tbody>
+              {visiveis.map(({ b, igOk, liOk, horarios, aprovou }) => {
+                const feitos = [igOk, horarios > 0, aprovou].filter(Boolean).length;
+                const proxima = proximoPasso(b.slug, igOk, horarios, aprovou);
+                return (
+                  // A linha inteira é o link, não só o nome: num alvo de 720 px
+                  // de largura, obrigar a acertar as 12 letras do nome é o tipo
+                  // de precisão que não se pede a ninguém.
+                  <tr key={b.id} className="group border-b border-line/60 last:border-b-0 hover:bg-panel2/60">
+                    <td className="px-4 py-0">
+                      <Link href={`/marcas/${b.slug}`} className="flex items-center gap-2.5 py-2.5">
+                        <span aria-hidden className="h-6 w-1 shrink-0 rounded-full" style={{ background: b.cor_principal }} />
+                        <Avatar src={avatarOf(b)} nome={b.nome} cor={b.cor_principal} size={28} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium text-ink group-hover:underline">
+                            {b.nome}
+                            {!b.ativo && <span className="ml-1.5 text-[11px] font-normal text-faint">inativa</span>}
+                          </span>
+                          <span className="block truncate font-mono text-[11px] text-faint">@{b.slug}</span>
+                        </span>
+                      </Link>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {igOk ? (
+                        <span className="text-xs text-ok">conectado</span>
+                      ) : (
+                        <Link href={`/marcas/${b.slug}/conectar`} className="text-xs text-warn hover:underline">
+                          pendente
+                        </Link>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {liOk ? (
+                        <span className="text-xs text-ok">conectado</span>
+                      ) : (
+                        <span className="text-xs text-faint">aguarda aprovação</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      <span className={`text-xs tabular-nums ${horarios > 0 ? "text-dim" : "text-warn"}`}>
+                        {horarios}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span className="flex items-center gap-2">
+                        <span className="h-1.5 w-16 overflow-hidden rounded-full bg-panel2">
+                          <span
+                            className={`block h-full rounded-full ${feitos === 3 ? "bg-ok" : "bg-warn"}`}
+                            style={{ width: `${(feitos / 3) * 100}%` }}
+                          />
+                        </span>
+                        <span className="text-[11px] tabular-nums text-faint">{feitos}/3</span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {proxima ? (
+                        <Link href={proxima.href} className="text-xs text-info hover:underline">
+                          {proxima.texto} →
+                        </Link>
+                      ) : (
+                        <span className="text-xs text-faint">nada: está pronta</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <div className={visao === "tabela" ? "hidden" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
         {visiveis.map(({ b, igOk, liOk, horarios, pendente, aprovou }) => {
           // progresso em três etapas: conta, horários e primeiro post aprovado
           const feitos = [igOk, horarios > 0, aprovou].filter(Boolean).length;
-          const proxima = !igOk
-            ? { texto: "Conectar a conta", href: `/marcas/${b.slug}/conectar` }
-            : horarios === 0
-              ? { texto: "Definir horários", href: `/marcas/${b.slug}` }
-              : !aprovou
-                ? { texto: "Criar primeiro post", href: "/criar" }
-                : null;
+          const proxima = proximoPasso(b.slug, igOk, horarios, aprovou);
           return (
           <div key={b.id} className="group relative overflow-hidden rounded-lg border border-line bg-panel p-5 transition-colors hover:border-line2">
             <span className="absolute inset-y-0 left-0 w-1" style={{ background: b.cor_principal }} />

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { copiarRetratosParaR2 } from "@/server/personagens-hf";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
 import { updateBrand, type BrandPatch } from "@/server/brands";
@@ -314,4 +315,21 @@ export async function salvarPilaresAction(
   await auditar("marca.pilares", `${pilares.filter((p) => p.ativo).length} ativos`, brandId);
   revalidatePath(`/marcas/${slug}`);
   return { ok: true, avisos: problemas.map((p) => p.texto) };
+}
+
+/**
+ * Tira os retratos dos personagens da origem e guarda a cópia aqui.
+ *
+ * A URL que a Higgsfield devolve pode sair do ar: foi assim que as fotos das
+ * marcas se perderam antes, salvas como link de terceiro que expirou semanas
+ * depois. Enquanto a cópia não acontece, a tela diz que o rosto é emprestado.
+ */
+export async function copiarRetratosAction(): Promise<
+  { ok: true; copiados: number; falhas: string[] } | { ok: false; error: string; falhas: string[] }
+> {
+  const { isAuthenticated } = await getLogtoContext(logtoConfig);
+  if (!isAuthenticated) return { ok: false, error: "faça login de novo", falhas: [] };
+  const r = await copiarRetratosParaR2();
+  revalidatePath("/marcas");
+  return { ok: true, ...r };
 }

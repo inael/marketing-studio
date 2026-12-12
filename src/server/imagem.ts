@@ -78,16 +78,33 @@ export async function gerarImagem(
   /** null quando a peça não pertence a uma marca (retrato solto, teste) */
   brandId: string | null,
   formato: Formato = "quadrado",
+  /**
+   * O personagem treinado que deve aparecer na cena.
+   *
+   * Quando vem preenchido, a geração troca de modelo: o Soul só responde no
+   * `soul_2`, e é ele que devolve SEMPRE o mesmo rosto. Sem isso, uma sequência
+   * de seis cenas sai com seis pessoas parecidas mas diferentes, que é o tell
+   * mais óbvio de vídeo feito por máquina. A descrição em texto não resolve:
+   * o modelo lê o mesmo parágrafo e desenha outra cara.
+   */
+  soul?: { id: string; tipo: string } | null,
 ): Promise<ResultadoImagem> {
   const texto = prompt.trim();
   if (!texto) return { ok: false, erro: "sem prompt para gerar a imagem", gastou: false };
 
   const s = await getSettings();
-  const modelo = s.imagem_modelo || MODELO_IMAGEM_PADRAO;
+  // o personagem manda no modelo: um soul treinado em soul_2 não gera em
+  // nenhum outro, então escolher o modelo de Config aqui daria erro de API
+  const modelo = soul ? (soul.tipo || "soul_2") : s.imagem_modelo || MODELO_IMAGEM_PADRAO;
 
   const r = await gerarPelaAssinatura(
     modelo,
-    { prompt: texto, aspect_ratio: PROPORCAO[formato], resolution: RESOLUCAO },
+    {
+      prompt: texto,
+      aspect_ratio: PROPORCAO[formato],
+      resolution: RESOLUCAO,
+      ...(soul ? { soul_id: soul.id } : {}),
+    },
     { tipo: "images" },
   );
 
