@@ -6,6 +6,7 @@ import { modoDoGestor } from "@/server/gestor-modo";
 import { PostosDoGestor } from "@/components/postos-do-gestor";
 import { PISO_SALDO_PADRAO, TETO_CREDITOS_PADRAO, TETO_OR_DIA_PADRAO } from "@/server/arte-orcamento";
 import { MODELO_OR_PADRAO } from "@/server/imagem-openrouter";
+import { TesteDesvioArte } from "@/components/teste-desvio-arte";
 import { ConfigTabs } from "@/components/config-tabs";
 import { ConfigAbas } from "@/components/config-abas";
 import { listPosts } from "@/server/posts";
@@ -369,6 +370,7 @@ export default async function ConfigPage({
                   <input id="openrouter_imagem_modelo" name="openrouter_imagem_modelo" defaultValue={s.openrouter_imagem_modelo ?? ""} placeholder={MODELO_OR_PADRAO} className={`${inputCls} font-mono`} />
                 </div>
               </div>
+              <TesteDesvioArte ligado={s.openrouter_arte === "on" && Boolean(s.openrouter_api_key)} />
             </div>
           </div>
         </section>

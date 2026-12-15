@@ -9,6 +9,7 @@ import { auditar } from "@/server/permissoes";
 import { ETAPAS } from "@/server/etapas";
 import { parseHorarios } from "@/server/ciclo";
 import { chaveDaDecisao, DECISOES, MODOS_GESTOR } from "@/server/gestor-modo";
+import { gerarImagem } from "@/server/imagem";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -99,4 +100,40 @@ export async function saveConfig(formData: FormData) {
   await setSettings(patch);
   revalidatePath("/config");
   redirect("/config?ok=1&aviso=ok&msg=" + encodeURIComponent("Configurações salvas."));
+}
+
+/**
+ * Gera uma imagem pelo desvio do OpenRouter, para conferir o caminho inteiro.
+ *
+ * Exercita o que o cron vai exercitar sozinho no dia em que a assinatura
+ * secar: a chave, o modelo e a cópia no bucket. Descobrir que a chave estava
+ * errada naquele dia é descobrir tarde demais.
+ *
+ * O prompt é fixo e sem marca nenhuma: o teste é da ligação, não do estilo, e
+ * uma peça de marca gerada aqui acabaria usada como se fosse aprovada.
+ */
+export async function testarDesvioDaArte(): Promise<
+  | { ok: true; url: string; custo: number; modelo: string; segundos: number }
+  | { ok: false; erro: string }
+> {
+  await auditar("configuracao.testar-desvio", "arte");
+  const { isAuthenticated } = await getLogtoContext(logtoConfig);
+  if (!isAuthenticated) redirect("/logto/sign-in");
+
+  const comeco = Date.now();
+  const r = await gerarImagem(
+    "Fotografia de produto minimalista: um cubo de vidro fosco sobre fundo cinza claro, luz suave de estúdio, sem texto e sem pessoas.",
+    null,
+    "quadrado",
+    null,
+    { direto: "openrouter" },
+  );
+  if (!r.ok) return { ok: false, erro: r.erro };
+  return {
+    ok: true,
+    url: r.url,
+    custo: r.custoUsd ?? 0,
+    modelo: r.modelo ?? "",
+    segundos: Math.round((Date.now() - comeco) / 100) / 10,
+  };
 }
