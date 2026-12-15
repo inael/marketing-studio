@@ -5,6 +5,9 @@ import {
   CREDITO_POR_IMAGEM,
   TETO_CREDITOS_PADRAO,
   PISO_SALDO_PADRAO,
+  TETO_OR_DIA_PADRAO,
+  MARCA_OPENROUTER,
+  imagensOpenRouterHoje,
 } from "./arte-orcamento";
 
 describe("orçamento da arte automática", () => {
@@ -113,5 +116,41 @@ describe("teto diário: o que já saiu hoje não volta a caber", () => {
   it("o piso continua mandando quando é mais apertado que o teto do dia", () => {
     // saldo 105, piso 100: só 5 créditos disponíveis, mesmo com teto de 20
     expect(orcamentoDeArte({ ...base, saldo: 105, gastoHoje: 0 }).restante).toBe(5);
+  });
+});
+
+describe("teto diario do desvio pelo OpenRouter", () => {
+  // O desvio tem teto proprio porque a unidade e outra: credito de assinatura
+  // ja paga nao se compara com dolar cobrado por imagem.
+  const falso = (linhas: unknown) => {
+    const calls: string[] = [];
+    const sql = (strings: TemplateStringsArray, ...args: unknown[]) => {
+      calls.push(strings.join("?") + JSON.stringify(args));
+      return Promise.resolve(linhas);
+    };
+    return { sql, calls };
+  };
+
+  it("conta as imagens do dia", async () => {
+    const { sql, calls } = falso([{ total: 7 }]);
+    expect(await imagensOpenRouterHoje(sql)).toBe(7);
+    // a consulta precisa filtrar pelo prefixo, senao somaria a arte da
+    // assinatura junto e o teto fecharia cedo demais
+    expect(calls[0]).toContain(MARCA_OPENROUTER);
+  });
+
+  it("banco fora do ar nao para a producao: conta zero", async () => {
+    const sql = () => Promise.reject(new Error("sem conexao"));
+    expect(await imagensOpenRouterHoje(sql as never)).toBe(0);
+  });
+
+  it("valor estranho vira zero em vez de NaN", async () => {
+    expect(await imagensOpenRouterHoje(falso([{ total: "abc" }]).sql)).toBe(0);
+    expect(await imagensOpenRouterHoje(falso([{ total: -3 }]).sql)).toBe(0);
+    expect(await imagensOpenRouterHoje(falso([]).sql)).toBe(0);
+  });
+
+  it("o teto padrao cabe o dia inteiro das oito marcas", () => {
+    expect(TETO_OR_DIA_PADRAO).toBeGreaterThanOrEqual(10);
   });
 });

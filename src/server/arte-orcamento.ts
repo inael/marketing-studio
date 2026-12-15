@@ -121,6 +121,41 @@ export function cabeOutraImagem(restante: number): boolean {
 }
 
 /**
+ * Teto diário do desvio pelo OpenRouter, em imagens.
+ *
+ * Contado em imagens e não em dólar de propósito: o preço por imagem muda com
+ * o modelo escolhido em Config, e um teto em dólar daria a falsa impressão de
+ * controle fino sobre um número que só se conhece depois da chamada. Vinte
+ * imagens por dia, a US$ 0,036 cada, são setenta e dois centavos — o bastante
+ * para o dia inteiro de oito marcas, e longe do limite duro de US$ 20 que a
+ * própria chave do OpenRouter carrega.
+ */
+export const TETO_OR_DIA_PADRAO = 20;
+
+/** o prefixo que separa a arte do desvio no registro de consumo */
+export const MARCA_OPENROUTER = "openrouter:";
+
+/** quantas imagens o desvio já gerou hoje, para o teto acima valer de verdade */
+export async function imagensOpenRouterHoje(sql: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (strings: TemplateStringsArray, ...args: any[]): Promise<any>;
+}): Promise<number> {
+  try {
+    const r = await sql`select count(*)::int as total
+                          from usage_events
+                         where tipo = 'imagem'
+                           and model like ${MARCA_OPENROUTER + "%"}
+                           and created_at >= date_trunc('day', now())`;
+    const total = Number(r?.[0]?.total ?? 0);
+    return Number.isFinite(total) && total >= 0 ? total : 0;
+  } catch {
+    // mesma escolha de `gastoDeArteHoje`: registro fora do ar não pode parar a
+    // produção, e o limite da chave segue valendo do lado do OpenRouter
+    return 0;
+  }
+}
+
+/**
  * Teto e piso vêm de texto digitado em Config, então "abc", "" e "-5" chegam
  * aqui. Valor inválido cai no padrão em vez de virar NaN: NaN em comparação é
  * sempre falso, e o limite deixaria de limitar justamente por causa de um

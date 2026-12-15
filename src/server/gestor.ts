@@ -9,7 +9,7 @@ import { getManager, type Persona } from "./personas";
 import { getBrandById } from "./brands";
 import { contextoDaMarca } from "./dossie";
 import { avatarPixel } from "./avatar-pixel";
-import { modoDoGestor, type ModoGestor } from "./gestor-modo";
+import { algumaDecisaoEm, modoDaEtapa, modoDoGestor, type ModoGestor } from "./gestor-modo";
 
 export type AcaoParecer = "aprovar" | "avancar" | "devolver" | "esperar";
 
@@ -265,8 +265,9 @@ export async function opinarSobreCardsVencidos(
   teto = 8
 ): Promise<{ ok: boolean; skipped?: string; opinados: Opinado[] }> {
   const settings = await getSettings();
-  if (modoDoGestor(settings) !== "consultor") {
-    return { ok: true, skipped: "gestor não está no modo consultor", opinados: [] };
+  // de novo por decisão: pode haver etapa no consultor com o resto desligado
+  if (!algumaDecisaoEm(settings, "consultor")) {
+    return { ok: true, skipped: "nenhuma decisão no consultor", opinados: [] };
   }
   const ciclo = await getCiclo(settings);
   if (!ciclo.ativo) return { ok: true, skipped: "ciclo desligado", opinados: [] };
@@ -287,6 +288,9 @@ export async function opinarSobreCardsVencidos(
     if (opinados.length >= teto) break;
     const etapa = linha.etapa as Etapa;
     if (!(ETAPAS as readonly string[]).includes(etapa)) continue;
+    // parecer só nas etapas que pedem conselho: nas automáticas quem age é o
+    // avaliador, e nas desligadas o silêncio é a configuração
+    if (modoDaEtapa(settings, etapa) !== "consultor") continue;
     const prazo = prazoDoCard(etapa, linha.etapa_desde, ciclo, agora);
     if (!prazo || prazo.estado !== "estourado") continue;
 

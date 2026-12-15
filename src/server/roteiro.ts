@@ -188,7 +188,13 @@ export async function gerarQuadroDaCena(
     .filter(Boolean)
     .join(" ");
 
-  const r = await gerarImagem(prompt, c.brand_id, "vertical", soul);
+  // Sem Soul treinado, o retrato do personagem vai como referência de
+  // aparência. Só serve ao desvio pelo OpenRouter, que aceita imagem de
+  // entrada; a Higgsfield ignora. Não é a mesma pessoa a cada cena, como o
+  // Soul garante, mas é melhor que seis desconhecidos.
+  const referencias = !soul && personagem?.foto_url ? [personagem.foto_url] : [];
+
+  const r = await gerarImagem(prompt, c.brand_id, "vertical", soul, { referencias });
   if (!r.ok) return { ok: false, error: r.erro };
 
   // quadro novo volta a ser não conferido: aceitar um quadro e depois trocar a

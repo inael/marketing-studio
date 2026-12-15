@@ -3,6 +3,9 @@ import { getSettings } from "@/server/settings";
 import { cicloDeSettings, horaLocal, janelasDoDia, marcosDaJanela } from "@/server/ciclo";
 import { ETAPAS, ROTULO_ETAPA } from "@/server/etapas";
 import { modoDoGestor } from "@/server/gestor-modo";
+import { PostosDoGestor } from "@/components/postos-do-gestor";
+import { PISO_SALDO_PADRAO, TETO_CREDITOS_PADRAO, TETO_OR_DIA_PADRAO } from "@/server/arte-orcamento";
+import { MODELO_OR_PADRAO } from "@/server/imagem-openrouter";
 import { ConfigTabs } from "@/components/config-tabs";
 import { ConfigAbas } from "@/components/config-abas";
 import { listPosts } from "@/server/posts";
@@ -308,6 +311,66 @@ export default async function ConfigPage({
             <label className={labelCls} htmlFor="higgsfield_model">Modelo</label>
             <input id="higgsfield_model" name="higgsfield_model" defaultValue={s.higgsfield_model ?? ""} placeholder="higgsfield-ai/soul/standard" className={`${inputCls} font-mono`} />
           </div>
+
+          {/* Limites e desvio. Moram aqui, e não numa seção própria, porque a
+              pergunta é a mesma: de onde sai a imagem e até onde pode gastar. */}
+          <div className="space-y-4 rounded-md border border-line p-4">
+            <div>
+              <p className="text-sm font-medium text-ink">Quanto a automação pode gastar em arte</p>
+              <p className="mt-1 text-xs text-dim">
+                O piso é o saldo em que ela para de encostar na assinatura, para o crédito do mês não
+                acabar no robô. O teto é o máximo por dia. Hoje a assinatura tem pouco crédito, e é o
+                piso que está segurando a geração.
+              </p>
+            </div>
+            <label className="flex items-start gap-2 text-xs text-dim">
+              <input type="checkbox" name="arte_automatica" defaultChecked={s.arte_automatica === "on"} className="mt-0.5 accent-ink" />
+              <span>
+                <span className="font-medium text-ink">Gerar arte sozinha</span>
+                <br />
+                desligada, os rascunhos nascem só com texto e esperam você desenhar.
+              </span>
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={labelCls} htmlFor="arte_teto_creditos">Teto por dia (créditos)</label>
+                <input id="arte_teto_creditos" name="arte_teto_creditos" type="number" min={0} max={10000} defaultValue={s.arte_teto_creditos ?? TETO_CREDITOS_PADRAO} className={inputCls} />
+              </div>
+              <div>
+                <label className={labelCls} htmlFor="arte_piso_saldo">Piso do saldo (créditos)</label>
+                <input id="arte_piso_saldo" name="arte_piso_saldo" type="number" min={0} max={100000} defaultValue={s.arte_piso_saldo ?? PISO_SALDO_PADRAO} className={inputCls} />
+              </div>
+            </div>
+
+            <div className="border-t border-line pt-4">
+              <p className="text-sm font-medium text-ink">Desvio quando a assinatura não puder</p>
+              <p className="mt-1 text-xs text-dim">
+                Com a assinatura abaixo do piso, a arte pode sair pelo OpenRouter em vez de não sair.
+                Dois avisos honestos: a estética não é idêntica à da Higgsfield, e peça com personagem
+                treinado (Soul) NÃO usa o desvio, porque lá o rosto sairia só parecido. No máximo{" "}
+                {TETO_OR_DIA_PADRAO} imagens por dia.
+              </p>
+              <label className="mt-3 flex items-start gap-2 text-xs text-dim">
+                <input type="checkbox" name="openrouter_arte" defaultChecked={s.openrouter_arte === "on"} className="mt-0.5 accent-ink" />
+                <span>
+                  <span className="font-medium text-ink">Usar o OpenRouter quando faltar crédito</span>
+                  <br />
+                  desligado, a geração falha e diz por quê, que é o comportamento antigo.
+                </span>
+              </label>
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelCls} htmlFor="openrouter_api_key">Chave do OpenRouter</label>
+                  <input id="openrouter_api_key" name="openrouter_api_key" type="password" autoComplete="off" placeholder="sk-or-v1-…" className={`${inputCls} font-mono`} />
+                  <div className="mt-1"><SecretHint set={Boolean(s.openrouter_api_key)} /></div>
+                </div>
+                <div>
+                  <label className={labelCls} htmlFor="openrouter_imagem_modelo">Modelo de imagem</label>
+                  <input id="openrouter_imagem_modelo" name="openrouter_imagem_modelo" defaultValue={s.openrouter_imagem_modelo ?? ""} placeholder={MODELO_OR_PADRAO} className={`${inputCls} font-mono`} />
+                </div>
+              </div>
+            </div>
+          </div>
         </section>
 
         {/* ElevenLabs */}
@@ -547,6 +610,7 @@ export default async function ConfigPage({
                   </label>
                 ))}
               </div>
+              <PostosDoGestor settings={s} />
             </fieldset>
             <ul className="mt-3 space-y-2">
               {ETAPAS.map((e) => (

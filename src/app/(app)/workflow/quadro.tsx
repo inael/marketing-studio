@@ -40,7 +40,7 @@ import { RelogioCiclo, Regressivo } from "@/components/relogio-ciclo";
 import { GestorChave, type RetratoDoGestor } from "@/components/gestor-chave";
 import { retratoDoGestor } from "@/server/avatar-pixel";
 import { gestorDaCasa, pareceresDosCards } from "@/server/gestor";
-import { modoDoGestor } from "@/server/gestor-modo";
+import { decisoesForaDoPadrao, modoDoGestor } from "@/server/gestor-modo";
 import { cenasDosPosts, resumirCenas, type Cena } from "@/server/cenas";
 
 // Workflow da operação. Dois caminhos, um quadro só:
@@ -237,6 +237,8 @@ export async function Quadro({
     gestorDaCasa(),
   ]);
   const modo = modoDoGestor(settings);
+  // o posto geral pode nao ser o que vale em toda decisao: o quadro avisa
+  const excecoes = decisoesForaDoPadrao(settings).length;
   const retrato: RetratoDoGestor | null = gestor
     ? (() => {
         const gerado = retratoDoGestor(gestor.nome);
@@ -451,7 +453,13 @@ export async function Quadro({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <GestorChave modo={modo} retrato={retrato} aguardando={atrasados} pareceres={pareceresAbertos} />
+          <GestorChave
+            modo={modo}
+            retrato={retrato}
+            aguardando={atrasados}
+            pareceres={pareceresAbertos}
+            excecoes={excecoes}
+          />
           <Link href="/posts" className={btnGhostW}>
             <svg {...ICONE_BTN}><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             Lista

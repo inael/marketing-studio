@@ -44,6 +44,7 @@ export function GestorChave({
   retrato,
   aguardando,
   pareceres,
+  excecoes = 0,
 }: {
   modo: ModoGestor;
   /** null quando não há nenhuma persona com papel de gestor ativa */
@@ -52,6 +53,14 @@ export function GestorChave({
   aguardando: number;
   /** quantos pareceres estão em aberto, esperando alguém julgar */
   pareceres: number;
+  /**
+   * Quantas decisões estão configuradas fora deste posto geral.
+   *
+   * Sem este número o controle mente: alguém põe o geral no automático aqui,
+   * vê o botão acender e entende que o gestor passou a decidir tudo, sem saber
+   * que a publicação continua desligada lá na Config.
+   */
+  excecoes?: number;
 }) {
   const [atual, setAtual] = useState<ModoGestor>(modo);
   const [erro, setErro] = useState<string | null>(null);
@@ -141,6 +150,15 @@ export function GestorChave({
             ROTULO_MODO[atual].frase
           )}
         </p>
+        {excecoes > 0 && (
+          <p className="text-[11px] leading-snug text-warn">
+            <Link href="/config" className="hover:underline" title="Ver decisão por decisão">
+              {excecoes === 1
+                ? "1 decisão está fora deste posto"
+                : `${excecoes} decisões estão fora deste posto`}
+            </Link>
+          </p>
+        )}
       </div>
 
       {/* Três postos lado a lado em vez de um interruptor: a posição do meio não

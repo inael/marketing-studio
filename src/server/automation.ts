@@ -19,12 +19,17 @@ import {
   orcamentoDeArte,
   cabeOutraImagem,
   gastoDeArteHoje,
+  imagensOpenRouterHoje,
   CREDITO_POR_IMAGEM,
+  MARCA_OPENROUTER,
   PERSONA_AUTOMACAO,
+  TETO_OR_DIA_PADRAO,
   type Orcamento,
 } from "./arte-orcamento";
+import { getOpenRouter } from "./imagem-openrouter";
 import { publishPost } from "./publish";
 import { marcarAprovacao } from "./posts";
+import { modoDaDecisao, ROTULO_MODO } from "./gestor-modo";
 
 const TIPOS: Post["tipo"][] = ["image", "carousel", "reel", "story"];
 const asTipo = (f?: string): Post["tipo"] => (TIPOS.includes(f as Post["tipo"]) ? (f as Post["tipo"]) : "image");
@@ -69,16 +74,45 @@ async function orcamentoDaArte(settings: Record<string, string>): Promise<Orcame
 async function gerarArteDoLote(
   posts: Post[],
   orcamento: Orcamento,
-): Promise<{ feitas: number; gastos: number; pulados?: string; erros?: string[] } | null> {
+): Promise<{
+  feitas: number;
+  gastos: number;
+  pulados?: string;
+  erros?: string[];
+  peloOpenRouter?: number;
+} | null> {
   if (!posts.length) return null;
-  if (orcamento.restante <= 0) return { feitas: 0, gastos: 0, pulados: orcamento.motivo };
+
+  // A assinatura não tem orçamento. Antes isto encerrava o lote; agora é a
+  // pergunta que abre o desvio. O teto do desvio é contado no dia inteiro, e
+  // não por execução, porque são duas rodadas de cron no mesmo dia.
+  const alternativo = orcamento.restante <= 0 ? await getOpenRouter() : null;
+  const desvio = Boolean(alternativo);
+  let restamNoDesvio = desvio ? Math.max(0, TETO_OR_DIA_PADRAO - (await imagensOpenRouterHoje(sql))) : 0;
+  if (orcamento.restante <= 0 && !desvio) {
+    return { feitas: 0, gastos: 0, pulados: orcamento.motivo };
+  }
+  if (desvio && restamNoDesvio <= 0) {
+    return { feitas: 0, gastos: 0, pulados: `${orcamento.motivo}; teto diário do OpenRouter atingido` };
+  }
 
   let gastos = 0;
   let feitas = 0;
+  let pelaAlternativa = 0;
   const erros: string[] = [];
 
   for (const p of posts) {
-    if (!cabeOutraImagem(orcamento.restante - gastos)) {
+    if (desvio) {
+      if (restamNoDesvio <= 0) {
+        return {
+          feitas,
+          gastos,
+          pulados: "teto diário do OpenRouter",
+          peloOpenRouter: pelaAlternativa,
+          ...(erros.length ? { erros } : {}),
+        };
+      }
+    } else if (!cabeOutraImagem(orcamento.restante - gastos)) {
       return { feitas, gastos, pulados: "teto de crédito da execução", ...(erros.length ? { erros } : {}) };
     }
     // o prompt do analista é melhor que a legenda: ele já foi escrito pensando
@@ -98,22 +132,36 @@ async function gerarArteDoLote(
     ]
       .filter(Boolean)
       .join(" ");
-    const r = await gerarImagem(comPadrao, p.brand_id, vertical ? "vertical" : "quadrado");
+    const r = await gerarImagem(comPadrao, p.brand_id, vertical ? "vertical" : "quadrado", null, {
+      ...(desvio ? { direto: "openrouter" as const } : {}),
+    });
 
     // O crédito é cobrado na geração, antes da cópia no R2. Descontar só no
     // sucesso deixaria o teto cego justamente no caso que mais queima: a arte
     // sai, a guarda falha, e o laço segue gastando achando que não gastou.
     if (r.gastou) {
-      gastos += CREDITO_POR_IMAGEM;
-      // Registra o crédito para o teto poder ser DIÁRIO. Sem esta linha a soma
+      const porFora = r.via === "openrouter";
+      if (porFora) {
+        pelaAlternativa++;
+        restamNoDesvio--;
+      } else {
+        gastos += CREDITO_POR_IMAGEM;
+      }
+      // Registra o consumo para o teto poder ser DIÁRIO. Sem esta linha a soma
       // de `gastoDeArteHoje` seria sempre zero e o teto voltaria a valer por
       // execução. A persona "automacao" é o que separa este gasto do que uma
       // pessoa gera na tela: o teto limita o robô, não quem está trabalhando.
+      //
+      // Crédito e dólar em campos diferentes, de propósito: somar as duas
+      // unidades numa só daria um número que não quer dizer nada no relatório.
       await logUsage({
         tipo: "imagem",
         persona: PERSONA_AUTOMACAO,
         brand_id: p.brand_id,
-        credits: CREDITO_POR_IMAGEM,
+        credits: porFora ? 0 : CREDITO_POR_IMAGEM,
+        ...(porFora
+          ? { model: `${MARCA_OPENROUTER}${r.modelo ?? ""}`, cost: r.custoUsd ?? 0 }
+          : {}),
       });
     }
 
@@ -129,7 +177,12 @@ async function gerarArteDoLote(
     feitas++;
   }
 
-  return { feitas, gastos, ...(erros.length ? { erros } : {}) };
+  return {
+    feitas,
+    gastos,
+    ...(pelaAlternativa ? { peloOpenRouter: pelaAlternativa } : {}),
+    ...(erros.length ? { erros } : {}),
+  };
 }
 
 export async function planMorning(): Promise<{ ok: boolean; skipped?: string; brands?: unknown[] }> {
@@ -274,7 +327,14 @@ export async function planMorning(): Promise<{ ok: boolean; skipped?: string; br
  */
 export async function managerAutopilot(): Promise<{ ok: boolean; skipped?: string; brands?: unknown[] }> {
   const settings = await getSettings();
-  if (settings.automacao_gestor !== "on") return { ok: true, skipped: "automacao_gestor desligada" };
+  // Publicar tem posto próprio. É a única decisão do gestor que o público vê,
+  // e por isso é a que mais gente quer desligada enquanto deixa o resto
+  // andando. No consultor ele também não publica: o card aprovado espera uma
+  // pessoa na tela de aprovação, que é onde a decisão de ir ao ar deve morar.
+  const modo = modoDaDecisao(settings, "publicar");
+  if (modo !== "auto") {
+    return { ok: true, skipped: `publicação no modo ${ROTULO_MODO[modo].curto.toLowerCase()}` };
+  }
 
   const brands = await listBrands();
   const out: unknown[] = [];

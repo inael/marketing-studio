@@ -3,7 +3,7 @@ import { ETAPAS, type Etapa } from "./etapas";
 import { getCiclo, getSettings } from "./settings";
 import { moverEtapa, esperaHumano } from "./workflow";
 import { prazoDoCard } from "./ciclo";
-import { modoDoGestor } from "./gestor-modo";
+import { algumaDecisaoEm, modoDaEtapa } from "./gestor-modo";
 
 export type Avaliado = { post: string; etapa: Etapa; acao: "aprovado" | "avancado" | "erro"; detalhe?: string };
 
@@ -34,9 +34,13 @@ export async function avaliarCardsVencidos(
   // Só o modo automático age. No modo consultor o gestor escreve o parecer e
   // deixa o card parado (ver `opinarSobreCardsVencidos`): se ele também
   // mexesse, o parecer chegaria depois do fato e não haveria o que julgar.
-  const modo = modoDoGestor(settings);
-  if (modo !== "auto") {
-    return { ok: true, skipped: `gestor no modo ${modo}`, avaliados: [] };
+  //
+  // A pergunta é por decisão, não pelo gestor inteiro: desligar a publicação
+  // automática não pode parar a redação junto. Aqui só se confere se ALGUMA
+  // etapa está no automático, para não varrer 200 cards à toa; o posto de
+  // cada card é conferido abaixo, na etapa dele.
+  if (!algumaDecisaoEm(settings, "auto")) {
+    return { ok: true, skipped: "nenhuma decisão no automático", avaliados: [] };
   }
   const ciclo = await getCiclo(settings);
   if (!ciclo.ativo) return { ok: true, skipped: "ciclo desligado", avaliados: [] };
@@ -52,6 +56,10 @@ export async function avaliarCardsVencidos(
   for (const linha of abertos) {
     const etapa = linha.etapa as Etapa;
     if (!(ETAPAS as readonly string[]).includes(etapa)) continue;
+
+    // o posto vale por etapa: o card de uma etapa no consultor ou desligada
+    // segue parado, mesmo com o relógio estourado
+    if (modoDaEtapa(settings, etapa) !== "auto") continue;
 
     const prazo = prazoDoCard(etapa, linha.etapa_desde, ciclo, agora);
     if (!prazo || prazo.estado !== "estourado") continue;

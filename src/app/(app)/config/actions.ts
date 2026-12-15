@@ -8,7 +8,7 @@ import { setSettings } from "@/server/settings";
 import { auditar } from "@/server/permissoes";
 import { ETAPAS } from "@/server/etapas";
 import { parseHorarios } from "@/server/ciclo";
-import { MODOS_GESTOR } from "@/server/gestor-modo";
+import { chaveDaDecisao, DECISOES, MODOS_GESTOR } from "@/server/gestor-modo";
 
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 
@@ -44,6 +44,20 @@ export async function saveConfig(formData: FormData) {
   patch.automacao_ativa = formData.get("automacao_ativa") === "on" ? "on" : "off";
   patch.automacao_gestor = formData.get("automacao_gestor") === "on" ? "on" : "off";
 
+  // Arte: limites da assinatura e o desvio pelo OpenRouter. Estes três
+  // primeiros existiam só no banco, editados à mão; o piso é o que segurou a
+  // geração por uma semana sem ninguém conseguir ver de onde vinha.
+  patch.arte_automatica = formData.get("arte_automatica") === "on" ? "on" : "off";
+  const teto = Number(str(formData, "arte_teto_creditos"));
+  if (Number.isFinite(teto) && teto >= 0 && teto <= 10000) patch.arte_teto_creditos = String(Math.round(teto));
+  const piso = Number(str(formData, "arte_piso_saldo"));
+  if (Number.isFinite(piso) && piso >= 0 && piso <= 100000) patch.arte_piso_saldo = String(Math.round(piso));
+  patch.openrouter_arte = formData.get("openrouter_arte") === "on" ? "on" : "off";
+  // chave write-only, como as outras: campo em branco não apaga o que está lá
+  const orKey = str(formData, "openrouter_api_key");
+  if (orKey) patch.openrouter_api_key = orKey;
+  patch.openrouter_imagem_modelo = str(formData, "openrouter_imagem_modelo");
+
   // Ciclo diário: a janela em que o dia inteiro nasce e vai pro ar.
   // Valores fora do razoável são descartados aqui, não gravados torto: o quadro
   // inteiro é desenhado em cima desses números.
@@ -55,6 +69,13 @@ export async function saveConfig(formData: FormData) {
   if ((MODOS_GESTOR as readonly string[]).includes(modo)) {
     patch.gestor_modo = modo;
     patch.auto_aprovar_no_prazo = modo === "auto" ? "on" : "off";
+  }
+  // O posto de cada decisão. "padrao" é gravado como está, e não apagado: a
+  // leitura já ignora valor fora da lista e cai no geral, então gravar a
+  // palavra é mais simples que apagar a linha e deixa o banco legível.
+  for (const d of DECISOES) {
+    const v = str(formData, chaveDaDecisao(d));
+    if (v) patch[chaveDaDecisao(d)] = (MODOS_GESTOR as readonly string[]).includes(v) ? v : "padrao";
   }
   const horarios = parseHorarios(str(formData, "ciclo_horarios"));
   if (horarios.length) patch.ciclo_horarios = horarios.join(",");
