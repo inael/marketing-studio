@@ -13,6 +13,7 @@ function deps(overrides: any = {}) {
     logPublish: vi.fn().mockResolvedValue(undefined),
     marcarIgConferido: vi.fn().mockResolvedValue(undefined),
     marcarIgRecusado: vi.fn().mockResolvedValue(undefined),
+    notificar: vi.fn().mockResolvedValue(undefined),
     env: {},
     ...overrides,
   };
@@ -63,6 +64,20 @@ describe("publishPost", () => {
     const d = deps({ publishImages: vi.fn().mockRejectedValue(new Error("Graph API 400: the image is not accessible")) });
     await publishPost("p1", d as any);
     expect(d.marcarIgRecusado).not.toHaveBeenCalled();
+  });
+
+  it("falha de publicação avisa o time", async () => {
+    const d = deps({ publishImages: vi.fn().mockRejectedValue(new Error("boom")) });
+    await publishPost("p1", d as any);
+    expect(d.notificar).toHaveBeenCalledWith(
+      expect.objectContaining({ tipo: "acao", href: "/posts/p1" })
+    );
+  });
+
+  it("publicação que deu certo não avisa ninguém", async () => {
+    const d = deps();
+    await publishPost("p1", d as any);
+    expect(d.notificar).not.toHaveBeenCalled();
   });
 
   it("carimbo que falha não derruba post que já saiu", async () => {

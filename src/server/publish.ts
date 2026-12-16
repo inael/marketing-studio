@@ -2,7 +2,8 @@ import { getPost, setPostStatus } from "./posts";
 import { publishImages, publishReelPost, publishStoryPost } from "./graph";
 import { formatCaption } from "@/lib/caption";
 import { sql } from "./db";
-import { ehTokenRecusado, marcarIgConferido, marcarIgRecusado } from "./credencial-ig";
+import { credencialDa, ehTokenRecusado, marcarIgConferido, marcarIgRecusado } from "./credencial-ig";
+import { notificar } from "./notificacoes";
 
 async function getBrandById(id: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -21,6 +22,7 @@ type Deps = {
   logPublish: typeof logPublish;
   marcarIgConferido: typeof marcarIgConferido;
   marcarIgRecusado: typeof marcarIgRecusado;
+  notificar: typeof notificar;
   env: Record<string, string | undefined>;
 };
 const realDeps: Deps = {
@@ -31,17 +33,23 @@ const realDeps: Deps = {
   logPublish,
   marcarIgConferido,
   marcarIgRecusado,
+  notificar,
   env: process.env,
 };
 
+// A escolha da credencial mora em `credencial-ig.ts`, junto com a varredura e
+// com o carimbo, porque as três precisam concordar sobre QUAL credencial é a
+// desta marca. Enquanto a regra estava copiada aqui, conferir uma credencial e
+// publicar com outra era uma troca de `if` de distância.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function resolveAccount(brand: any, env: Record<string, string | undefined>) {
-  if (brand.ig_user_id && brand.ig_token) return { igUserId: brand.ig_user_id, token: brand.ig_token };
-  const p = brand.slug.toUpperCase();
-  const id = env[`META_${p}_IG_USER_ID`];
-  const tok = env[`META_${p}_ACCESS_TOKEN`];
-  if (id && tok) return { igUserId: id, token: tok };
-  throw new Error(`sem credenciais IG pra brand ${brand.slug}`);
+  const acc = credencialDa(brand, env);
+  if (!acc) throw new Error(`sem credenciais IG pra brand ${brand.slug}`);
+  if (acc.origem === "ambiente") {
+    // bloco 2.2: o fallback deixa de ser silencioso. Nunca o token, só o fato.
+    console.info(`[publish] ${brand.slug}: credencial do ambiente (META_${brand.slug.toUpperCase()}_*), nao do banco`);
+  }
+  return { igUserId: acc.igUserId, token: acc.token };
 }
 
 export async function publishPost(
@@ -88,6 +96,20 @@ export async function publishPost(
     if (ehTokenRecusado(error)) {
       await carimbar(() => deps.marcarIgRecusado(brand.id), post.brand_id);
     }
+    // Post que falha vira uma linha `failed` no banco e mais nada. O mais
+    // antigo esperou quatro meses assim, porque ninguém consulta o banco para
+    // saber se a publicação deu certo. Avisar é o que transforma a falha em
+    // algo que alguém decide: republicar, corrigir ou devolver para rascunho.
+    await carimbar(
+      () =>
+        deps.notificar({
+          tipo: "acao",
+          titulo: `Post de ${brand.nome ?? brand.slug} não publicou`,
+          detalhe: error.slice(0, 300),
+          href: `/posts/${postId}`,
+        }),
+      post.brand_id
+    );
     return { ok: false, error };
   }
 }

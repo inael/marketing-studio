@@ -1,5 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { ehTokenRecusado } from "./credencial-ig";
+import { credencialDa, ehTokenRecusado } from "./credencial-ig";
+
+describe("credencialDa", () => {
+  const env = { META_ITBOOSTER_IG_USER_ID: "IG_ENV", META_ITBOOSTER_ACCESS_TOKEN: "T_ENV" };
+
+  it("o banco ganha do ambiente quando tem as duas pontas", () => {
+    const r = credencialDa({ id: "b1", slug: "itbooster", ig_user_id: "IG_DB", ig_token: "T_DB" }, env);
+    expect(r).toEqual({ igUserId: "IG_DB", token: "T_DB", origem: "banco" });
+  });
+
+  it("cai para o ambiente, e diz que caiu", () => {
+    // O `origem` é o ponto: sem ele o fallback era silencioso, e a marca cuja
+    // credencial sumiu do banco parecia igual à que usa o ambiente de propósito.
+    const r = credencialDa({ id: "b1", slug: "itbooster", ig_user_id: null, ig_token: null }, env);
+    expect(r).toEqual({ igUserId: "IG_ENV", token: "T_ENV", origem: "ambiente" });
+  });
+
+  it("credencial pela metade não serve", () => {
+    // Meio token publica tão bem quanto nenhum, e o erro que a Meta devolve
+    // para um id sem token manda procurar no lugar errado.
+    expect(credencialDa({ id: "b1", slug: "itbooster", ig_user_id: "IG_DB", ig_token: null }, {})).toBe(null);
+    expect(credencialDa({ id: "b1", slug: "outra", ig_user_id: null, ig_token: null }, env)).toBe(null);
+  });
+});
 
 // As mensagens abaixo são o texto que `graph.ts` monta ao redor da resposta da
 // Meta: `Graph API <status>: <corpo>`. Testar o texto inteiro, e não só a

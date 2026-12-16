@@ -9,6 +9,18 @@ async function graphCall(token: string, method: "GET" | "POST", path: string, pa
   return res.json();
 }
 
+/**
+ * A conta responde com este token? (varredura de credencial)
+ *
+ * É a chamada mais barata que prova as duas coisas de uma vez: que o token
+ * vale e que ele dá acesso àquela conta. Pedir `username` e não só `id` é de
+ * propósito: um token válido de OUTRA conta responderia o id que a URL já
+ * pedia, e a resposta pareceria certa.
+ */
+export async function conferirConta(acc: IgAccount): Promise<{ username?: string }> {
+  return graphCall(acc.token, "GET", acc.igUserId, { fields: "id,username" });
+}
+
 async function waitReady(token: string, containerId: string, attempts = 30, sleepMs = 3000) {
   for (let i = 0; i < attempts; i++) {
     const s = await graphCall(token, "GET", containerId, { fields: "status_code" });

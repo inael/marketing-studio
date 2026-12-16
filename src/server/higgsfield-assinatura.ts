@@ -49,6 +49,15 @@ const CLIENT_ID_CLI = "sRGCQJvvJkPrrtRj";
  * `higgsfield model list --video` e troque em `app_settings.video_modelo` se
  * preciso: um job_type inexistente faz o gateway responder 400 na hora, sem
  * gastar crédito.
+ *
+ * CONFERIDO em 16/12/2026 contra o catálogo ao vivo: `seedance_2_0` existe
+ * (Seedance 2.0, Bytedance), aceita 4 a 15s e 9:16, que é o formato do reel.
+ *
+ * Um detalhe do catálogo que ainda não foi testado com crédito de verdade: o
+ * parâmetro `mode` tem default `std`, e `std` exige plano Plus ou superior
+ * (`fast` serve a partir do Basic e só vai até 720p). Como este módulo não
+ * manda `mode`, quem decide é o default do gateway. Se o primeiro vídeo voltar
+ * com erro de plano, é aqui que se manda `mode: "fast"`.
  */
 export const MODELO_VIDEO_PADRAO = "seedance_2_0";
 
