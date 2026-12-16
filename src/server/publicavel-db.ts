@@ -34,23 +34,21 @@ async function linhas(apenas?: string): Promise<LinhaMarca[]> {
   // A contagem de horários vem por subconsulta, e não por join com group by,
   // para que a marca SEM horário apareça com zero em vez de sumir da lista.
   // Marca que some da lista não fica bloqueada: fica esquecida.
-  const base = sql<LinhaMarca[]>`
+  //
+  // Aqui havia um `catch` que, se a consulta falhasse, repetia a leitura com
+  // `null` e `false` no lugar de `ig_validado_em` e `ig_invalido`. Existia
+  // para o intervalo entre o deploy do código e o da migration que cria as
+  // duas colunas. A migration nunca foi escrita (só veio na 0029), então o
+  // caminho degradado era o único que rodava, e engolia junto qualquer outro
+  // erro de banco respondendo que nenhuma credencial fora recusada. Agora as
+  // colunas existem: se a consulta falhar, é problema de verdade e precisa
+  // aparecer, não ser convertido em otimismo.
+  return sql<LinhaMarca[]>`
     select b.id, b.slug, b.ig_user_id, b.ig_token, b.linkedin_org_id,
            b.ig_validado_em, b.ig_invalido,
            (select count(*) from brand_timeslots t where t.brand_id = b.id) as horarios
     from brands b
     where b.ativo ${apenas ? sql`and b.id = ${apenas}` : sql``}`;
-  try {
-    return await base;
-  } catch {
-    // antes da migração do bloco 2 as colunas de validação não existem
-    return await sql<LinhaMarca[]>`
-      select b.id, b.slug, b.ig_user_id, b.ig_token, b.linkedin_org_id,
-             null::timestamptz as ig_validado_em, false as ig_invalido,
-             (select count(*) from brand_timeslots t where t.brand_id = b.id) as horarios
-      from brands b
-      where b.ativo ${apenas ? sql`and b.id = ${apenas}` : sql``}`;
-  }
 }
 
 export async function marcaPublicavel(brandId: string): Promise<Publicavel> {

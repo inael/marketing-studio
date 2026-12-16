@@ -3,10 +3,16 @@
 // POR QUE ISTO FOI REESCRITO (09/12/2026): a versao anterior tinha a lista de
 // arquivos escrita a mao e continha so a 0001 e o seed. As migrations 0002 a
 // 0021 NUNCA passaram por aqui; foram aplicadas a mao, uma por uma, e algumas
-// ficaram pelo caminho. Foi assim que `ig_validado_em` e `ig_invalido`
-// (migration 0009) acabaram ausentes do banco de producao, e `publicavel-db.ts`
-// passou a cair sempre no `catch` do caminho degradado. Um migrate que esquece
-// arquivo novo nao protege ninguem: ele mente dizendo "ok".
+// ficaram pelo caminho. Um migrate que esquece arquivo novo nao protege
+// ninguem: ele mente dizendo "ok".
+//
+// CORRECAO (16/12/2026): este comentario dizia que `ig_validado_em` e
+// `ig_invalido` eram da migration 0009 e tinham ficado pelo caminho. Nao
+// eram. A 0009 so cria `ig_token_expira_em`; as duas colunas nunca foram
+// escritas em migration nenhuma, e por isso o `catch` de `publicavel-db.ts`
+// rodava em toda chamada. Agora elas existem, na 0029. O erro de diagnostico
+// ficou registrado porque custou uma semana: procurou-se por um arquivo
+// perdido quando o arquivo nunca tinha sido escrito.
 //
 // Agora: le o diretorio, ordena por nome, e aplica o que ainda nao foi aplicado,
 // registrando em `schema_migrations`. Cada arquivo roda numa transacao; se

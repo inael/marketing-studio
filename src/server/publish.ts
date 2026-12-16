@@ -2,6 +2,7 @@ import { getPost, setPostStatus } from "./posts";
 import { publishImages, publishReelPost, publishStoryPost } from "./graph";
 import { formatCaption } from "@/lib/caption";
 import { sql } from "./db";
+import { ehTokenRecusado, marcarIgConferido, marcarIgRecusado } from "./credencial-ig";
 
 async function getBrandById(id: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,9 +19,20 @@ type Deps = {
   publishImages: typeof publishImages;
   setPostStatus: typeof setPostStatus;
   logPublish: typeof logPublish;
+  marcarIgConferido: typeof marcarIgConferido;
+  marcarIgRecusado: typeof marcarIgRecusado;
   env: Record<string, string | undefined>;
 };
-const realDeps: Deps = { getPost, getBrandById, publishImages, setPostStatus, logPublish, env: process.env };
+const realDeps: Deps = {
+  getPost,
+  getBrandById,
+  publishImages,
+  setPostStatus,
+  logPublish,
+  marcarIgConferido,
+  marcarIgRecusado,
+  env: process.env,
+};
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function resolveAccount(brand: any, env: Record<string, string | undefined>) {
@@ -60,12 +72,31 @@ export async function publishPost(
     }
     await deps.logPublish(postId, "ig", "published", mediaId, null);
     await deps.setPostStatus(postId, "published", { external_url: permalink });
+    // O post JÁ SAIU. Daqui para baixo nada pode derrubar a publicação: o
+    // carimbo da credencial é contabilidade, e falhar nele não desfaz um post
+    // que está no ar. Sem este `catch` próprio, um erro aqui cairia no `catch`
+    // de fora e marcaria como `failed` um post publicado.
+    await carimbar(() => deps.marcarIgConferido(brand.id), post.brand_id);
     return { ok: true, url: permalink };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (e: any) {
     const error = e?.message ?? String(e);
     await deps.logPublish(postId, "ig", "failed", null, error);
     await deps.setPostStatus(postId, "failed", { erro: error });
+    // Só a recusa de token mancha a marca. Qualquer outra falha é do post, e
+    // a marca segue publicando o próximo.
+    if (ehTokenRecusado(error)) {
+      await carimbar(() => deps.marcarIgRecusado(brand.id), post.brand_id);
+    }
     return { ok: false, error };
+  }
+}
+
+/** o carimbo da credencial nunca muda o destino do post: no pior caso, só avisa */
+async function carimbar(fn: () => Promise<void>, brandId: string) {
+  try {
+    await fn();
+  } catch (e) {
+    console.error(`[publish] nao consegui carimbar a credencial da marca ${brandId}:`, e);
   }
 }

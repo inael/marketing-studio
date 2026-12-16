@@ -11,10 +11,14 @@ function deps(overrides: any = {}) {
     publishImages: vi.fn().mockResolvedValue({ mediaId: "M1", permalink: "https://insta/p/x" }),
     setPostStatus: vi.fn().mockResolvedValue(undefined),
     logPublish: vi.fn().mockResolvedValue(undefined),
+    marcarIgConferido: vi.fn().mockResolvedValue(undefined),
+    marcarIgRecusado: vi.fn().mockResolvedValue(undefined),
     env: {},
     ...overrides,
   };
 }
+
+const RECUSA = 'Graph API 400: {"error":{"message":"Error validating access token","type":"OAuthException","code":190}}';
 
 describe("publishPost", () => {
   it("publica post aprovado e marca published", async () => {
@@ -37,5 +41,37 @@ describe("publishPost", () => {
     const r = await publishPost("p1", d as any);
     expect(r).toEqual({ ok: false, error: "boom" });
     expect(d.setPostStatus).toHaveBeenCalledWith("p1", "failed", { erro: "boom" });
+  });
+
+  it("post publicado conta como conferência da credencial", async () => {
+    const d = deps();
+    await publishPost("p1", d as any);
+    expect(d.marcarIgConferido).toHaveBeenCalledWith("b1");
+    expect(d.marcarIgRecusado).not.toHaveBeenCalled();
+  });
+
+  it("token recusado pela Meta marca a marca, e não só o post", async () => {
+    const d = deps({ publishImages: vi.fn().mockRejectedValue(new Error(RECUSA)) });
+    const r = await publishPost("p1", d as any);
+    expect(r.ok).toBe(false);
+    expect(d.marcarIgRecusado).toHaveBeenCalledWith("b1");
+  });
+
+  it("falha que não é de token deixa a marca em paz", async () => {
+    // O ponto da trava: imagem fora do ar para UM post, não a produção inteira
+    // da marca até alguém reconectar a conta sem motivo.
+    const d = deps({ publishImages: vi.fn().mockRejectedValue(new Error("Graph API 400: the image is not accessible")) });
+    await publishPost("p1", d as any);
+    expect(d.marcarIgRecusado).not.toHaveBeenCalled();
+  });
+
+  it("carimbo que falha não derruba post que já saiu", async () => {
+    // Sem o catch próprio em volta do carimbo, este erro cairia no catch de
+    // fora e marcaria como `failed` um post que está publicado no Instagram.
+    const d = deps({ marcarIgConferido: vi.fn().mockRejectedValue(new Error("banco fora")) });
+    const r = await publishPost("p1", d as any);
+    expect(r).toEqual({ ok: true, url: "https://insta/p/x" });
+    expect(d.setPostStatus).toHaveBeenCalledWith("p1", "published", { external_url: "https://insta/p/x" });
+    expect(d.setPostStatus).not.toHaveBeenCalledWith("p1", "failed", expect.anything());
   });
 });

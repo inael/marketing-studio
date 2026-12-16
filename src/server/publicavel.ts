@@ -51,11 +51,15 @@ function diasDesde(quando: string | Date, agora: Date): number | null {
  * Decide se a marca pode receber geração automática.
  *
  * Sobre a validade de 30 dias: a credencial que NUNCA foi conferida passa. É
- * deliberado. A varredura diária que carimba `igValidadoEm` ainda não existe
- * (bloco 2 da spec), e exigir o carimbo antes de alguém o escrever bloquearia
- * todas as marcas no primeiro dia, inclusive a única que publica hoje. O que
- * reprova é a conferência que FALHOU, que é informação de verdade; a ausência
- * de conferência é ausência de informação, e não deve ser lida como culpa.
+ * deliberado. Exigir o carimbo bloquearia todas as marcas no dia em que a
+ * conferência entrou, inclusive as que publicam sem problema. O que reprova é
+ * a conferência que FALHOU, que é informação de verdade; a ausência de
+ * conferência é ausência de informação, e não deve ser lida como culpa.
+ *
+ * Desde 16/12 quem carimba é a publicação (`credencial-ig.ts`): cada post que
+ * sai conta como conferência, e a recusa da Meta marca a marca. Uma varredura
+ * diária dedicada ainda vale, para a marca que passa semanas sem publicar e
+ * cujo token vence em silêncio.
  */
 export function avaliarMarca(d: DadosPublicacao, agora = new Date()): Publicavel {
   const faltando: Falta[] = [];
