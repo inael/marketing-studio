@@ -16,6 +16,7 @@ const marcas = await sql`
   select b.slug, b.ativo,
          (b.ig_user_id is not null and b.ig_token is not null) as ig_banco,
          b.ig_token_expira_em,
+         b.ig_validado_em, b.ig_invalido,
          b.linkedin_org_id is not null as li,
          (select count(*) from brand_timeslots t where t.brand_id = b.id) as horarios,
          (select count(*) from posts p where p.brand_id = b.id and p.status = 'draft' and p.deleted_at is null) as rascunhos,
@@ -23,14 +24,27 @@ const marcas = await sql`
             and (p.media is null or cardinality(p.media) = 0)) as sem_midia
   from brands b where b.ativo order by b.slug`;
 
-console.log("marca            | IG | horarios | rascunhos | sem midia | trava");
+// "conferido" e a leitura de ig_validado_em / ig_invalido (migration 0029).
+// Quem escreve as duas e a publicacao: cada post que sai carimba a data, e a
+// recusa da Meta marca RECUSADO. Marca que nunca publicou mostra "nunca", e
+// isso nao a bloqueia de proposito: ausencia de conferencia e ausencia de
+// informacao, nao culpa.
+function conferencia(m) {
+  if (m.ig_invalido) return "RECUSADO";
+  if (!m.ig_validado_em) return "nunca";
+  const dias = Math.floor((Date.now() - new Date(m.ig_validado_em).getTime()) / 86_400_000);
+  return dias === 0 ? "hoje" : `ha ${dias}d`;
+}
+
+console.log("marca            | IG | conferido | horarios | rascunhos | sem midia | trava");
 for (const m of marcas) {
   const falta = [];
   if (!m.ig_banco) falta.push("sem credencial IG");
+  if (m.ig_invalido) falta.push("TOKEN RECUSADO: reconecte a conta");
   if (m.ig_token_expira_em && new Date(m.ig_token_expira_em) < new Date()) falta.push("token vencido");
   if (Number(m.horarios) === 0) falta.push("SEM HORARIO");
   console.log(
-    `${m.slug.padEnd(16)} | ${m.ig_banco ? "ok" : "--"} | ${String(m.horarios).padStart(8)} | ` +
+    `${m.slug.padEnd(16)} | ${m.ig_banco ? "ok" : "--"} | ${conferencia(m).padStart(9)} | ${String(m.horarios).padStart(8)} | ` +
     `${String(m.rascunhos).padStart(9)} | ${String(m.sem_midia).padStart(9)} | ${falta.join(", ") || "pronta"}`,
   );
 }
