@@ -56,23 +56,38 @@ podem ser apagadas no GitHub.
   outras rotas.
 - `423c1cc` suprime o aviso de hidratacao do tema escuro.
 
+## Fechado hoje, 16/12
+
+**`ig_validado_em` e `ig_invalido` existem** (migration `0029`, commit
+`00ca6ac`), o `catch` degradado de `publicavel-db.ts` saiu, e a publicacao
+passou a escrever as duas colunas (`src/server/credencial-ig.ts`): post que sai
+conta como conferencia, recusa da Meta marca a marca. So recusa de
+autenticacao marca; imagem fora do ar continua sendo falha do post.
+
+No caminho apareceu outra coisa. A tabela `schema_migrations` tinha 23 linhas e
+o diretorio, 29 arquivos. As migrations `0024` a `0028` estavam aplicadas no
+banco mas nao registradas, porque foram rodadas a mao. O `migrate.mjs` as
+listava como pendentes, e rodar o lote inteiro teria reexecutado os dois
+`update personas set departamentos` da `0025`, sobrescrevendo ajuste manual.
+As cinco foram registradas como baseline e so a `0029` rodou de verdade. Vale
+a regra: **migration nova entra pelo `migrate.mjs`, nunca pelo psql**, senao o
+registro volta a divergir e o proximo lote vira roleta.
+
 ## O que falta, em ordem de risco
 
-1. **`ig_validado_em` e `ig_invalido` nao existem no banco.** `publicavel-db.ts`
-   le as duas colunas e nenhuma das 28 migrations as cria, entao toda chamada
-   cai no `catch` e segue pelo caminho degradado. Funciona por acidente, nao
-   por desenho. E a correcao mais barata da lista.
-2. **Token do Instagram** (blocos 2.2 / 2.4 / 2.5): fallback logado na
-   credencial do banco, marcar a marca como pendente quando a renovacao do
-   token falhar, e varredura para garantir que nenhum token aparece em tela ou
-   log. Agora pesa mais: cinco marcas publicam, nao uma.
-3. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
+1. **Token do Instagram, o que sobrou dos blocos 2.2 / 2.4 / 2.5.** A marcacao
+   da credencial recusada saiu hoje, pelo caminho da publicacao. Falta o
+   fallback logado na credencial do banco, a varredura diaria (a marca que
+   passa semanas sem publicar tem o token vencendo em silencio, porque so quem
+   publica carimba), e a varredura que garante que nenhum token aparece em
+   tela ou log. Agora pesa mais: cinco marcas publicam, nao uma.
+2. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
    horario as tres. Trabalho de configuracao, depende de criar os logins.
-4. **O post que falhou.** Um `failed` no banco, sem ninguem olhando. Nao ha
+3. **O post que falhou.** Um `failed` no banco, sem ninguem olhando. Nao ha
    tela nem alerta para publicacao que falha.
-5. **`MODELO_VIDEO_PADRAO`**: `seedance_2_0` nunca foi conferido contra o
+4. **`MODELO_VIDEO_PADRAO`**: `seedance_2_0` nunca foi conferido contra o
    catalogo ao vivo da Higgsfield. Video continua sem caminho automatico.
-6. **Posto do gestor na Config.** O geral esta `on`, e so a decisao `publicar`
+5. **Posto do gestor na Config.** O geral esta `on`, e so a decisao `publicar`
    ficou em `auto` por heranca do `automacao_gestor` antigo. Cada decisao
    precisa de um posto escolhido a mao.
 
