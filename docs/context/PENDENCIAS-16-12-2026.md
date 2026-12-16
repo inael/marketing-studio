@@ -73,23 +73,70 @@ As cinco foram registradas como baseline e so a `0029` rodou de verdade. Vale
 a regra: **migration nova entra pelo `migrate.mjs`, nunca pelo psql**, senao o
 registro volta a divergir e o proximo lote vira roleta.
 
+### Segunda rodada: a varredura, o fallback e a limpeza
+
+**Varredura diaria (bloco 2.4)**, em `conferirCredenciais`, dentro da
+manutencao das 3h30. Confere cada credencial contra a Graph DEPOIS de renovar
+os tokens que vencem, porque conferir o token velho diria pouco. Falha de rede
+nao escreve nada. A notificacao sai so na virada, nao todo dia.
+
+Exercida ao vivo agora (`CREDENCIAL_E2E=1 npx vitest run
+src/server/credencial-ig.e2e.test.ts`): **as cinco credenciais foram aceitas
+pela Meta e carimbadas**, as tres marcas sem conta ficaram sem carimbo.
+
+**Fallback que deixa rastro (bloco 2.2)**: a escolha da credencial saiu de
+`publish.ts` para `credencial-ig.ts`, junto da varredura e do carimbo, porque
+as tres precisam concordar sobre qual credencial e a da marca. Cair para o
+ambiente agora registra o fato, nunca o token.
+
+**Falha que avisa**: post que falha vira notificacao com link para o post. O
+`failed` mais antigo esperou desde 14/08 so porque ninguem consulta o banco.
+
+**Nenhum token em tela ou log (bloco 2.5)**: `node scripts/diag-segredos.mjs`,
+que procura `console.*` com segredo ou com a marca inteira, prop de componente
+client com nome de segredo, e resposta de API devolvendo a marca. Nada a
+corrigir hoje. Testado com um vazamento plantado antes de merecer confianca.
+
+**Esquema conferido**: `node scripts/diag-esquema.mjs` compara o DDL dos
+arquivos com o `information_schema`. 29 de 29 registradas, 20 tabelas, 53
+colunas e 25 indices presentes, constraints conferidas a mao (inclusive
+`posts_status_check`, que precisa aceitar `archived`).
+
+**`MODELO_VIDEO_PADRAO` conferido** contra o catalogo ao vivo: `seedance_2_0`
+existe, aceita 4 a 15s e 9:16. Anotado que o default `mode: std` exige plano
+Plus; se o primeiro video voltar com erro de plano, e so mandar `mode: fast`.
+
+**Limpeza**: 401 linhas que nao rodavam. `higgsfield.ts` e `higgsfield-saldo.ts`
+falavam com a API REST por chave, caminho substituido pela assinatura e pelo
+desvio do OpenRouter; so eram importados um pelo outro e pelo proprio teste.
+`app-nav.tsx` foi substituido por `side-nav` quando o menu mudou.
+
+Sobraram 23 funcoes exportadas que ninguem importa (`createBrand`,
+`deletePost`, `listDueScheduled`, `estadoDaApi` entre outras). **Nao foram
+removidas de proposito**: sao operacoes de CRUD que a proxima tela pode usar, e
+apagar interface interna legitima nao e limpeza, e perda. Ficam listadas aqui
+como divida conhecida, para decidir com a tela na mao.
+
+O lint tem 28 erros e 31 avisos pre-existentes, quase todos `no-explicit-any`,
+boa parte na pasta `remotion/`. Nenhum nos arquivos tocados hoje. Arrumar isso
+e um trabalho proprio, nao um efeito colateral.
+
 ## O que falta, em ordem de risco
 
-1. **Token do Instagram, o que sobrou dos blocos 2.2 / 2.4 / 2.5.** A marcacao
-   da credencial recusada saiu hoje, pelo caminho da publicacao. Falta o
-   fallback logado na credencial do banco, a varredura diaria (a marca que
-   passa semanas sem publicar tem o token vencendo em silencio, porque so quem
-   publica carimba), e a varredura que garante que nenhum token aparece em
-   tela ou log. Agora pesa mais: cinco marcas publicam, nao uma.
-2. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
-   horario as tres. Trabalho de configuracao, depende de criar os logins.
-3. **O post que falhou.** Um `failed` no banco, sem ninguem olhando. Nao ha
-   tela nem alerta para publicacao que falha.
-4. **`MODELO_VIDEO_PADRAO`**: `seedance_2_0` nunca foi conferido contra o
-   catalogo ao vivo da Higgsfield. Video continua sem caminho automatico.
-5. **Posto do gestor na Config.** O geral esta `on`, e so a decisao `publicar`
+1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
+   horario as tres. Trabalho de configuracao, depende de criar os logins. E a
+   unica coisa entre o estudio de hoje e as oito marcas publicando.
+2. **Video sem caminho automatico.** O modelo esta conferido, mas nenhum post
+   de video sai sozinho ainda: falta exercer `seedance_2_0` com credito de
+   verdade uma vez, e e ai que se descobre se o plano aceita `mode: std`.
+3. **Posto do gestor na Config.** O geral esta `on`, e so a decisao `publicar`
    ficou em `auto` por heranca do `automacao_gestor` antigo. Cada decisao
    precisa de um posto escolhido a mao.
+4. **O post `failed` de 14/08 da `usetokia`.** Falhou por falta de credencial,
+   que a marca ja tem. Continua `failed` porque republicar em dezembro um post
+   escrito em agosto e decisao de quem escreveu, nao de quem conserta o
+   encanamento: o botao "Voltar para rascunho" na tela de Posts resolve.
+5. **23 funcoes exportadas sem uso** e o lint pre-existente, descritos acima.
 
 ## Fora do app
 
