@@ -49,10 +49,28 @@ for (const m of marcas) {
   );
 }
 
+// `gestor_modo` entra aqui porque e a chave que manda desde 19/12: ela vence
+// o `automacao_gestor` antigo, e ler so o antigo diria que a publicacao esta
+// no automatico mesmo depois de alguem ter desligado o gestor pelo geral.
 const s = await sql`select key, value from app_settings where key in
-  ('automacao_ativa','automacao_gestor','posts_por_ciclo','higgsfield_oauth')`;
+  ('automacao_ativa','automacao_gestor','gestor_modo','gestor_modo_publicar',
+   'ciclo_posts_por_ciclo','posts_por_ciclo','higgsfield_oauth')
+  order by key`;
 console.log("\nsettings:");
 for (const r of s) console.log(`  ${r.key} = ${r.key === "higgsfield_oauth" ? "(credencial presente)" : r.value}`);
+
+// o posto que vale para publicar, resolvido na mesma ordem do app:
+// chave da decisao, depois o geral, e so entao a chave antiga
+const cfg = Object.fromEntries(s.map((r) => [r.key, r.value]));
+const postos = ["off", "consultor", "auto"];
+const publicar = postos.includes(cfg.gestor_modo_publicar)
+  ? `${cfg.gestor_modo_publicar} (chave da decisao)`
+  : postos.includes(cfg.gestor_modo)
+    ? `${cfg.gestor_modo} (posto geral)`
+    : cfg.automacao_gestor === "on"
+      ? "auto (heranca do automacao_gestor)"
+      : "off";
+console.log(`  -> publicar vale: ${publicar}`);
 
 const est = await sql`select status, count(*) from posts group by status order by 2 desc`;
 console.log("\nposts por status:", est.map((r) => `${r.status}=${r.count}`).join("  "));
