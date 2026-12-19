@@ -151,9 +151,21 @@ tomou ainda.
 
 ## O que falta, em ordem de risco
 
-1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
-   horario as tres. Trabalho de configuracao, depende de criar os logins. E a
-   unica coisa entre o estudio de hoje e as oito marcas publicando.
+1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`.** Os
+   horarios das tres foram criados em 19/12 (darkemail ter/qui 11h, assinaagora
+   ter/qui 16h, simpleszap seg/qua/sex 16h, faixas que nao colidem com as cinco
+   que ja publicam), entao a credencial e a unica coisa que falta: o diagnostico
+   mostra `sem credencial IG` e nada mais.
+
+   O atalho foi procurado e nao existe. `scripts/diag-contas-meta.mjs` mostra
+   que os cinco tokens do banco sao de Pagina, nao de usuario: cada um enxerga
+   so a propria Pagina, e nenhum alcanca uma conta nova. `META_OAUTH_APP_ID` e
+   `META_OAUTH_APP_SECRET` estao em producao, entao o botao funciona; o que
+   falta e o ato de autorizar em `midiaplay.net/marcas/<slug>/conectar`, que
+   pede login do Facebook e so o dono da conta pode dar. Pre-requisito do lado
+   da Meta: a conta precisa ser profissional (Business ou Criador) e estar
+   vinculada a uma Pagina do Facebook que a mesma pessoa administre. Sem isso
+   o seletor abre vazio, e a tela diz em qual dos tres passos parou.
 2. **Video sem caminho automatico.** O modelo esta conferido, mas nenhum post
    de video sai sozinho ainda: falta exercer `seedance_2_0` com credito de
    verdade uma vez, e e ai que se descobre se o plano aceita `mode: std`.
