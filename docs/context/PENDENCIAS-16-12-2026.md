@@ -121,6 +121,34 @@ O lint tem 28 erros e 31 avisos pre-existentes, quase todos `no-explicit-any`,
 boa parte na pasta `remotion/`. Nenhum nos arquivos tocados hoje. Arrumar isso
 e um trabalho proprio, nao um efeito colateral.
 
+## O posto do gestor, escolhido em 19/12
+
+O geral passou a `gestor_modo = auto`: as onze decisoes do gestor, as dez
+editoriais mais `publicar`, ficam no automatico. Nenhuma fora do padrao.
+
+Tres coisas que a escolha tornou verdade e que importam para quem mexer
+nisso depois:
+
+- **A chave e do workspace, nao da marca.** Nao existe posto por marca; o
+  que esta gravado vale para `itbooster`, `freelancego`, `jetsend`,
+  `recapitule` e `usetokia` ao mesmo tempo. Pedir "liga so para uma" exige
+  codigo novo, nao configuracao.
+- **Gravar so o geral teria parado a publicacao.** `modoDaDecisao` le a
+  chave da decisao, depois o geral, e so entao o legado. Um geral em
+  `consultor` venceria o `automacao_gestor = on` e desligaria o que hoje
+  alimenta o Instagram. Como o geral ficou em `auto`, a heranca nao foi
+  contrariada; se um dia o geral mudar, `gestor_modo_publicar` precisa ser
+  gravado a mao antes.
+- **Os 92 cards represados nao vao ao ar por isso.** Nenhum deles tem
+  `scheduled_at`, e `rodarJob` so publica aprovado com horario vencido.
+  Eles caminham pelo fluxo, ganham arte, e param em `pronta` esperando
+  agendamento. O custo e credito de arte, nao post indesejado.
+
+Medido ao vivo: as 23:02 de 19/12 o gestor automatico tirou 82 cards de
+`entrada` de uma vez. O grosso dessa fila e pauta de 05 a 10 de dezembro, ja
+velha; arquiva-la antes que vire arte e uma decisao editorial que ninguem
+tomou ainda.
+
 ## O que falta, em ordem de risco
 
 1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`** e dar
@@ -129,14 +157,11 @@ e um trabalho proprio, nao um efeito colateral.
 2. **Video sem caminho automatico.** O modelo esta conferido, mas nenhum post
    de video sai sozinho ainda: falta exercer `seedance_2_0` com credito de
    verdade uma vez, e e ai que se descobre se o plano aceita `mode: std`.
-3. **Posto do gestor na Config.** O geral esta `on`, e so a decisao `publicar`
-   ficou em `auto` por heranca do `automacao_gestor` antigo. Cada decisao
-   precisa de um posto escolhido a mao.
-4. **O post `failed` de 14/08 da `usetokia`.** Falhou por falta de credencial,
+3. **O post `failed` de 14/08 da `usetokia`.** Falhou por falta de credencial,
    que a marca ja tem. Continua `failed` porque republicar em dezembro um post
    escrito em agosto e decisao de quem escreveu, nao de quem conserta o
    encanamento: o botao "Voltar para rascunho" na tela de Posts resolve.
-5. **23 funcoes exportadas sem uso** e o lint pre-existente, descritos acima.
+4. **23 funcoes exportadas sem uso** e o lint pre-existente, descritos acima.
 
 ## Fora do app
 
