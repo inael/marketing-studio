@@ -1,24 +1,24 @@
 import Link from "next/link";
 import { TesteConexao } from "@/components/teste-conexao";
 import { notFound } from "next/navigation";
-import { getBrand } from "@/server/brands";
+import { getBrand, donosDeContasIg } from "@/server/brands";
 import { getOauthSession } from "@/server/oauth";
 import { finalizeInstagram, finalizeLinkedin } from "../../actions";
 import { PageHeader, btnGhost } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-type Item = { id: string; label: string; sublabel: string; picture: string | null };
+type Item = { id: string; label: string; sublabel: string; picture: string | null; dono?: string };
 
 export default async function ConectarPage({
   params,
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ s?: string }>;
+  searchParams: Promise<{ s?: string; erro?: string }>;
 }) {
   const { slug } = await params;
-  const { s } = await searchParams;
+  const { s, erro } = await searchParams;
   const brand = await getBrand(slug);
   if (!brand) notFound();
   const session = s ? await getOauthSession(s) : null;
@@ -31,6 +31,15 @@ export default async function ConectarPage({
         (session?.orgs ?? []).map((o: any) => ({ id: o.orgId, label: o.name, sublabel: "Página de empresa", picture: null }))
       : // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (session?.accounts ?? []).map((a: any) => ({ id: a.igId, label: `@${a.username}`, sublabel: a.page, picture: a.picture }));
+
+  // Uma conta do Instagram so pode servir a uma marca. As que ja pertencem a
+  // outra aparecem travadas, com o nome da dona, em vez de um botao que leva a
+  // marca errada a publicar no feed alheio.
+  const donos =
+    kind === "instagram"
+      ? await donosDeContasIg(items.map((i) => i.id), brand.id)
+      : new Map<string, { slug: string; nome: string }>();
+  for (const it of items) it.dono = donos.get(it.id)?.nome;
 
   return (
     <>
@@ -86,6 +95,10 @@ export default async function ConectarPage({
 
       <TesteConexao brandId={brand.id} pronto={Boolean(brand.ig_user_id)} />
 
+      {erro && (
+        <p className="mb-3 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">{erro}</p>
+      )}
+
       {items.length === 0 ? (
         <p className="text-sm text-dim">
           Sessão expirada ou nenhuma conta encontrada.{" "}
@@ -103,7 +116,10 @@ export default async function ConectarPage({
                 : finalizeInstagram.bind(null, brand.id, brand.slug, s ?? "", it.id);
             return (
               <form key={it.id} action={action}>
-                <button className="flex w-full items-center gap-3 rounded-lg border border-line bg-panel p-4 text-left transition-colors hover:border-line2">
+                <button
+                  disabled={Boolean(it.dono)}
+                  className="flex w-full items-center gap-3 rounded-lg border border-line bg-panel p-4 text-left transition-colors hover:border-line2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-line"
+                >
                   {it.picture ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
@@ -122,7 +138,11 @@ export default async function ConectarPage({
                     <div className="truncate text-xs text-faint">{it.sublabel}</div>
                   </div>
                   {/* P23: cada conta é um cartão com a ação visível */}
-                  <span className="ml-auto shrink-0 text-xs text-info">Vincular →</span>
+                  {it.dono ? (
+                    <span className="ml-auto shrink-0 text-xs text-faint">já é da {it.dono}</span>
+                  ) : (
+                    <span className="ml-auto shrink-0 text-xs text-info">Vincular →</span>
+                  )}
                 </button>
               </form>
             );

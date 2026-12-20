@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { copiarRetratosParaR2 } from "@/server/personagens-hf";
 import { getLogtoContext } from "@/lib/auth-dev";
 import { logtoConfig } from "@/lib/logto";
-import { updateBrand, type BrandPatch } from "@/server/brands";
+import { updateBrand, type BrandPatch, donosDeContasIg } from "@/server/brands";
 import { addTimeslot, removeTimeslot, listTimeslots } from "@/server/timeslots";
 import { exigirMarca, auditar } from "@/server/permissoes";
 import { addSource, removeSource, type SourceKind } from "@/server/sources";
@@ -143,6 +143,18 @@ export async function finalizeInstagram(
     | { igId: string; pageToken: string; picture?: string | null }
     | undefined;
   if (acc) {
+    // Uma conta do Instagram pertence a uma marca so. A lista da tela mostra
+    // tudo que o login do Facebook alcanca, entao da para clicar na conta de
+    // outro produto sem querer; se isso passasse, o gestor automatico
+    // publicaria o conteudo desta marca no Instagram da outra.
+    const donos = await donosDeContasIg([acc.igId], brandId);
+    const dono = donos.get(acc.igId);
+    if (dono) {
+      redirect(
+        `/marcas/${slug}/conectar?s=${encodeURIComponent(sessionId)}` +
+          `&erro=${encodeURIComponent(`Essa conta já é da marca ${dono.nome}. Escolha outra.`)}`,
+      );
+    }
     // a foto vem como URL assinada do CDN da Meta e expira em semanas. Só vale
     // guardar a cópia no R2: salvar a assinada deixa o avatar quebrado depois.
     const fixa = acc.picture ? await cacheAvatar(acc.picture, brandId) : null;

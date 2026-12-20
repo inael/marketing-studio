@@ -41,6 +41,25 @@ export async function getBrandById(id: string): Promise<Brand | null> {
   return b ?? null;
 }
 
+/**
+ * Quem ja usa cada conta do Instagram, fora a marca informada.
+ *
+ * Existe porque a tela de conectar lista TODAS as contas que o login do
+ * Facebook alcanca, inclusive as que ja pertencem a outras marcas. Sem esta
+ * consulta, um clique curioso vincula a conta de um produto a outro, e o
+ * gestor automatico passa a publicar no Instagram errado.
+ */
+export async function donosDeContasIg(
+  igIds: string[],
+  exceto: string,
+): Promise<Map<string, { slug: string; nome: string }>> {
+  if (igIds.length === 0) return new Map();
+  const linhas = await sql<{ ig_user_id: string; slug: string; nome: string }[]>`
+    select ig_user_id, slug, nome from brands
+    where ig_user_id = any(${igIds}) and id <> ${exceto}`;
+  return new Map(linhas.map((l) => [l.ig_user_id, { slug: l.slug, nome: l.nome }]));
+}
+
 /** só marcas ativas (uso operacional: criar/publicar) */
 export async function listBrands(): Promise<Brand[]> {
   return sql<Brand[]>`select * from brands where ativo order by nome`;
