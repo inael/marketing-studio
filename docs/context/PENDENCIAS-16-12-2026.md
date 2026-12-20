@@ -189,6 +189,14 @@ Paginas sem Instagram, que eram justamente a explicacao que faltava na tela.
    ou Criador) e seja vinculada a Pagina homonima, em Configuracoes, Central de
    Contas. Feito isso, a conta aparece na lista e o botao Vincular resolve.
 
+   **Correcao de 20/12, pelo Inael:** as contas existem. Estao logadas no
+   celular dele, com estes nomes: `simpleszap`, `assinagora` e `dark.email`
+   (este com ponto, diferente do slug `darkemail`). Entao nao e caso de criar
+   conta, e sim de vincular: cada uma precisa ser conta profissional e apontar
+   para a Pagina homonima que JA existe no portfolio It Booster Global. O risco
+   do passo e criar uma Pagina nova em vez de escolher a que existe, o que
+   duplicaria a marca na Meta.
+
    As duas contas livres hoje, `@linkbi.pro` e `@luana.bc.sc`, nao pertencem a
    nenhuma marca do estudio. Os portfolios `linkbi.pro`, `recapitule2026` e
    `DarkEmail` estao vazios: a consolidacao sob o It Booster Global ja e um
