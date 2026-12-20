@@ -23,12 +23,14 @@ Consumo de IA nos ultimos 30 dias: 1237 sugestoes, 71 imagens, 14 insights.
 
 ## 2. Pendencias, em ordem de urgencia
 
-**P1. Creditos da Higgsfield quase no fim (7,84).** Em 30 dias saíram 71
-imagens. Com as tres marcas novas entrando, o ritmo sobe para umas 100 por mes.
-O saldo atual nao paga nem uma semana. O desvio pelo OpenRouter existe e esta
-testado (`src/server/arte-orcamento.ts`), entao nao para tudo, mas a qualidade
-cai sem ninguem decidir isso. **Acao: recarregar ou confirmar que o fallback e
-o caminho oficial de janeiro.**
+**P1. Creditos da Higgsfield no fim (7,84). RESOLVIDO POR DECISAO em 20/12.**
+O Inael escolheu nao recarregar: quando a Higgsfield secar, a arte sai pelo
+OpenRouter. Nada a fazer, porque isso **ja esta em vigor**: o piso de saldo e
+100 e o saldo e 7,84, entao a automacao ja nao encosta na Higgsfield. O desvio
+esta ligado e configurado (`openrouter_arte = on`, chave presente, modelo
+`google/gemini-nano-banana-3`), com teto de 20 imagens por dia, cerca de
+setenta e dois centavos de dolar. **Consequencia aceita: a estetica das marcas
+muda de provedor em janeiro.**
 
 **P2. Nenhum post tem horario marcado.** Os 63 que sairam foram pelo gestor em
 automatico, que publica rascunho do dia com midia. Funciona, mas significa que
@@ -36,11 +38,13 @@ o calendario nao manda em nada: os 20 horarios por semana estao configurados e
 ociosos. **Acao: decidir se o calendario passa a mandar, ou se os horarios sao
 so documentacao.**
 
-**P3. Pauta velha, 82 cards anteriores a 15/12.** Vao ganhar arte e parar em
-`pronta`. Custo: credito de arte gasto em texto de inicio de dezembro.
-Concentracao: itbooster 18, freelancego 14, usetokia 13, jetsend 11,
-recapitule 10, simpleszap 6, assinaagora 5, darkemail 5.
-**Acao: arquivar em lote, ou revisar marca a marca.**
+**P3. Pauta velha. FEITO em 20/12: 57 arquivados.** Dos 82 anteriores a 15/12,
+**57 nao tinham arte e foram arquivados** (`arquivado_por = limpeza-20-12-2026`),
+o que cumpre o objetivo de nao gastar credito com texto velho. Os outros **25
+ja tinham arte gerada e foram preservados de proposito**: arquiva-los jogaria
+fora credito ja pago, o oposto do que a limpeza queria. Esses 25 seguem no
+fluxo e podem ser publicados ou descartados um a um.
+Depois da limpeza o banco tem 35 rascunhos vivos, 59 arquivados, 63 publicados.
 
 **P4. Seis marcas sem cidade.** So `assinaagora` e `itbooster` tem. Sem cidade
 o mapa de concorrencia so consegue listar concorrente nacional, o que empobrece
@@ -66,16 +70,35 @@ O pedido foi "publicar em todas as redes sociais". O estado real:
 | rede | situacao | esforco para ligar |
 |---|---|---|
 | Instagram feed | **publica hoje** | pronto |
-| Facebook | **as 10 Paginas existem, estao conectadas, e o app NAO publica nelas** | baixo: mesma Graph, mesmo token de Pagina, endpoint `/{page-id}/photos`. A permissao `pages_manage_posts` ja esta ativa |
+| Facebook | **ligado em 20/12**: o post que vai para o Instagram sai tambem na Pagina | feito, ver `src/server/publicar-facebook.ts` |
 | Instagram Stories e Reels | o estudio tem workflow de story e reel, mas a publicacao nao cobre | medio: `media_type=STORIES` e `REELS` na mesma API |
 | LinkedIn | codigo existe, barrado de proposito | alto: depende de aprovacao externa (P6) |
 | Threads | perfis existem no portfolio; a permissao `threads_business_basic` que temos serve so para anuncios | alto: precisa da Threads API propria |
 | TikTok | **nao existe no codigo** | alto: integracao nova do zero |
 | YouTube | **nao existe no codigo** | alto, e so faz sentido depois que o video funcionar (P7) |
 
-**A oportunidade obvia e o Facebook.** Dobrar a presenca das 8 marcas sem
-escrever uma linha de pauta nova, reaproveitando o post que ja vai para o
-Instagram. E o unico item desta tabela que paga sozinho o trabalho de fazer.
+**O Facebook foi ligado no mesmo dia deste plano** (commit `83931be`). Dobra a
+presenca das 8 marcas sem escrever uma linha de pauta nova. Tres coisas a saber
+sobre como ficou:
+
+- **O eco nunca derruba o Instagram.** Quando a publicacao no Facebook roda, o
+  post ja esta no ar; falha vira linha em `publish_logs`, nao post `failed`.
+- **Story e reel ficam de fora**, porque o feed do Facebook cortaria o vertical.
+- **Ligar e desligar e uma chave:** `facebook_publicar` em `app_settings`,
+  valor `on`. Sem ela, nada muda.
+
+No caminho apareceu uma armadilha que vale mais do que a feature. A rota de
+OAuth **nao pedia `pages_manage_posts`**. Sete marcas publicavam na Pagina por
+heranca de autorizacoes antigas (51 escopos no token) e a `recapitule`, com
+token mais recente, dava 403 (35 escopos). Reconectar qualquer uma das sete
+teria quebrado a publicacao no Facebook sem relacao visivel com o que foi
+mexido. O escopo agora e pedido explicitamente. **A regra que fica: permissao
+nova entra na lista de `SCOPES` no mesmo commit da funcionalidade, nunca
+confiando no que o token ja traz.**
+
+Para provar sem publicar: `node scripts/diag-facebook.mjs` sobe uma foto com
+`published=false` em cada Pagina, o que exerce token, permissao e endpoint sem
+nada aparecer no feed.
 
 ## 4. Calendario hoje
 
@@ -197,14 +220,20 @@ o buraco de medicao da secao 6. O Blueprint so compensa se a IT Booster for
 vender gestao de trafego como servico; para uso interno, o conhecimento do
 exame nao muda o resultado de um piloto de R$70.
 
-## 8. Ordem sugerida de execucao
+## 8. Ordem de execucao
 
-1. Recarregar Higgsfield ou assumir o fallback (P1)
-2. Arquivar a pauta velha (P3)
-3. Preencher cidade das 6 marcas (P4)
-4. Verificacao de negocio na Meta (A1), que roda em paralelo sem travar nada
-5. Ligar publicacao no Facebook (secao 3), o melhor retorno por esforco
-6. Piloto de midia paga na itbooster, R$7 por dia, 7 dias (secao 6)
-7. Decidir o papel do calendario (P2)
-8. Video em uma marca (P7)
-9. LinkedIn, quando os dados cadastrais estiverem a mao (P6)
+Feito em 20/12, no mesmo dia do plano:
+
+- ~~Decidir o destino da arte (P1)~~ OpenRouter assumido, ja em vigor
+- ~~Arquivar a pauta velha (P3)~~ 57 arquivados, 25 com arte preservados
+- ~~Ligar publicacao no Facebook~~ commit `83931be`, mais a correcao do escopo
+
+A fazer, em ordem:
+
+1. Preencher cidade das 6 marcas (P4), que depende so de informacao
+2. Verificacao de negocio na Meta (A1), que roda em paralelo sem travar nada
+3. Piloto de midia paga na itbooster, R$7 por dia, 7 dias (secao 6)
+4. Decidir o papel do calendario (P2)
+5. Video em uma marca (P7)
+6. LinkedIn, quando os dados cadastrais estiverem a mao (P6)
+7. Divida tecnica (P8)
