@@ -46,9 +46,16 @@ fora credito ja pago, o oposto do que a limpeza queria. Esses 25 seguem no
 fluxo e podem ser publicados ou descartados um a um.
 Depois da limpeza o banco tem 35 rascunhos vivos, 59 arquivados, 63 publicados.
 
-**P4. Seis marcas sem cidade.** So `assinaagora` e `itbooster` tem. Sem cidade
-o mapa de concorrencia so consegue listar concorrente nacional, o que empobrece
-o dossie que alimenta a pauta. **Acao: preencher as seis.**
+**P4. Cidade das marcas. FEITO em 20/12, com uma ressalva.** As seis vazias
+foram preenchidas com **Brasilia**, e a evidencia veio dos proprios sites:
+`jetsend` e `usetokia` publicam o CNPJ **40.949.316/0001-49** e o CEP
+**71950-904**, que e do DF. O dossie da `itbooster` tambem menciona Brasilia.
+
+**A ressalva:** `assinaagora` e `itbooster` ja estavam gravadas como
+**Sao Paulo**, e nao foram alteradas, porque alguem as digitou. Ou a sede e
+Brasilia e essas duas estao erradas, ou sao mercados-alvo deliberados. Decidir
+isso e de quem sabe; o mapa de concorrencia usa a cidade para achar
+concorrente local, entao o valor errado traz o concorrente errado.
 
 **P5. App da Meta em modo desenvolvimento.** Ver secao 6; e o teto do produto.
 
@@ -60,8 +67,31 @@ dedicado `786ldmc2pl6uin` e ligar `LINKEDIN_COMMUNITY_API_APROVADA=on`.
 catalogo, aceita 4 a 15s e 9:16, mas nenhum video saiu. O `mode: std` exige
 plano Plus; se der erro de plano, mandar `mode: fast`.
 
-**P8. Divida tecnica.** Post `failed` de 14/08 da usetokia, 23 funcoes
-exportadas sem uso, 28 erros de lint, 15 arquivos sem commit em `remotion/`.
+**P8. Divida tecnica. Em grande parte fechada em 20/12.**
+
+- ~~Post `failed` de 14/08~~ **arquivado**. Nao foi devolvido para rascunho de
+  proposito: com o gestor em automatico, devolver poderia publicar sozinho um
+  texto de agosto sem ninguem revisar. O banco agora tem **zero** `failed`.
+- ~~15 arquivos sem commit em `remotion/`~~ **commitados** (`ede2e48`): 24
+  arquivos, 2526 linhas, sem os 20 MB de mp3 e mp4, que o `.gitignore` ja
+  excluia por serem derivados do render.
+- **Lint: de 28 erros para 24.** Corrigidos os seguros (aspas em CloseScene,
+  `<a>` para `<Link>` em create-form, supressao documentada em page.tsx). Os
+  24 restantes sao de duas familias e **nao foram tocados de proposito**: uns
+  15 sao `no-explicit-any` em arquivos de teste, onde o `any` e mock; os
+  outros 9 sao regras novas do React Compiler (`setState` dentro de efeito,
+  funcao impura no render) em seis componentes que leem DOM ou
+  `sessionStorage` depois da hidratacao. O padrao ali e intencional e nao
+  produz bug observavel; refatorar seis componentes as cegas, sem teste de
+  interface, trocaria divida cosmetica por risco real.
+- **Atencao com `eslint --fix` neste repo.** Rodado em 20/12, ele trocou dois
+  comentarios `eslint-disable-next-line` legitimos por `{ }`, quebrando a
+  supressao e deixando JSX vazio em `entrar/page.tsx` e `side-nav.tsx`. Foi
+  revertido. **Conferir o diff sempre que usar `--fix` aqui.**
+- 23 funcoes exportadas sem uso: seguem como divida conhecida, pelo motivo ja
+  registrado (sao CRUD que a proxima tela pode usar).
+- As quatro branches do Nilton continuam no GitHub, mergeadas. Nao foram
+  apagadas porque sao de outra pessoa e nao atrapalham nada.
 
 ## 3. Redes: o que existe, o que nao existe
 
@@ -228,12 +258,27 @@ Feito em 20/12, no mesmo dia do plano:
 - ~~Arquivar a pauta velha (P3)~~ 57 arquivados, 25 com arte preservados
 - ~~Ligar publicacao no Facebook~~ commit `83931be`, mais a correcao do escopo
 
-A fazer, em ordem:
+- ~~Cidade das marcas (P4)~~ seis preenchidas com Brasilia
+- ~~Post `failed` e arquivos do remotion (P8)~~ arquivado e commitado
+- ~~Escopo `pages_manage_posts`~~ pedido na rota e regravado nas oito marcas
 
-1. Preencher cidade das 6 marcas (P4), que depende so de informacao
-2. Verificacao de negocio na Meta (A1), que roda em paralelo sem travar nada
-3. Piloto de midia paga na itbooster, R$7 por dia, 7 dias (secao 6)
-4. Decidir o papel do calendario (P2)
-5. Video em uma marca (P7)
-6. LinkedIn, quando os dados cadastrais estiverem a mao (P6)
-7. Divida tecnica (P8)
+**O estado em 20/12, as 15h:** oito marcas com credencial aceita pela Meta,
+`facebook_publicar = on`, `node scripts/diag-facebook.mjs` com **8 prontas, 0
+com problema**, zero posts `failed` no banco, 825 rascunhos e 60 arquivados.
+
+**O primeiro post nas duas redes sai no ciclo de 21/12, as 12h UTC.** O
+autopilot de hoje rodou as 12h UTC, antes de o Facebook ser ligado; disparar
+outro ciclo a mao publicaria um post extra por marca, que e conteudo nao
+planejado, entao ficou para o horario normal.
+
+A fazer, agora todas dependendo de algo que o codigo nao resolve:
+
+1. **Verificacao de negocio na Meta (A1)** — precisa de CNPJ e comprovante de
+   endereco. O CNPJ ja esta levantado: 40.949.316/0001-49.
+2. **Piloto de midia paga** (secao 6) — precisa de metodo de pagamento na conta
+   de anuncios e de medicao nos sites.
+3. **Video (P7)** — precisa de credito de verdade, e a Higgsfield esta em 7,84.
+4. **LinkedIn (P6)** — precisa de razao social e endereco registrados.
+5. **Cidade de `assinaagora` e `itbooster`** — Sao Paulo ou Brasilia? Ver P4.
+6. **Papel do calendario (P2)** — decisao de produto.
+7. Resto da divida tecnica (P8), que e cosmetica.
