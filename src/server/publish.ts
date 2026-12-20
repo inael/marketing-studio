@@ -4,6 +4,7 @@ import { formatCaption } from "@/lib/caption";
 import { sql } from "./db";
 import { credencialDa, ehTokenRecusado, marcarIgConferido, marcarIgRecusado } from "./credencial-ig";
 import { notificar } from "./notificacoes";
+import { ecoarNoFacebook } from "./publicar-facebook";
 
 async function getBrandById(id: string) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -23,6 +24,7 @@ type Deps = {
   marcarIgConferido: typeof marcarIgConferido;
   marcarIgRecusado: typeof marcarIgRecusado;
   notificar: typeof notificar;
+  ecoarNoFacebook: typeof ecoarNoFacebook;
   env: Record<string, string | undefined>;
 };
 const realDeps: Deps = {
@@ -34,6 +36,7 @@ const realDeps: Deps = {
   marcarIgConferido,
   marcarIgRecusado,
   notificar,
+  ecoarNoFacebook,
   env: process.env,
 };
 
@@ -85,6 +88,17 @@ export async function publishPost(
     // que está no ar. Sem este `catch` próprio, um erro aqui cairia no `catch`
     // de fora e marcaria como `failed` um post publicado.
     await carimbar(() => deps.marcarIgConferido(brand.id), post.brand_id);
+    // O eco no Facebook vem DEPOIS do post estar publicado e carimbado, e
+    // nunca muda o que esta funcao devolve. Ver `publicar-facebook.ts`: a
+    // Pagina e um ganho, nao uma condicao.
+    await carimbar(async () => {
+      const fb = await deps.ecoarNoFacebook(brand, { tipo: post.tipo, media: post.media, caption });
+      if (fb.ok) {
+        await deps.logPublish(postId, "fb", "published", fb.postId, null);
+      } else if (fb.motivo !== "desligado") {
+        await deps.logPublish(postId, "fb", "skipped", null, fb.motivo);
+      }
+    }, post.brand_id);
     return { ok: true, url: permalink };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } catch (e: any) {

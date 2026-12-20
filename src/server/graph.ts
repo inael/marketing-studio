@@ -104,3 +104,91 @@ export async function publishStoryPost(acc: IgAccount, url: string) {
   const mediaId = await publishStorySingle(acc, url);
   return { mediaId, permalink: null as string | null };
 }
+
+// ─────────────────────────── Facebook ───────────────────────────
+//
+// A Página do Facebook de cada marca já estava conectada à conta do Instagram
+// e o token guardado já era de Página: `GET /me` com ele devolve a própria
+// Página. Faltava só usar. Publicar no Facebook o mesmo post que vai para o
+// Instagram dobra a presença das marcas sem produzir pauta nova.
+//
+// É uma API mais simples que a do Instagram, e isso tem um motivo: não existe
+// o container de duas etapas. A foto sobe e sai no mesmo POST. Em troca, o
+// carrossel precisa de dois passos, porque a Graph não tem um endpoint de
+// álbum: sobem-se fotos não publicadas e o post do feed as referencia.
+
+export type FbPage = { pageId: string; token: string };
+
+/**
+ * Qual Página este token representa?
+ *
+ * Reserva para a marca que ainda não tem `fb_page_id` gravado. Um token de
+ * Página responde a própria Página em `/me`; um token de usuário responderia
+ * a pessoa, e por isso `category` vem junto: Página tem categoria, pessoa não.
+ * Na dúvida a resposta é não, porque publicar no perfil pessoal de alguém por
+ * engano é bem pior do que não publicar.
+ */
+export async function paginaDoToken(token: string): Promise<{ id: string; name: string } | null> {
+  try {
+    const r = await graphCall(token, "GET", "me", { fields: "id,name,category" });
+    if (!r?.id || !r?.category) return null;
+    return { id: r.id as string, name: (r.name as string) ?? "" };
+  } catch {
+    return null;
+  }
+}
+
+async function fbFotoNaoPublicada(p: FbPage, imageUrl: string): Promise<string> {
+  const r = await graphCall(p.token, "POST", `${p.pageId}/photos`, {
+    url: imageUrl,
+    published: "false",
+  });
+  return r.id as string;
+}
+
+/**
+ * Publica no feed da Página: uma foto sai direto, várias viram um post só.
+ *
+ * Devolve o id do post e o link, quando a Graph o entrega. O link é
+ * best-effort pelo mesmo motivo do Instagram: é informação de conveniência
+ * para a tela de histórico, e falhar em obtê-lo não desfaz uma publicação
+ * que já está no ar.
+ */
+export async function publishFacebookPhotos(
+  p: FbPage,
+  imageUrls: string[],
+  caption: string,
+): Promise<{ postId: string; permalink: string | null }> {
+  const urls = imageUrls.filter(Boolean);
+  if (urls.length === 0) throw new Error("post do Facebook precisa de pelo menos uma imagem");
+
+  let postId: string;
+  if (urls.length === 1) {
+    const r = await graphCall(p.token, "POST", `${p.pageId}/photos`, {
+      url: urls[0],
+      caption,
+      published: "true",
+    });
+    // `post_id` é o post do feed; `id` sozinho é a foto. Para o link servir de
+    // alguma coisa é o post que interessa.
+    postId = (r.post_id ?? r.id) as string;
+  } else {
+    const ids: string[] = [];
+    for (const u of urls) ids.push(await fbFotoNaoPublicada(p, u));
+    const attached: Record<string, string> = { message: caption };
+    ids.forEach((id, i) => {
+      attached[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id });
+    });
+    const r = await graphCall(p.token, "POST", `${p.pageId}/feed`, attached);
+    postId = r.id as string;
+  }
+
+  let permalink: string | null = null;
+  try {
+    const info = await graphCall(p.token, "GET", postId, { fields: "permalink_url" });
+    permalink = info.permalink_url ?? null;
+  } catch {
+    /* best-effort */
+  }
+  return { postId, permalink };
+}
