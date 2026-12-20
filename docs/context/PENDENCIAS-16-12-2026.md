@@ -149,6 +149,21 @@ Medido ao vivo: as 23:02 de 19/12 o gestor automatico tirou 82 cards de
 velha; arquiva-la antes que vire arte e uma decisao editorial que ninguem
 tomou ainda.
 
+## O clique que vinculou a conta errada, 20/12
+
+A tela de conectar listava todas as contas que o login alcanca, sem dizer quais
+ja tinham dona. Um clique exploratorio em `@usetokia` dentro da tela da
+`assinaagora` gravou a conta da Tokia na marca Assina Agora: as duas ficaram com
+o mesmo `ig_user_id`, e a Assina Agora passou a exibir o avatar da Tokia. Com o
+gestor em automatico, que publica rascunho do dia com midia sem depender de
+horario marcado, um texto da Assina Agora teria saido no feed da Tokia. Nenhum
+post chegou a sair: nada dela estava aprovado nem agendado.
+
+Desfeito no banco no mesmo dia, so na `assinaagora`. Tres consertos no codigo:
+a conta com dona aparece travada com o nome da marca que a usa; a server action
+recusa a vinculacao mesmo por outro caminho; e o callback parou de descartar as
+Paginas sem Instagram, que eram justamente a explicacao que faltava na tela.
+
 ## O que falta, em ordem de risco
 
 1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`.** Os
@@ -162,10 +177,22 @@ tomou ainda.
    so a propria Pagina, e nenhum alcanca uma conta nova. `META_OAUTH_APP_ID` e
    `META_OAUTH_APP_SECRET` estao em producao, entao o botao funciona; o que
    falta e o ato de autorizar em `midiaplay.net/marcas/<slug>/conectar`, que
-   pede login do Facebook e so o dono da conta pode dar. Pre-requisito do lado
-   da Meta: a conta precisa ser profissional (Business ou Criador) e estar
-   vinculada a uma Pagina do Facebook que a mesma pessoa administre. Sem isso
-   o seletor abre vazio, e a tela diz em qual dos tres passos parou.
+   pede login do Facebook e so o dono da conta pode dar.
+
+   **Em 20/12 a autorizacao foi dada e o diagnostico ficou definitivo.** O
+   dialogo da Meta foi percorrido ao vivo com tudo marcado: 10 Paginas, 7 contas
+   do Instagram, 4 portfolios. As Paginas `AssinaAgora`, `Darkemail` e
+   `SimplesZap` existem, e estao no portfolio `It Booster Global` junto com as
+   outras sete. O que nao existe e a conta do Instagram delas: so ha 7 contas,
+   e nenhuma e dessas tres marcas. Entao nao ha nada a conectar no app ate que,
+   no aplicativo do Instagram de cada uma, a conta seja profissional (Business
+   ou Criador) e seja vinculada a Pagina homonima, em Configuracoes, Central de
+   Contas. Feito isso, a conta aparece na lista e o botao Vincular resolve.
+
+   As duas contas livres hoje, `@linkbi.pro` e `@luana.bc.sc`, nao pertencem a
+   nenhuma marca do estudio. Os portfolios `linkbi.pro`, `recapitule2026` e
+   `DarkEmail` estao vazios: a consolidacao sob o It Booster Global ja e um
+   fato, esses tres sao residuo e podem ser encerrados no Meta Business.
 2. **Video sem caminho automatico.** O modelo esta conferido, mas nenhum post
    de video sai sozinho ainda: falta exercer `seedance_2_0` com credito de
    verdade uma vez, e e ai que se descobre se o plano aceita `mode: std`.
