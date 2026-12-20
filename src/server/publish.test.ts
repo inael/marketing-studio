@@ -14,6 +14,10 @@ function deps(overrides: any = {}) {
     marcarIgConferido: vi.fn().mockResolvedValue(undefined),
     marcarIgRecusado: vi.fn().mockResolvedValue(undefined),
     notificar: vi.fn().mockResolvedValue(undefined),
+    // Sem isto, `deps as any` deixava `ecoarNoFacebook` undefined e o erro
+    // era engolido pelo `carimbar` de publish.ts: os testes passavam sem
+    // nunca exercer o eco, e uma quebra nele não apareceria aqui.
+    ecoarNoFacebook: vi.fn().mockResolvedValue({ ok: true, postId: "FB1", permalink: "https://fb/1" }),
     env: {},
     ...overrides,
   };
@@ -88,5 +92,42 @@ describe("publishPost", () => {
     expect(r).toEqual({ ok: true, url: "https://insta/p/x" });
     expect(d.setPostStatus).toHaveBeenCalledWith("p1", "published", { external_url: "https://insta/p/x" });
     expect(d.setPostStatus).not.toHaveBeenCalledWith("p1", "failed", expect.anything());
+  });
+
+  it("ecoa no Facebook depois de publicar, com a mesma legenda e mídia", async () => {
+    const d = deps();
+    await publishPost("p1", d as any);
+    expect(d.ecoarNoFacebook).toHaveBeenCalledWith(
+      brand,
+      expect.objectContaining({ media: ["https://img/1.jpg"], caption: "oi\n\n#a" })
+    );
+    expect(d.logPublish).toHaveBeenCalledWith("p1", "fb", "published", "FB1", null);
+  });
+
+  it("Facebook que falha não derruba o post do Instagram", async () => {
+    // A regra mais importante do eco: quando ele roda, o post JÁ ESTÁ NO AR.
+    const d = deps({ ecoarNoFacebook: vi.fn().mockRejectedValue(new Error("Graph caiu")) });
+    const r = await publishPost("p1", d as any);
+    expect(r).toEqual({ ok: true, url: "https://insta/p/x" });
+    expect(d.setPostStatus).not.toHaveBeenCalledWith("p1", "failed", expect.anything());
+  });
+
+  it("Facebook recusado registra o motivo, mas não quando está só desligado", async () => {
+    const recusou = deps({
+      ecoarNoFacebook: vi.fn().mockResolvedValue({ ok: false, motivo: "marca sem Pagina do Facebook" }),
+    });
+    await publishPost("p1", recusou as any);
+    expect(recusou.logPublish).toHaveBeenCalledWith("p1", "fb", "skipped", null, "marca sem Pagina do Facebook");
+
+    // "desligado" é escolha de configuração, não incidente: não polui o log
+    const desligado = deps({ ecoarNoFacebook: vi.fn().mockResolvedValue({ ok: false, motivo: "desligado" }) });
+    await publishPost("p1", desligado as any);
+    expect(desligado.logPublish).not.toHaveBeenCalledWith("p1", "fb", "skipped", null, "desligado");
+  });
+
+  it("não ecoa no Facebook quando o Instagram falhou", async () => {
+    const d = deps({ publishImages: vi.fn().mockRejectedValue(new Error("container ERROR")) });
+    await publishPost("p1", d as any);
+    expect(d.ecoarNoFacebook).not.toHaveBeenCalled();
   });
 });

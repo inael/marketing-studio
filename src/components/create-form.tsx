@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Avatar } from "@/components/avatar";
 import { avisar } from "@/components/avisos";
 import { useRouter } from "next/navigation";
@@ -655,9 +656,9 @@ export function CreateForm({
                 {disponiveis.length === 0 ? (
                   <p className="text-xs text-warn">
                     Nenhum influenciador cadastrado para esta marca.{" "}
-                    <a href="/marcas" className="underline hover:text-ink">
+                    <Link href="/marcas" className="underline hover:text-ink">
                       Criar um
-                    </a>
+                    </Link>
                     .
                   </p>
                 ) : (
@@ -700,7 +701,7 @@ export function CreateForm({
                     onDragEnd={() => setDragIdx(null)}
                     className="group relative h-20 w-20 cursor-grab overflow-hidden rounded-md border border-line"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    { }
                     {ehVideo(url) ? (
                       <video src={url} muted playsInline preload="metadata" className="h-full w-full object-cover" />
                     ) : (

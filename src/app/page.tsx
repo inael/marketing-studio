@@ -48,6 +48,10 @@ export default async function Home() {
           <p className="mt-2 text-sm leading-relaxed text-neutral-500">
             Entre com a sua conta IT Booster para continuar.
           </p>
+          {/* `<a>` e não `<Link>` de propósito: /logto/sign-in é handler de
+              autenticação, não página do app. O `<Link>` faria navegação do
+              lado do cliente e o fluxo de login precisa de carga completa. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a
             href="/logto/sign-in"
             className="mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-neutral-100 text-sm font-semibold text-neutral-950 transition-colors hover:bg-neutral-300"
