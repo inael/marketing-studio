@@ -48,31 +48,47 @@ export async function GET(req: NextRequest) {
     const userToken = t2.access_token ?? t1.access_token;
 
     // páginas + conta IG business ligada a cada página (o page token publica no IG)
+    // business: a que portfolio do Meta cada Pagina pertence, para a tela poder
+    // dizer se as marcas estao todas sob a mesma administracao.
     const pages = await (
       await fetch(
-        `${GRAPH}/me/accounts?fields=name,access_token,instagram_business_account{id,username,profile_picture_url}&limit=100&access_token=${userToken}`
+        `${GRAPH}/me/accounts?fields=name,access_token,business{id,name},instagram_business_account{id,username,profile_picture_url}&limit=100&access_token=${userToken}`
       )
     ).json();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const accounts = (pages.data ?? [])
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .filter((p: any) => p.instagram_business_account)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .map((p: any) => ({
+    const todas = (pages.data ?? []) as any[];
+    const accounts = todas
+      .filter((p) => p.instagram_business_account)
+      .map((p) => ({
         page: p.name,
         pageToken: p.access_token,
         igId: p.instagram_business_account.id,
         username: p.instagram_business_account.username,
         picture: p.instagram_business_account.profile_picture_url ?? null,
+        business: p.business?.name ?? null,
+        businessId: p.business?.id ?? null,
       }));
 
-    if (!accounts.length) {
+    // As Paginas SEM Instagram sao metade do diagnostico: quando a conta da
+    // marca nao aparece na lista, e quase sempre porque a Pagina existe mas o
+    // Instagram dela nao foi vinculado, ou nao e profissional. Descartar essas
+    // Paginas aqui deixava a tela sem como explicar o que falta.
+    const paginasSemIg = todas
+      .filter((p) => !p.instagram_business_account)
+      .map((p) => ({ page: p.name, business: p.business?.name ?? null }));
+
+    if (!accounts.length && !paginasSemIg.length) {
       return htmlClose(
-        "Nenhuma conta Instagram Business encontrada nas suas Páginas. Verifique se o IG está vinculado a uma Página do Facebook."
+        "Esse login do Facebook não administra nenhuma Página. Crie a Página da marca e vincule o Instagram profissional a ela."
       );
     }
 
-    const sessionId = await createOauthSession("instagram", { kind: "instagram", slug, accounts });
+    const sessionId = await createOauthSession("instagram", {
+      kind: "instagram",
+      slug,
+      accounts,
+      paginasSemIg,
+    });
     return NextResponse.redirect(`${base}/marcas/${slug}/conectar?s=${sessionId}`);
   } catch (e) {
     return htmlClose(`Erro ao conectar: ${e instanceof Error ? e.message : String(e)}`);

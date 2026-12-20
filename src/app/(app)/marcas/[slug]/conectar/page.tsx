@@ -8,7 +8,7 @@ import { PageHeader, btnGhost } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-type Item = { id: string; label: string; sublabel: string; picture: string | null; dono?: string };
+type Item = { id: string; label: string; sublabel: string; picture: string | null; dono?: string; business?: string | null };
 
 export default async function ConectarPage({
   params,
@@ -30,7 +30,11 @@ export default async function ConectarPage({
       ? // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (session?.orgs ?? []).map((o: any) => ({ id: o.orgId, label: o.name, sublabel: "Página de empresa", picture: null }))
       : // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        (session?.accounts ?? []).map((a: any) => ({ id: a.igId, label: `@${a.username}`, sublabel: a.page, picture: a.picture }));
+        (session?.accounts ?? []).map((a: any) => ({ id: a.igId, label: `@${a.username}`, sublabel: a.page, picture: a.picture, business: a.business ?? null }));
+
+  // Paginas do Facebook que o login alcanca mas que nao tem Instagram ligado.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const paginasSemIg: { page: string; business: string | null }[] = (session?.paginasSemIg ?? []) as any;
 
   // Uma conta do Instagram so pode servir a uma marca. As que ja pertencem a
   // outra aparecem travadas, com o nome da dona, em vez de um botao que leva a
@@ -55,19 +59,29 @@ export default async function ConectarPage({
 
       {/* D24: assistente em tres passos com diagnostico do que falta */}
       {kind === "instagram" && (() => {
+        // Antes o passo 1 ficava verde so por existirem contas, mesmo que
+        // nenhuma fosse a da marca e todas ja tivessem dona. Agora o que conta
+        // e haver uma conta LIVRE para escolher.
+        const livres = items.filter((i) => !i.dono);
         const passo1 = items.length > 0;
-        const passo2 = items.some((i) => Boolean(i.sublabel));
+        const passo2 = livres.length > 0;
         const passo3 = Boolean(brand.ig_user_id);
         const linhas: { ok: boolean; titulo: string; detalhe: string }[] = [
           {
             ok: passo1,
             titulo: "Conta profissional",
-            detalhe: passo1 ? `${items.length} conta(s) encontrada(s)` : "Entre com a conta do Facebook e autorize o acesso.",
+            detalhe: passo1
+              ? `${items.length} conta(s) alcançadas pelo seu login, ${livres.length} livre(s)`
+              : "Entre com a conta do Facebook e autorize o acesso.",
           },
           {
             ok: passo2,
             titulo: "Página vinculada",
-            detalhe: passo2 ? "O Instagram está vinculado a uma página." : "Vincule o Instagram a uma página do Facebook e tente de novo.",
+            detalhe: passo2
+              ? `Escolha uma das ${livres.length} conta(s) livre(s) abaixo.`
+              : paginasSemIg.length > 0
+                ? `Nenhuma conta livre. Falta vincular um Instagram profissional a: ${paginasSemIg.map((p) => p.page).join(", ")}.`
+                : "Nenhuma conta livre: as que seu login alcança já pertencem a outras marcas.",
           },
           {
             ok: passo3,
@@ -94,6 +108,25 @@ export default async function ConectarPage({
       })()}
 
       <TesteConexao brandId={brand.id} pronto={Boolean(brand.ig_user_id)} />
+
+      {kind === "instagram" && paginasSemIg.length > 0 && (
+        <div className="mb-4 mt-4 rounded-lg border border-line bg-panel p-4">
+          <div className="text-sm text-ink">Páginas sem Instagram vinculado</div>
+          <p className="mt-1 text-xs text-dim">
+            A conta da marca só aparece na lista depois que o Instagram dela for profissional
+            (Business ou Criador) e estiver vinculado a uma destas Páginas. Isso se faz no app do
+            Instagram, em Configurações · Central de Contas.
+          </p>
+          <ul className="mt-3 grid gap-1 sm:grid-cols-2">
+            {paginasSemIg.map((p) => (
+              <li key={p.page} className="truncate text-xs text-faint">
+                · {p.page}
+                {p.business ? ` (${p.business})` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {erro && (
         <p className="mb-3 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-warn">{erro}</p>
@@ -135,7 +168,10 @@ export default async function ConectarPage({
                   )}
                   <div className="min-w-0">
                     <div className="truncate text-sm text-ink">{it.label}</div>
-                    <div className="truncate text-xs text-faint">{it.sublabel}</div>
+                    <div className="truncate text-xs text-faint">
+                      {it.sublabel}
+                      {it.business ? ` · ${it.business}` : ""}
+                    </div>
                   </div>
                   {/* P23: cada conta é um cartão com a ação visível */}
                   {it.dono ? (
