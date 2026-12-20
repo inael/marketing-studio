@@ -100,7 +100,9 @@ export function ContasVisao({ marcas }: { marcas: Brand[] }) {
       {/* lista: uma linha por conta, com a mesma altura e as mesmas colunas */}
       {/* lista em tabela: as colunas do cabeçalho e de cada linha são as mesmas */}
       <div className="overflow-x-auto rounded-xl border border-line bg-panel">
-        <table className="w-full table-fixed border-collapse text-sm">
+        {/* min-w: em tela estreita a tabela rola na horizontal em vez de
+            espremer as colunas ate um texto invadir o outro */}
+        <table className="w-full min-w-[52rem] table-fixed border-collapse text-sm">
           <colgroup>
             <col className="w-[24%]" />
             <col className="w-[14%]" />
@@ -136,9 +138,9 @@ export function ContasVisao({ marcas }: { marcas: Brand[] }) {
                   <span className="block truncate font-mono text-xs text-faint">{l.conta}</span>
                 </td>
                 <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
-                  <span className={`inline-flex w-48 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
+                  <span className={`inline-flex w-full max-w-48 items-center justify-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${l.ok ? "border-ok/30 bg-ok/10 text-ok" : "border-warn/30 bg-warn/10 text-warn"}`}>
                     <span aria-hidden>{l.ok ? "●" : "○"}</span>
-                    {l.estado}
+                    <span className="truncate">{l.estado}</span>
                   </span>
                 </td>
                 <td className="border-r border-line/60 px-5 py-3.5 align-middle last:border-r-0">
