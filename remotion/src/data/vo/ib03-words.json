@@ -1,0 +1,246 @@
+{
+  "text": " Eu era barbeiro, perdia cliente porque não conseguia responder o WhatsApp no meio do corte. A gente fez um sisteminha com a IT Booster. Hoje o app agenda sozinho, avisa o cliente, cobra automático. Faturamento subiu 40% em 3 meses. Não precisa entender de tecnologia, eles fazem tudo.",
+  "duration": 18.390188032,
+  "words": [
+    {
+      "word": "Eu",
+      "start": 0,
+      "end": 0.16
+    },
+    {
+      "word": "era",
+      "start": 0.16,
+      "end": 0.32
+    },
+    {
+      "word": "barbeiro,",
+      "start": 0.32,
+      "end": 1
+    },
+    {
+      "word": "perdia",
+      "start": 1,
+      "end": 1.18
+    },
+    {
+      "word": "cliente",
+      "start": 1.18,
+      "end": 1.64
+    },
+    {
+      "word": "porque",
+      "start": 1.64,
+      "end": 1.88
+    },
+    {
+      "word": "não",
+      "start": 1.88,
+      "end": 2.02
+    },
+    {
+      "word": "conseguia",
+      "start": 2.02,
+      "end": 2.46
+    },
+    {
+      "word": "responder",
+      "start": 2.46,
+      "end": 2.86
+    },
+    {
+      "word": "o",
+      "start": 2.86,
+      "end": 2.98
+    },
+    {
+      "word": "WhatsApp",
+      "start": 2.98,
+      "end": 3.36
+    },
+    {
+      "word": "no",
+      "start": 3.36,
+      "end": 3.64
+    },
+    {
+      "word": "meio",
+      "start": 3.64,
+      "end": 3.82
+    },
+    {
+      "word": "do",
+      "start": 3.82,
+      "end": 3.96
+    },
+    {
+      "word": "corte.",
+      "start": 3.96,
+      "end": 4.42
+    },
+    {
+      "word": "A",
+      "start": 5.06,
+      "end": 5.14
+    },
+    {
+      "word": "gente",
+      "start": 5.14,
+      "end": 5.28
+    },
+    {
+      "word": "fez",
+      "start": 5.28,
+      "end": 5.52
+    },
+    {
+      "word": "um",
+      "start": 5.52,
+      "end": 5.66
+    },
+    {
+      "word": "sisteminha",
+      "start": 5.66,
+      "end": 6.24
+    },
+    {
+      "word": "com",
+      "start": 6.24,
+      "end": 6.44
+    },
+    {
+      "word": "a",
+      "start": 6.44,
+      "end": 6.56
+    },
+    {
+      "word": "IT",
+      "start": 6.56,
+      "end": 6.76
+    },
+    {
+      "word": "Booster.",
+      "start": 6.76,
+      "end": 7.66
+    },
+    {
+      "word": "Hoje",
+      "start": 7.74,
+      "end": 7.9
+    },
+    {
+      "word": "o",
+      "start": 7.9,
+      "end": 8.04
+    },
+    {
+      "word": "app",
+      "start": 8.04,
+      "end": 8.22
+    },
+    {
+      "word": "agenda",
+      "start": 8.22,
+      "end": 8.54
+    },
+    {
+      "word": "sozinho,",
+      "start": 8.54,
+      "end": 9.38
+    },
+    {
+      "word": "avisa",
+      "start": 9.38,
+      "end": 9.64
+    },
+    {
+      "word": "o",
+      "start": 9.64,
+      "end": 9.76
+    },
+    {
+      "word": "cliente,",
+      "start": 9.76,
+      "end": 10.38
+    },
+    {
+      "word": "cobra",
+      "start": 10.38,
+      "end": 10.5
+    },
+    {
+      "word": "automático.",
+      "start": 10.5,
+      "end": 11.7
+    },
+    {
+      "word": "Faturamento",
+      "start": 11.8,
+      "end": 12.4
+    },
+    {
+      "word": "subiu",
+      "start": 12.4,
+      "end": 12.68
+    },
+    {
+      "word": "40%",
+      "start": 12.68,
+      "end": 13.58
+    },
+    {
+      "word": "em",
+      "start": 13.58,
+      "end": 13.86
+    },
+    {
+      "word": "3",
+      "start": 13.86,
+      "end": 14.16
+    },
+    {
+      "word": "meses.",
+      "start": 14.16,
+      "end": 14.52
+    },
+    {
+      "word": "Não",
+      "start": 15.32,
+      "end": 15.42
+    },
+    {
+      "word": "precisa",
+      "start": 15.42,
+      "end": 15.78
+    },
+    {
+      "word": "entender",
+      "start": 15.78,
+      "end": 16.08
+    },
+    {
+      "word": "de",
+      "start": 16.08,
+      "end": 16.22
+    },
+    {
+      "word": "tecnologia,",
+      "start": 16.22,
+      "end": 17.12
+    },
+    {
+      "word": "eles",
+      "start": 17.12,
+      "end": 17.28
+    },
+    {
+      "word": "fazem",
+      "start": 17.28,
+      "end": 17.56
+    },
+    {
+      "word": "tudo.",
+      "start": 17.56,
+      "end": 18.48
+    }
+  ]
+}

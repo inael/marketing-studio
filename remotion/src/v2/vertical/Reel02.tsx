@@ -1,12 +1,14 @@
 import React from "react";
 import { IB02 } from "../../data/copy";
 import { ReelMaster } from "./ReelMaster";
+import voWords from "../../data/vo/ib02-words.json";
 
 export const Reel02: React.FC = () => (
   <ReelMaster
     copy={IB02}
     videoSrc="talking/legacy-ib02.mp4"
     audioSrc="audio/ib02-vo.mp3"
+    voWords={voWords.words}
     painItems={[
       "US$ 300 no cartão",
       "IOF 3,5%",

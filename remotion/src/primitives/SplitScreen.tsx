@@ -3,18 +3,20 @@ import React from "react";
 import { easings } from "../anim/easings";
 
 /**
- * Split-screen vertical 50/50:
- * Top half = dor/produto/schematic UI
- * Bottom half = talking head
+ * Split-screen vertical:
+ * Top = dor / schematic UI
+ * Bottom = talking head
  *
- * A divisória entra com wipe suave (mask-reveal do centro).
+ * Fix reframe: `bottomShare` controla a proporção do bottom (0.55 default,
+ * dando mais espaço pro rosto ficar visível). Antes era 0.5 e cortava cabeça.
  */
 export const SplitScreen: React.FC<{
   top: React.ReactNode;
   bottom: React.ReactNode;
   fromFrame?: number;
   wipeFrames?: number;
-}> = ({ top, bottom, fromFrame = 0, wipeFrames = 12 }) => {
+  bottomShare?: number;
+}> = ({ top, bottom, fromFrame = 0, wipeFrames = 12, bottomShare = 0.55 }) => {
   const frame = useCurrentFrame();
   const local = frame - fromFrame;
   const wipe = interpolate(local, [0, wipeFrames], [0, 1], {
@@ -23,16 +25,20 @@ export const SplitScreen: React.FC<{
     easing: easings.outCubic,
   });
 
+  const topShare = 1 - bottomShare;
+  const topPct = `${topShare * 100}%`;
+  const bottomTopPct = `${topShare * 100}%`;
+  const bottomHeightPct = `${bottomShare * 100}%`;
+
   return (
     <AbsoluteFill style={{ backgroundColor: "#000" }}>
-      {/* Top */}
       <div
         style={{
           position: "absolute",
           top: 0,
           left: 0,
           width: "100%",
-          height: "50%",
+          height: topPct,
           overflow: "hidden",
           transform: `translateY(${(1 - wipe) * -40}px)`,
           opacity: wipe,
@@ -41,14 +47,13 @@ export const SplitScreen: React.FC<{
         {top}
       </div>
 
-      {/* Bottom */}
       <div
         style={{
           position: "absolute",
-          top: "50%",
+          top: bottomTopPct,
           left: 0,
           width: "100%",
-          height: "50%",
+          height: bottomHeightPct,
           overflow: "hidden",
           transform: `translateY(${(1 - wipe) * 40}px)`,
           opacity: wipe,
@@ -57,16 +62,16 @@ export const SplitScreen: React.FC<{
         {bottom}
       </div>
 
-      {/* Divisória sutil */}
       <div
         style={{
           position: "absolute",
-          top: "50%",
+          top: bottomTopPct,
           left: 0,
           width: "100%",
           height: 4,
           background: "linear-gradient(90deg, transparent, #ffffff33, transparent)",
           opacity: wipe,
+          transform: "translateY(-2px)",
         }}
       />
     </AbsoluteFill>

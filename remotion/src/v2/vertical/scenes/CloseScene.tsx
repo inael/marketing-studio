@@ -108,7 +108,7 @@ export const CloseScene: React.FC<{
           lineHeight: 1.25,
         }}
       >
-        "{waMsg}"
+        &ldquo;{waMsg}&rdquo;
       </div>
 
       {/* Rodape com WhatsApp */}

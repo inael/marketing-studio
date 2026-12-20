@@ -1,0 +1,186 @@
+{
+  "text": " Eu pago o seu diagnóstico? Sério? Você me chama no Zap e a gente olha seu negócio, mapeia o que dá para automatizar. Você sai daqui melhor? Sem custo para você. Chama no Zap. Hashtag IB03.",
+  "duration": 13.28181248,
+  "words": [
+    {
+      "word": "Eu",
+      "start": 0,
+      "end": 0.18
+    },
+    {
+      "word": "pago",
+      "start": 0.18,
+      "end": 0.42
+    },
+    {
+      "word": "o",
+      "start": 0.42,
+      "end": 0.56
+    },
+    {
+      "word": "seu",
+      "start": 0.56,
+      "end": 0.7
+    },
+    {
+      "word": "diagnóstico?",
+      "start": 0.7,
+      "end": 1.92
+    },
+    {
+      "word": "Sério?",
+      "start": 1.92,
+      "end": 2.44
+    },
+    {
+      "word": "Você",
+      "start": 2.52,
+      "end": 2.68
+    },
+    {
+      "word": "me",
+      "start": 2.68,
+      "end": 2.82
+    },
+    {
+      "word": "chama",
+      "start": 2.82,
+      "end": 3.02
+    },
+    {
+      "word": "no",
+      "start": 3.02,
+      "end": 3.24
+    },
+    {
+      "word": "Zap",
+      "start": 3.24,
+      "end": 3.52
+    },
+    {
+      "word": "e",
+      "start": 3.52,
+      "end": 3.64
+    },
+    {
+      "word": "a",
+      "start": 3.64,
+      "end": 3.72
+    },
+    {
+      "word": "gente",
+      "start": 3.72,
+      "end": 3.9
+    },
+    {
+      "word": "olha",
+      "start": 3.9,
+      "end": 4.2
+    },
+    {
+      "word": "seu",
+      "start": 4.2,
+      "end": 4.36
+    },
+    {
+      "word": "negócio,",
+      "start": 4.36,
+      "end": 4.96
+    },
+    {
+      "word": "mapeia",
+      "start": 4.96,
+      "end": 5.4
+    },
+    {
+      "word": "o",
+      "start": 5.4,
+      "end": 5.5
+    },
+    {
+      "word": "que",
+      "start": 5.5,
+      "end": 5.62
+    },
+    {
+      "word": "dá",
+      "start": 5.62,
+      "end": 5.76
+    },
+    {
+      "word": "para",
+      "start": 5.76,
+      "end": 5.9
+    },
+    {
+      "word": "automatizar.",
+      "start": 5.9,
+      "end": 7.12
+    },
+    {
+      "word": "Você",
+      "start": 7.14,
+      "end": 7.32
+    },
+    {
+      "word": "sai",
+      "start": 7.32,
+      "end": 7.54
+    },
+    {
+      "word": "daqui",
+      "start": 7.54,
+      "end": 7.72
+    },
+    {
+      "word": "melhor?",
+      "start": 7.72,
+      "end": 8.68
+    },
+    {
+      "word": "Sem",
+      "start": 8.68,
+      "end": 8.8
+    },
+    {
+      "word": "custo",
+      "start": 8.8,
+      "end": 9.14
+    },
+    {
+      "word": "para",
+      "start": 9.14,
+      "end": 9.28
+    },
+    {
+      "word": "você.",
+      "start": 9.28,
+      "end": 10.1
+    },
+    {
+      "word": "Chama",
+      "start": 10.18,
+      "end": 10.36
+    },
+    {
+      "word": "no",
+      "start": 10.36,
+      "end": 10.5
+    },
+    {
+      "word": "Zap.",
+      "start": 10.5,
+      "end": 11.32
+    },
+    {
+      "word": "Hashtag",
+      "start": 11.36,
+      "end": 11.92
+    },
+    {
+      "word": "IB03.",
+      "start": 11.92,
+      "end": 12.64
+    }
+  ]
+}

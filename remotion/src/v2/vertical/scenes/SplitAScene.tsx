@@ -94,7 +94,8 @@ export const SplitAScene: React.FC<{
           videoSrc={videoSrc}
           durationFrames={durationFrames}
           startOffset={2}
-          zoom={[1.08, 1.16]}
+          zoom={[1.05, 1.12]}
+          focal="center 25%"
         />
       }
     />

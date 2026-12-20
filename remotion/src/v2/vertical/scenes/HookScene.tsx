@@ -1,21 +1,18 @@
 import { AbsoluteFill, useCurrentFrame, interpolate } from "remotion";
 import React from "react";
 import { Colors, Fonts } from "../../../theme-v2";
-import { BigCaption } from "../../../primitives/BigCaption";
 import { TalkingHead } from "../../../primitives/TalkingHead";
 import { easings } from "../../../anim/easings";
 
 /**
- * Cena 1 — Hook (~3s).
- * Talking head fullscreen + caption word-by-word por cima, contorno preto.
- * Vinheta escura embaixo pra caption ficar legivel.
+ * Cena 1 — Hook (~3s). Só talking head fullscreen + product tag no topo.
+ * Caption sai pelo layer global (VoiceCaptions) do ReelMaster.
  */
 export const HookScene: React.FC<{
   videoSrc: string;
-  hookWords: string[];
   durationFrames: number;
   productTag: string;
-}> = ({ videoSrc, hookWords, durationFrames, productTag }) => {
+}> = ({ videoSrc, durationFrames, productTag }) => {
   const frame = useCurrentFrame();
   const enter = interpolate(frame, [0, 8], [0, 1], {
     extrapolateLeft: "clamp",
@@ -28,24 +25,23 @@ export const HookScene: React.FC<{
       <TalkingHead
         videoSrc={videoSrc}
         durationFrames={durationFrames}
-        zoom={[1.02, 1.1]}
+        zoom={[1.0, 1.06]}
+        focal="center 30%"
       />
 
-      {/* Vinheta bottom */}
       <div
         style={{
           position: "absolute",
           left: 0,
           right: 0,
           bottom: 0,
-          height: "50%",
+          height: "42%",
           background:
-            "linear-gradient(180deg, transparent, rgba(0,0,0,0.85))",
+            "linear-gradient(180deg, transparent, rgba(0,0,0,0.75))",
           pointerEvents: "none",
         }}
       />
 
-      {/* Product tag no topo */}
       <div
         style={{
           position: "absolute",
@@ -63,13 +59,6 @@ export const HookScene: React.FC<{
       >
         {productTag}
       </div>
-
-      <BigCaption
-        words={hookWords}
-        totalFrames={durationFrames}
-        yOffset={300}
-        fontSize={160}
-      />
     </AbsoluteFill>
   );
 };

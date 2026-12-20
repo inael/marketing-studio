@@ -1,12 +1,14 @@
 import React from "react";
 import { IB01 } from "../../data/copy";
 import { ReelMaster } from "./ReelMaster";
+import voWords from "../../data/vo/ib01-words.json";
 
 export const Reel01: React.FC = () => (
   <ReelMaster
     copy={IB01}
     videoSrc="talking/legacy-ib01.mp4"
     audioSrc="audio/ib01-vo.mp3"
+    voWords={voWords.words}
     painItems={[
       "ChatGPT R$100",
       "Claude R$120",

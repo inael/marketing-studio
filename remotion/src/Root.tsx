@@ -9,6 +9,8 @@ import { Feed03Master } from "./v2/feed/Feed03Master";
 import { Reel01 } from "./v2/vertical/Reel01";
 import { Reel02 } from "./v2/vertical/Reel02";
 import { Reel03 } from "./v2/vertical/Reel03";
+import { Reel03A } from "./v2/vertical/Reel03A";
+import { Reel03C } from "./v2/vertical/Reel03C";
 
 // Carrega fontes uma vez, top-level, pra Remotion garantir presença antes de renderizar.
 loadBebas("normal", { subsets: ["latin"], weights: ["400"] });
@@ -62,6 +64,22 @@ export const RemotionRoot: React.FC = () => (
     <Composition
       id="reel-ib03"
       component={Reel03}
+      durationInFrames={V2Frames.total}
+      fps={V2.fps}
+      width={V2.width}
+      height={V2.heightVertical}
+    />
+    <Composition
+      id="reel-ib03a"
+      component={Reel03A}
+      durationInFrames={V2Frames.total}
+      fps={V2.fps}
+      width={V2.width}
+      height={V2.heightVertical}
+    />
+    <Composition
+      id="reel-ib03c"
+      component={Reel03C}
       durationInFrames={V2Frames.total}
       fps={V2.fps}
       width={V2.width}

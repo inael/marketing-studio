@@ -3,25 +3,37 @@ import React from "react";
 import { Colors } from "../theme-v2";
 
 /**
- * Talking head fullscreen (ou dentro do split-screen bottom).
- * Aceita videoSrc estilo `talking/karla-ib01.mp4` ou fallback estático de imagem.
- * Aplica zoom-in muito sutil (Ken Burns) pra evitar sensação de foto estática.
+ * Talking head fullscreen (ou dentro do split-screen).
+ * Fix: `focal` controla objectPosition pra manter rosto visível quando o video
+ * é cortado (ex.: metade inferior do split). Default é "center 30%" — puxa
+ * o rosto pra cima da moldura.
  */
 export const TalkingHead: React.FC<{
-  videoSrc?: string; // caminho relativo em public/ (ex: talking/karla-ib01.mp4)
-  imgSrc?: string; // fallback estático
+  videoSrc?: string;
+  imgSrc?: string;
   startOffset?: number; // segundos do vídeo pra começar
-  zoom?: [number, number]; // [startScale, endScale]
+  zoom?: [number, number];
   durationFrames: number;
   fromFrame?: number;
-}> = ({ videoSrc, imgSrc, startOffset = 0, zoom = [1.05, 1.12], durationFrames, fromFrame = 0 }) => {
+  focal?: string; // ex: "center 30%", "center top"
+  scale?: number; // zoom extra pra ajudar a manter rosto no crop
+}> = ({
+  videoSrc,
+  imgSrc,
+  startOffset = 0,
+  zoom = [1.05, 1.12],
+  durationFrames,
+  fromFrame = 0,
+  focal = "center 30%",
+  scale = 1,
+}) => {
   const frame = useCurrentFrame();
   const local = frame - fromFrame;
   const t = interpolate(local, [0, durationFrames], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const scale = interpolate(t, [0, 1], zoom);
+  const zoomScale = interpolate(t, [0, 1], zoom) * scale;
 
   return (
     <AbsoluteFill style={{ backgroundColor: Colors.bg, overflow: "hidden" }}>
@@ -29,22 +41,32 @@ export const TalkingHead: React.FC<{
         style={{
           width: "100%",
           height: "100%",
-          transform: `scale(${scale})`,
-          transformOrigin: "center 40%",
+          transform: `scale(${zoomScale})`,
+          transformOrigin: focal,
         }}
       >
         {videoSrc ? (
           <OffthreadVideo
             src={staticFile(videoSrc)}
             startFrom={Math.floor(startOffset * 30)}
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: focal,
+            }}
             muted
           />
         ) : imgSrc ? (
           <img
             src={staticFile(imgSrc)}
             alt="persona"
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: focal,
+            }}
           />
         ) : (
           <div
@@ -65,7 +87,7 @@ export const TalkingHead: React.FC<{
         )}
       </div>
 
-      {/* Vinheta leve pra dar profundidade */}
+      {/* Vinheta leve embaixo pra ancorar caption */}
       <div
         style={{
           position: "absolute",

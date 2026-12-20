@@ -1,0 +1,291 @@
+{
+  "text": " Tu já teve que gerenciar 5 APIs de IA diferentes? Uma chave na OpenAI, outra no Google, outra na Antropic. Cada uma cobrando em dólar, spread do cartão, IOF. Meu cartão bloqueado 3 vezes. Pelo amor, descobri o UseTóquia. Uma chave só, todos os modelos pagando em real. Nota fiscal, suporte em português. Migrei tudo num sábado.",
+  "duration": 23.21993728,
+  "words": [
+    {
+      "word": "Tu",
+      "start": 0,
+      "end": 0.14
+    },
+    {
+      "word": "já",
+      "start": 0.14,
+      "end": 0.3
+    },
+    {
+      "word": "teve",
+      "start": 0.3,
+      "end": 0.48
+    },
+    {
+      "word": "que",
+      "start": 0.48,
+      "end": 0.62
+    },
+    {
+      "word": "gerenciar",
+      "start": 0.62,
+      "end": 1.08
+    },
+    {
+      "word": "5",
+      "start": 1.08,
+      "end": 1.36
+    },
+    {
+      "word": "APIs",
+      "start": 1.36,
+      "end": 1.6
+    },
+    {
+      "word": "de",
+      "start": 1.6,
+      "end": 1.82
+    },
+    {
+      "word": "IA",
+      "start": 1.82,
+      "end": 2.12
+    },
+    {
+      "word": "diferentes?",
+      "start": 2.12,
+      "end": 3.36
+    },
+    {
+      "word": "Uma",
+      "start": 3.6,
+      "end": 3.74
+    },
+    {
+      "word": "chave",
+      "start": 3.74,
+      "end": 4.02
+    },
+    {
+      "word": "na",
+      "start": 4.02,
+      "end": 4.16
+    },
+    {
+      "word": "OpenAI,",
+      "start": 4.16,
+      "end": 5.18
+    },
+    {
+      "word": "outra",
+      "start": 5.18,
+      "end": 5.38
+    },
+    {
+      "word": "no",
+      "start": 5.38,
+      "end": 5.52
+    },
+    {
+      "word": "Google,",
+      "start": 5.52,
+      "end": 6.26
+    },
+    {
+      "word": "outra",
+      "start": 6.26,
+      "end": 6.42
+    },
+    {
+      "word": "na",
+      "start": 6.42,
+      "end": 6.64
+    },
+    {
+      "word": "Antropic.",
+      "start": 6.64,
+      "end": 7.46
+    },
+    {
+      "word": "Cada",
+      "start": 7.76,
+      "end": 7.9
+    },
+    {
+      "word": "uma",
+      "start": 7.9,
+      "end": 8.06
+    },
+    {
+      "word": "cobrando",
+      "start": 8.06,
+      "end": 8.4
+    },
+    {
+      "word": "em",
+      "start": 8.4,
+      "end": 8.56
+    },
+    {
+      "word": "dólar,",
+      "start": 8.56,
+      "end": 9.18
+    },
+    {
+      "word": "spread",
+      "start": 9.18,
+      "end": 9.5
+    },
+    {
+      "word": "do",
+      "start": 9.5,
+      "end": 9.66
+    },
+    {
+      "word": "cartão,",
+      "start": 9.66,
+      "end": 10.4
+    },
+    {
+      "word": "IOF.",
+      "start": 10.4,
+      "end": 10.78
+    },
+    {
+      "word": "Meu",
+      "start": 11.34,
+      "end": 11.44
+    },
+    {
+      "word": "cartão",
+      "start": 11.44,
+      "end": 11.68
+    },
+    {
+      "word": "bloqueado",
+      "start": 11.68,
+      "end": 12.1
+    },
+    {
+      "word": "3",
+      "start": 12.1,
+      "end": 12.38
+    },
+    {
+      "word": "vezes.",
+      "start": 12.38,
+      "end": 12.68
+    },
+    {
+      "word": "Pelo",
+      "start": 13.56,
+      "end": 13.68
+    },
+    {
+      "word": "amor,",
+      "start": 13.68,
+      "end": 14.58
+    },
+    {
+      "word": "descobri",
+      "start": 14.58,
+      "end": 14.96
+    },
+    {
+      "word": "o",
+      "start": 14.96,
+      "end": 15.08
+    },
+    {
+      "word": "UseTóquia.",
+      "start": 15.08,
+      "end": 15.78
+    },
+    {
+      "word": "Uma",
+      "start": 16.08,
+      "end": 16.22
+    },
+    {
+      "word": "chave",
+      "start": 16.22,
+      "end": 16.42
+    },
+    {
+      "word": "só,",
+      "start": 16.42,
+      "end": 17.1
+    },
+    {
+      "word": "todos",
+      "start": 17.1,
+      "end": 17.28
+    },
+    {
+      "word": "os",
+      "start": 17.28,
+      "end": 17.44
+    },
+    {
+      "word": "modelos",
+      "start": 17.44,
+      "end": 17.86
+    },
+    {
+      "word": "pagando",
+      "start": 17.86,
+      "end": 18.22
+    },
+    {
+      "word": "em",
+      "start": 18.22,
+      "end": 18.34
+    },
+    {
+      "word": "real.",
+      "start": 18.34,
+      "end": 19.14
+    },
+    {
+      "word": "Nota",
+      "start": 19.54,
+      "end": 19.74
+    },
+    {
+      "word": "fiscal,",
+      "start": 19.74,
+      "end": 20.32
+    },
+    {
+      "word": "suporte",
+      "start": 20.32,
+      "end": 20.54
+    },
+    {
+      "word": "em",
+      "start": 20.54,
+      "end": 20.68
+    },
+    {
+      "word": "português.",
+      "start": 20.68,
+      "end": 21.22
+    },
+    {
+      "word": "Migrei",
+      "start": 21.84,
+      "end": 22.06
+    },
+    {
+      "word": "tudo",
+      "start": 22.06,
+      "end": 22.28
+    },
+    {
+      "word": "num",
+      "start": 22.28,
+      "end": 22.42
+    },
+    {
+      "word": "sábado.",
+      "start": 22.42,
+      "end": 23.32
+    }
+  ]
+}

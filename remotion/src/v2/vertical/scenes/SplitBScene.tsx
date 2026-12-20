@@ -23,12 +23,14 @@ export const SplitBScene: React.FC<{
   return (
     <SplitScreen
       wipeFrames={10}
+      bottomShare={0.45}
       top={
         <TalkingHead
           videoSrc={videoSrc}
           durationFrames={durationFrames}
           startOffset={5}
-          zoom={[1.06, 1.14]}
+          zoom={[1.04, 1.1]}
+          focal="center 30%"
         />
       }
       bottom={

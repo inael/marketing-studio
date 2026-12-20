@@ -7,30 +7,33 @@ import { SplitAScene } from "./scenes/SplitAScene";
 import { FullscreenSolutionScene } from "./scenes/FullscreenSolutionScene";
 import { SplitBScene } from "./scenes/SplitBScene";
 import { CloseScene } from "./scenes/CloseScene";
+import { VoiceCaptions, WordTiming } from "../../primitives/VoiceCaptions";
 
 /**
- * ReelMaster — orquestra 5 cenas (Hook + SplitA + Fullscreen + SplitB + Close)
- * pra qualquer produto (IB01/IB02/IB03) usando um talking head + audio VO.
+ * ReelMaster — orquestra 5 cenas + caption global sincronizada com o VO.
+ * Recebe `voWords` (timestamps do Whisper) e overlaya VoiceCaptions no topo.
  */
 export type ReelMasterProps = {
   copy: ProductCopy;
-  videoSrc: string; // talking/legacy-ibXX.mp4
-  audioSrc: string; // audio/ibXX-vo.mp3
+  videoSrc: string;
+  audioSrc: string;
+  voWords: WordTiming[];
   painItems: string[];
   splitAHeader: string;
-  fullscreenLabel: string; // ex "USETOKIA · +100 IAS · 1 CONTA"
-  fullscreenBenefit: string; // ex "R$ 89 / mes. Chega."
+  fullscreenLabel: string;
+  fullscreenBenefit: string;
   splitBBenefit: string;
   splitBSeals: string[];
-  productTag: string; // ex "#IB01"
+  productTag: string;
   waMsg: string;
 };
 
 export const ReelMaster: React.FC<ReelMasterProps> = (props) => {
   const {
-    copy,
     videoSrc,
     audioSrc,
+    voWords,
+    copy,
     painItems,
     splitAHeader,
     fullscreenLabel,
@@ -48,7 +51,6 @@ export const ReelMaster: React.FC<ReelMasterProps> = (props) => {
       <Sequence from={V2Offsets.hook} durationInFrames={V2Frames.hook}>
         <HookScene
           videoSrc={videoSrc}
-          hookWords={copy.hookWords}
           durationFrames={V2Frames.hook}
           productTag={productTag}
         />
@@ -91,6 +93,9 @@ export const ReelMaster: React.FC<ReelMasterProps> = (props) => {
           durationFrames={V2Frames.close}
         />
       </Sequence>
+
+      {/* Caption GLOBAL sincronizada com word timestamps do VO — em cima de tudo */}
+      <VoiceCaptions words={voWords} yOffset={280} fontSize={140} />
     </AbsoluteFill>
   );
 };
