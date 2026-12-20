@@ -4,7 +4,33 @@ Levantado em 16/12/2026 com `scripts/diag-pendencias.mjs` contra o banco de
 producao, e com `git` contra o repositorio. Substitui a versao de 09/12, que
 ficou desatualizada em dois pontos que importam.
 
-## Estado medido hoje
+**Atualizado em 20/12/2026.** A trava que dava nome a este documento acabou:
+as oito marcas tem credencial do Instagram aceita pela Meta. O que resta nao
+impede publicacao, e a primeira pendencia da lista virou editorial, nao
+tecnica.
+
+## Estado medido em 20/12, depois das tres conexoes
+
+| marca | credencial IG | validada na Graph | horarios | rascunhos |
+|---|---|---|---|---|
+| assinaagora | **sim** | 20/12 | 2 | 105 |
+| darkemail | **sim** | 20/12 | 2 | 104 |
+| freelancego | **sim** | 20/12 | 2 | 114 |
+| itbooster | **sim** | 20/12 | 6 | 118 |
+| jetsend | **sim** | 20/12 | 3 | 113 |
+| recapitule | **sim** | 20/12 | 2 | 112 |
+| simpleszap | **sim** | 20/12 | 3 | 104 |
+| usetokia | **sim** | 20/12 | 3 | 112 |
+
+`automacao_ativa = on`, `automacao_gestor = on`, credencial da Higgsfield
+presente. Nenhuma marca com `ig_invalido`.
+
+**As oito marcas estao prontas para publicar.** O caminho foi: 09/12 so a
+`itbooster` tinha credencial; ate 16/12 entraram `freelancego`, `jetsend`,
+`recapitule` e `usetokia`; em 20/12 entraram as tres ultimas,
+`assinaagora`, `darkemail` e `simpleszap`.
+
+### Estado anterior, de 16/12, para comparacao
 
 | marca | credencial IG | horarios | rascunhos vivos | sem midia | trava |
 |---|---|---|---|---|---|
@@ -17,13 +43,7 @@ ficou desatualizada em dois pontos que importam.
 | simpleszap | nao | 0 | 6 | 4 | sem credencial, sem horario |
 | usetokia | **sim** | 3 | 15 | 14 | **pronta** |
 
-`automacao_ativa = on`, `automacao_gestor = on`, credencial da Higgsfield
-presente. Posts: 882 rascunhos, 23 publicados, 2 arquivados, 1 falhado.
-
-**Cinco marcas estao prontas para publicar**, nao uma. Em 09/12 so a
-`itbooster` tinha credencial; desde entao `freelancego`, `jetsend`,
-`recapitule` e `usetokia` foram conectadas e ganharam horario. Faltam tres:
-`assinaagora`, `darkemail` e `simpleszap`.
+Posts naquele dia: 882 rascunhos, 23 publicados, 2 arquivados, 1 falhado.
 
 ## O que ja saiu da lista de 09/12
 
@@ -164,43 +184,54 @@ a conta com dona aparece travada com o nome da marca que a usa; a server action
 recusa a vinculacao mesmo por outro caminho; e o callback parou de descartar as
 Paginas sem Instagram, que eram justamente a explicacao que faltava na tela.
 
+## As tres ultimas conexoes, fechadas em 20/12
+
+Fechou com duas descobertas que valem mais que o resultado, porque explicam
+por que o diagnostico anterior apontava para o lugar errado.
+
+**O diagnostico de 20/12 estava errado por um motivo bobo: o link.** A URL que
+eu usava para abrir a Pagina no Business Suite caia no portfolio `DarkEmail`,
+um dos vazios, nao no `It Booster Global`. O id certo do It Booster Global e
+`889084902178784`. Com ele a lista veio completa, e os perfis `@assinaagora`,
+`@simpleszap` e `@dark.email` ja estavam la: nunca foi caso de criar conta nem
+de torna-la profissional, as tres ja eram.
+
+**O que faltava era vinculo em dois niveis, nao um.**
+
+1. *Na Meta*, cada perfil do Instagram precisava estar conectado a sua Pagina
+   homonima. Feito em Configuracoes, Paginas, selecionar a Pagina, Conectar
+   ativos, Conta do Instagram, Entrar no Instagram. A Meta confirmou as tres.
+   Detalhe que custa tempo: esse passo abre uma janela separada de autorizacao
+   e exige que a sessao do `instagram.com` esteja na conta daquela marca, entao
+   e trocar a conta ativa no Instagram antes de cada uma.
+2. *No app*, a autorizacao salva do `IT Booster Master` listava **7 das 10
+   contas** do Instagram, e as tres novas ficavam de fora. Reautorizar aceitando
+   o default nao resolve: tem de entrar em **Editar configuracoes** e marcar
+   `Selecionar tudo` na etapa das contas do Instagram. Antes: 7 selecionadas.
+   Depois: 10. Dai as tres aparecem na tela de vincular com a Pagina ao lado.
+
+**Conferido ao vivo**, nao so na tela: `CREDENCIAL_E2E=1 npx vitest run
+src/server/credencial-ig.e2e.test.ts` com `DATABASE_URL` apontando para
+producao. As oito credenciais foram aceitas pela Graph e carimbadas em 20/12,
+nenhuma com `ig_invalido`.
+
+A trava escrita mais cedo no mesmo dia se provou no uso real: as contas que ja
+tem dona apareceram desabilitadas, com o nome da marca que as usa, e nao houve
+como repetir o engano do `@usetokia`.
+
+Sobrou de residuo: `@linkbi.pro` e `@luana.bc.sc` nao pertencem a nenhuma marca
+do estudio, e os portfolios `linkbi.pro`, `recapitule2026` e `DarkEmail` seguem
+vazios. A consolidacao sob o It Booster Global e um fato; esses tres podem ser
+encerrados no Meta Business.
+
 ## O que falta, em ordem de risco
 
-1. **Conectar o Instagram de `assinaagora`, `darkemail` e `simpleszap`.** Os
-   horarios das tres foram criados em 19/12 (darkemail ter/qui 11h, assinaagora
-   ter/qui 16h, simpleszap seg/qua/sex 16h, faixas que nao colidem com as cinco
-   que ja publicam), entao a credencial e a unica coisa que falta: o diagnostico
-   mostra `sem credencial IG` e nada mais.
-
-   O atalho foi procurado e nao existe. `scripts/diag-contas-meta.mjs` mostra
-   que os cinco tokens do banco sao de Pagina, nao de usuario: cada um enxerga
-   so a propria Pagina, e nenhum alcanca uma conta nova. `META_OAUTH_APP_ID` e
-   `META_OAUTH_APP_SECRET` estao em producao, entao o botao funciona; o que
-   falta e o ato de autorizar em `midiaplay.net/marcas/<slug>/conectar`, que
-   pede login do Facebook e so o dono da conta pode dar.
-
-   **Em 20/12 a autorizacao foi dada e o diagnostico ficou definitivo.** O
-   dialogo da Meta foi percorrido ao vivo com tudo marcado: 10 Paginas, 7 contas
-   do Instagram, 4 portfolios. As Paginas `AssinaAgora`, `Darkemail` e
-   `SimplesZap` existem, e estao no portfolio `It Booster Global` junto com as
-   outras sete. O que nao existe e a conta do Instagram delas: so ha 7 contas,
-   e nenhuma e dessas tres marcas. Entao nao ha nada a conectar no app ate que,
-   no aplicativo do Instagram de cada uma, a conta seja profissional (Business
-   ou Criador) e seja vinculada a Pagina homonima, em Configuracoes, Central de
-   Contas. Feito isso, a conta aparece na lista e o botao Vincular resolve.
-
-   **Correcao de 20/12, pelo Inael:** as contas existem. Estao logadas no
-   celular dele, com estes nomes: `simpleszap`, `assinagora` e `dark.email`
-   (este com ponto, diferente do slug `darkemail`). Entao nao e caso de criar
-   conta, e sim de vincular: cada uma precisa ser conta profissional e apontar
-   para a Pagina homonima que JA existe no portfolio It Booster Global. O risco
-   do passo e criar uma Pagina nova em vez de escolher a que existe, o que
-   duplicaria a marca na Meta.
-
-   As duas contas livres hoje, `@linkbi.pro` e `@luana.bc.sc`, nao pertencem a
-   nenhuma marca do estudio. Os portfolios `linkbi.pro`, `recapitule2026` e
-   `DarkEmail` estao vazios: a consolidacao sob o It Booster Global ja e um
-   fato, esses tres sao residuo e podem ser encerrados no Meta Business.
+1. **A pauta represada precisa de decisao editorial.** As oito marcas publicam,
+   entao a trava deixou de ser tecnica. O gestor automatico tirou 82 cards de
+   `entrada` de uma vez em 19/12 e o grosso e pauta de 05 a 10 de dezembro. Eles
+   caminham, ganham arte e param em `pronta` esperando agendamento: o custo e
+   credito de arte gasto em texto velho. Arquivar o que e anterior a 15/12 e a
+   decisao que ninguem tomou ainda.
 2. **Video sem caminho automatico.** O modelo esta conferido, mas nenhum post
    de video sai sozinho ainda: falta exercer `seedance_2_0` com credito de
    verdade uma vez, e e ai que se descobre se o plano aceita `mode: std`.
@@ -208,7 +239,13 @@ Paginas sem Instagram, que eram justamente a explicacao que faltava na tela.
    que a marca ja tem. Continua `failed` porque republicar em dezembro um post
    escrito em agosto e decisao de quem escreveu, nao de quem conserta o
    encanamento: o botao "Voltar para rascunho" na tela de Posts resolve.
-4. **23 funcoes exportadas sem uso** e o lint pre-existente, descritos acima.
+4. **LinkedIn parado em pre-requisito externo.** O botao esta barrado de
+   proposito em `src/app/api/connections/linkedin/start/route.ts` ate
+   `LINKEDIN_COMMUNITY_API_APROVADA=on`. Para liberar: enviar o formulario de
+   acesso da Community Management API (pede razao social e endereco
+   registrados da empresa, dado que so o Inael tem), trocar o client id e o
+   secret pelos do app dedicado `786ldmc2pl6uin`, e so entao ligar a chave.
+5. **23 funcoes exportadas sem uso** e o lint pre-existente, descritos acima.
 
 ## Fora do app
 
