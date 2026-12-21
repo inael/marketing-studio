@@ -197,8 +197,29 @@ Proposta de piloto, deliberadamente pequeno:
 
 **O que falta antes de gastar o primeiro real** (lista encurtada em 21/12):
 - ~~confirmar metodo de pagamento~~ — feito, cartao e saldo conferidos na tela
-- ~~pixel nos sites~~ — existem oito conjuntos de dados; `usetokia` mede hoje.
-  Falta conferir um a um se as outras sete tambem recebem evento
+- **pixel nos sites: meio resolvido, e o "meio" importa.** Conferidos os oito
+  conjuntos de dados, eventos dos ultimos 28 dias:
+
+  | Conjunto | Integracao | Eventos em 28 dias |
+  |---|---|---|
+  | Tokia - usetokia.com | Meta Pixel | **238** |
+  | IT Booster - Negocio Inteligente | Meta Pixel | 5 |
+  | IT Booster Fabrica de Apps | nenhuma | 0 |
+  | IT Booster Master (270363...) | nenhuma | 0 |
+  | DarkEmail Pixel | nenhuma | 0 |
+  | IT Booster Mensageria | nenhuma | 0 |
+  | IT Booster CTWA SDR | nenhuma | 0 |
+  | IT Booster Master (839701...) | nenhuma | 0 |
+
+  Ou seja: **um site mede, sete nao.** Seis dos oito conjuntos nao tem nem
+  integracao configurada, so existem como registro. E os nomes nao cobrem as
+  oito marcas: nao ha conjunto para `jetsend`, `simpleszap`, `recapitule`,
+  `freelancego` nem `assinaagora`.
+
+  Consequencia direta para o piloto: **comecar pela `usetokia`, nao pela
+  `itbooster`.** A secao 6 recomendava a `itbooster` por ter mais posts
+  publicados, mas o pixel dela registrou 5 eventos em 28 dias, o que nao mede
+  nada. Gastar na marca que nao mede e pagar para nao aprender.
 - pagina de destino que aguente o clique: o anuncio leva para onde?
 - **a decisao de gastar.** Tudo o que era bloqueio tecnico caiu; o que sobra e
   autorizar o primeiro real.
@@ -324,7 +345,10 @@ abrir a tela antes de escrever que algo falta.
 2. **Autorizar o primeiro real de midia paga** (secao 6). Nao ha mais bloqueio
    tecnico: tem cartao, tem saldo, tem pixel. O que falta e a decisao de gastar
    e a pagina de destino.
-3. **Conferir se as outras sete marcas medem**, nao so a `usetokia`.
+3. **Instalar o pixel nos sites das outras marcas.** Conferido: so a
+   `usetokia` mede (238 eventos em 28 dias). Isso e trabalho nos repos dos
+   sites, nao neste. Enquanto nao for feito, so a `usetokia` tem condicao de
+   receber midia paga com aprendizado.
 4. **Video (P7)** — precisa de credito, e a Higgsfield segue em 7,84.
 5. **Papel do calendario (P2)** — decisao de produto: 20 horarios configurados e
    ociosos.
