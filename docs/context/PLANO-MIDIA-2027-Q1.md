@@ -172,8 +172,13 @@ trimestre; eles nao sao o problema.
 
 ## 6. Plano de midia paga
 
-**O estado e mais cru do que parece: existe uma conta de anuncios e ela nunca
-rodou nada.** Nao ha campanha, nao ha pixel configurado para as marcas, nao ha
+**Corrigido em 21/12/2026, olhando as telas em vez de deduzir.** A frase
+anterior aqui dizia que nao havia pixel nem forma de pagamento. Estava errada
+nas duas pontas. A conta de anuncios 1094077799650045 tem cartao cadastrado
+(MasterCard final 8925) e R$ 260,09 de saldo, com limite de gasto da conta em
+R$ 260,00 e limite diario de R$ 257,74. O Gerenciador de Eventos tem oito
+conjuntos de dados, e o da `usetokia` esta recebendo eventos hoje. O que e
+verdade e que **a conta nunca rodou campanha**: nao ha anuncio ativo nem
 publico salvo. O Business Suite ja oferece turbinar um post existente, com
 estimativa de 1,4 mil a 2,8 mil impressoes por R$7 ao dia.
 
@@ -190,10 +195,13 @@ Proposta de piloto, deliberadamente pequeno:
 4. **Medir uma coisa so:** custo por clique no site. Nao perseguir conversao com
    esse orcamento, nao da amostra.
 
-**O que falta antes de gastar o primeiro real:**
-- confirmar metodo de pagamento na conta de anuncios
-- pixel ou Conversions API nos sites das marcas (hoje nao ha evidencia de nenhum)
+**O que falta antes de gastar o primeiro real** (lista encurtada em 21/12):
+- ~~confirmar metodo de pagamento~~ — feito, cartao e saldo conferidos na tela
+- ~~pixel nos sites~~ — existem oito conjuntos de dados; `usetokia` mede hoje.
+  Falta conferir um a um se as outras sete tambem recebem evento
 - pagina de destino que aguente o clique: o anuncio leva para onde?
+- **a decisao de gastar.** Tudo o que era bloqueio tecnico caiu; o que sobra e
+  autorizar o primeiro real.
 
 **Automatizar anuncios pelo estudio e possivel, mas nao agora.** As permissoes
 `ads_management` e `ads_read` ja estao ativas no app. O que bloqueia escala e o
@@ -206,11 +214,13 @@ Separadas em dois grupos, porque so o primeiro destrava dinheiro.
 
 ### Grupo A, da plataforma. Destravam o produto.
 
-**A1. Verificacao de negocio da Meta (Business Verification).** Gratis, costuma
-levar de 1 a 3 dias uteis, pede CNPJ e comprovante de endereco. E
-pre-requisito de quase tudo abaixo, e duas permissoes que ja usamos
-(`public_profile` e `email`) aparecem hoje com "verificacao necessaria".
-**Fazer primeiro. Sem ela as outras nao andam.**
+**A1. Verificacao de negocio da Meta. JA ESTA FEITA.** Descoberto em
+21/12/2026 lendo o portfolio: status **Verificada desde 23 de junho de 2026**,
+razao social IT BOOSTER GLOBAL LTDA, CNPJ 40949316000149, endereco QS Rua 210
+Lote 40 Torre A Sala 408, Brasilia DF 71950-904. A versao anterior deste
+documento mandava "fazer primeiro" uma tarefa que ja estava concluida ha seis
+meses. O erro veio de deduzir pelo aviso de "verificacao necessaria" em duas
+permissoes, em vez de abrir a tela do portfolio.
 
 **A2. Acesso avancado (App Review) para as permissoes do estudio.** Hoje
 `instagram_content_publish`, `instagram_basic`, `pages_show_list`,
@@ -227,9 +237,22 @@ separada.
 **A4. Upgrade do Marketing API Access Tier**, de limitado para padrao. So
 depois do piloto de midia paga (secao 6).
 
-**A5. LinkedIn Community Management API.** Mesma coisa de P6. Vale lembrar que
-o LinkedIn so concede essa API a app que nao tenha nenhum outro produto
-habilitado, por isso o app dedicado.
+**A5. LinkedIn Community Management API. SOLICITADA EM 21/12/2026.** O
+formulario de Development Tier foi enviado pelo app dedicado `IT Booster Pages`
+(client id 786ldmc2pl6uin, criado em 11/12, empresa ja verificada no portal).
+Dados enviados: razao social IT BOOSTER GLOBAL LTDA, endereco registrado de
+Brasilia, Brasil, caso de uso **Direct Advertiser** (as oito marcas sao da
+propria IT Booster), com Page management e Page analytics marcados.
+
+Aviso de execucao: o botao de envio desse formulario e rotulado **"Next"**, nao
+"Submit". A intencao era parar antes do envio; o clique em Next enviou. O
+conteudo estava correto e conferido, mas quem mexer nele de novo precisa saber
+disso.
+
+Proximo passo e do Inael, nao do codigo: vai chegar um email da **Microsoft
+Vetting Services** no email comercial pedindo verificacao. Sem responder, o
+pedido nao anda. Vale lembrar que o LinkedIn so concede essa API a app que nao
+tenha nenhum outro produto habilitado, por isso o app dedicado.
 
 **A6. Meta Verified para empresas.** Selo, suporte prioritario e protecao de
 identidade. E assinatura mensal por Pagina, entao com 10 Paginas o custo
@@ -271,14 +294,38 @@ autopilot de hoje rodou as 12h UTC, antes de o Facebook ser ligado; disparar
 outro ciclo a mao publicaria um post extra por marca, que e conteudo nao
 planejado, entao ficou para o horario normal.
 
-A fazer, agora todas dependendo de algo que o codigo nao resolve:
+## Revisao de 21/12/2026: tres pendencias nao existiam
 
-1. **Verificacao de negocio na Meta (A1)** — precisa de CNPJ e comprovante de
-   endereco. O CNPJ ja esta levantado: 40.949.316/0001-49.
-2. **Piloto de midia paga** (secao 6) — precisa de metodo de pagamento na conta
-   de anuncios e de medicao nos sites.
-3. **Video (P7)** — precisa de credito de verdade, e a Higgsfield esta em 7,84.
-4. **LinkedIn (P6)** — precisa de razao social e endereco registrados.
-5. **Cidade de `assinaagora` e `itbooster`** — Sao Paulo ou Brasilia? Ver P4.
-6. **Papel do calendario (P2)** — decisao de produto.
-7. Resto da divida tecnica (P8), que e cosmetica.
+Esta lista foi refeita depois de abrir as telas, em vez de deduzir pelo que o
+banco e a API devolviam. Tres itens que estavam marcados como bloqueio ja
+estavam resolvidos ha meses:
+
+| Item | Como estava aqui | O que a tela mostra |
+|---|---|---|
+| Verificacao de negocio Meta | "fazer primeiro, sem ela nada anda" | **Verificada desde 23/06/2026** |
+| Metodo de pagamento | "precisa cadastrar" | **Cartao final 8925 e R$ 260,09 de saldo** |
+| Medicao nos sites | "nao ha evidencia de nenhum pixel" | **8 conjuntos de dados; `usetokia` medindo hoje** |
+
+A licao vale mais que os tres itens: **o diagnostico anterior leu sintoma e
+concluiu causa.** O aviso de "verificacao necessaria" em duas permissoes foi
+lido como "a empresa nao esta verificada", quando se referia a outra coisa. Vale
+abrir a tela antes de escrever que algo falta.
+
+### Fechado em 21/12
+
+- **LinkedIn**: formulario da Community Management API enviado (ver A5).
+- **Cidade**: `assinaagora` e `itbooster` corrigidas para Brasilia, decisao do
+  Inael. As oito marcas agora batem com a sede registrada.
+
+### A fazer
+
+1. **Responder a verificacao da Microsoft Vetting Services** no email
+   comercial. E o unico passo do LinkedIn que sobrou, e sem ele o pedido morre.
+2. **Autorizar o primeiro real de midia paga** (secao 6). Nao ha mais bloqueio
+   tecnico: tem cartao, tem saldo, tem pixel. O que falta e a decisao de gastar
+   e a pagina de destino.
+3. **Conferir se as outras sete marcas medem**, nao so a `usetokia`.
+4. **Video (P7)** — precisa de credito, e a Higgsfield segue em 7,84.
+5. **Papel do calendario (P2)** — decisao de produto: 20 horarios configurados e
+   ociosos.
+6. Resto da divida tecnica (P8), que e cosmetica.
